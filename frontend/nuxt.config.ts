@@ -485,8 +485,21 @@ export default defineNuxtConfig({
          * the directive that decides where a driver's credentials may be
          * posted. Keep it in step with `IDRAM_PAYMENT_URL`
          * (`backend/src/idram/idram.constants.ts`).
+         *
+         * `https://www.facebook.com` is the Meta Pixel's third transport: for a
+         * payload too large for the `/tr` image/fetch paths (automatic events,
+         * page metadata) it builds a hidden iframe (`frame-src` below) and
+         * POSTs a form into it at `https://www.facebook.com/tr/`. Refusing it
+         * dropped those events silently and logged two violations per event —
+         * from `connect.facebook.net` and again from GTM. Exact host, same as
+         * the `connect-src`/`img-src` entries; no wildcard.
          */
-        'form-action': ["'self'", 'https://banking.idram.am'],
+        'form-action': ["'self'", 'https://banking.idram.am', 'https://www.facebook.com'],
+        /**
+         * Only the Meta Pixel's hidden POST target (see `form-action`). Without
+         * this directive frames fall back to `default-src 'self'`.
+         */
+        'frame-src': ['https://www.facebook.com'],
         'frame-ancestors': ["'none'"],
         'upgrade-insecure-requests': true,
       },

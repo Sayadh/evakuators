@@ -174,6 +174,18 @@ describe('the configuration itself', () => {
     expect(directive('img-src')).toContain('https://www.googletagmanager.com')
   })
 
+  it('allows the Meta Pixel’s iframe form POST, and only that host', () => {
+    // The Pixel's third transport posts a form into a hidden iframe at
+    // https://www.facebook.com/tr/. Both directives must admit it, or the
+    // event is dropped silently with two console violations.
+    expect(directive('form-action')).toContain('https://www.facebook.com')
+    expect(directive('frame-src')).toContain('https://www.facebook.com')
+    // Idram must stay — removing it breaks driver payments silently.
+    expect(directive('form-action')).toContain('https://banking.idram.am')
+    expect(directive('form-action')).not.toMatch(/\*/)
+    expect(directive('frame-src')).not.toMatch(/\*/)
+  })
+
   it('leaves gtag in manual init mode, so nothing auto-loads it on /admin', () => {
     // nuxt-gtag's default ("auto") injects the script tag unconditionally on
     // mount, on every route. `plugins/gtag-gate.client.ts` is the only

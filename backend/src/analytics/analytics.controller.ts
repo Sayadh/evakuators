@@ -1,7 +1,8 @@
-import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common'
+import { Body, Controller, Headers, HttpCode, HttpStatus, Post } from '@nestjs/common'
 import { Throttle } from '@nestjs/throttler'
 import { AnalyticsTrackingService } from './analytics-tracking.service'
 import { ANALYTICS_TRACK_RATE_LIMIT } from './analytics.constants'
+import { contactDeviceFromUserAgent } from './contact-device'
 import { TrackEventDto } from './dto/track-event.dto'
 import { TrackSiteEventDto } from './dto/track-site-event.dto'
 
@@ -31,8 +32,13 @@ export class AnalyticsController {
   @Throttle({ default: ANALYTICS_TRACK_RATE_LIMIT })
   @HttpCode(HttpStatus.ACCEPTED)
   @Post('events')
-  async track(@Body() dto: TrackEventDto): Promise<void> {
-    await this.trackingService.track(dto)
+  async track(
+    @Body() dto: TrackEventDto,
+    @Headers('user-agent') userAgent: string | undefined,
+  ): Promise<void> {
+    // The device decides whether a phone click counts and whether a contact
+    // click notifies the driver — see contact-device.ts.
+    await this.trackingService.track(dto, contactDeviceFromUserAgent(userAgent))
   }
 
   /**

@@ -256,6 +256,14 @@ A counted `PHONE_CLICK` / `WHATSAPP_CLICK` also fires a Telegram message to the
 driver — `DriverNotificationService` (`backend/src/telegram/`), invoked
 fire-and-forget from `AnalyticsTrackingService.track()`.
 
+**Mobile only (2026-11).** The device is read server-side from the
+`User-Agent` header (`backend/src/analytics/contact-device.ts`). A `tel:` click
+from a computer almost never becomes a call, so a desktop `PHONE_CLICK` is
+**neither counted nor notified**; a desktop `WHATSAPP_CLICK` is counted
+(WhatsApp Web is a real contact) but sends no notice. A missing header counts
+as desktop. Accepted misses: iPadOS Safari (reports a Mac UA) and a Mac
+placing calls through a paired iPhone are both treated as desktop.
+
 **Why it hangs off analytics rather than off the click handler.** The dedup
 constraint is exactly the rate control this needs. `recordEvent()` returns
 `true` only for a genuinely new (visitor, truck, day, event) combination, so

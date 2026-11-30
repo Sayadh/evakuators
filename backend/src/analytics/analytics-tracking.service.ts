@@ -10,7 +10,9 @@ import {
   CONTACT_NOTICE_DAILY_LIMIT,
 } from './analytics.constants'
 import type { AnalyticsDateKey } from './analytics.utils'
+import { AnalyticsEventType } from './analytics.enums'
 import { AnalyticsRepository } from './analytics.repository'
+import type { ContactDevice } from './contact-device'
 import { SiteAnalyticsRepository } from './site-analytics.repository'
 import type { TrackEventDto } from './dto/track-event.dto'
 import type { TrackSiteEventDto } from './dto/track-site-event.dto'
@@ -64,7 +66,7 @@ export class AnalyticsTrackingService {
    * @returns whether the event actually moved a counter — the controller
    *          intentionally does not expose this (see AnalyticsController).
    */
-  async track(dto: TrackEventDto): Promise<boolean> {
+  async track(dto: TrackEventDto, device: ContactDevice): Promise<boolean> {
     const towTruck = await this.towTrucksRepository.findStatusById(dto.towTruckId)
     if (!towTruck) {
       throw new NotFoundException('Էվակուատորը չի գտնվել')
@@ -73,6 +75,11 @@ export class AnalyticsTrackingService {
     // statistics any more. Silently ignoring keeps a deactivated profile from
     // leaking its state to anonymous clients through a distinguishable error.
     if (!towTruck.isActive) return false
+
+    // A `tel:` click from a computer almost never becomes a call, so it is
+    // neither counted nor notified (contact-device.ts). Checked after the
+    // existence check so an unknown id still 404s the same way.
+    if (device === 'desktop' && dto.eventType === AnalyticsEventType.PHONE_CLICK) return false
 
     const event = this.eventFactory.create(towTruck.id, dto)
     const counted = await this.analyticsRepository.recordEvent(event)
@@ -88,7 +95,9 @@ export class AnalyticsTrackingService {
     // Deliberately not awaited: this is the anonymous write path, and the
     // visitor who just pressed "call" is being handed off to the dialer right
     // now. The service swallows its own errors, so there is nothing to catch.
-    if (counted) {
+    // Mobile only: a desktop WhatsApp click is a real contact and is counted
+    // above, but the notice is for "your phone is about to ring".
+    if (counted && device === 'mobile') {
       void this.notifyWithinDailyLimit(towTruck.id, event.statDate, dto.eventType)
     }
 

@@ -17,3 +17,8 @@ export interface CreateReviewPayload {
   text: string
   cityName?: string
 }
+
+/** A homepage review: the review plus the driver it is about (`GET /reviews/latest`) */
+export interface LatestReview extends Review {
+  towTruck: { slug: string; driverName: string }
+}

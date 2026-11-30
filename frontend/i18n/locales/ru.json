@@ -51,7 +51,9 @@
     "heroPointDirect": "Прямая связь с водителем",
     "heroPointFree": "Пользоваться сайтом бесплатно",
     "chooseArea": "Выберите свой район",
-    "seoTitle": "Услуги эвакуатора по всей Армении"
+    "seoTitle": "Услуги эвакуатора по всей Армении",
+    "latestReviewsTitle": "Что говорят клиенты",
+    "latestReviewsDriver": "О водителе"
   },
   "nearest": {
     "permissionHelp": "Как включить геолокацию",

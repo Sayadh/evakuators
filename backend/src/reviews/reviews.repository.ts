@@ -4,6 +4,10 @@ import { PrismaService } from '../prisma/prisma.service'
 
 export type ReviewWithTruck = Review & { towTruck: { slug: string; driverName: string } }
 
+/** The homepage strip shows good reviews only — see findLatestApproved */
+export const LATEST_REVIEW_MIN_RATING = 4
+export const LATEST_REVIEWS_MAX_LIMIT = 6
+
 /** One row per moderation state — feeds the dashboard's review/rating counters */
 export interface ReviewApprovalStats {
   isApproved: boolean
@@ -34,6 +38,29 @@ export class ReviewsRepository {
     return this.prisma.review.findMany({
       where: { towTruckId, isApproved: true },
       orderBy: { createdAt: 'desc' },
+    })
+  }
+
+  /**
+   * Newest approved reviews across the whole site, for the homepage.
+   *
+   * Two filters beyond `isApproved`, both on purpose:
+   * - `rating >= LATEST_REVIEW_MIN_RATING`: the strip is a showcase, not the
+   *   record. Every review, low ones included, stays on the driver's profile,
+   *   where it is read in context.
+   * - `towTruck.isActive`: each card links to the driver's profile, and a
+   *   deactivated driver's profile is a 404.
+   */
+  findLatestApproved(limit: number): Promise<ReviewWithTruck[]> {
+    return this.prisma.review.findMany({
+      where: {
+        isApproved: true,
+        rating: { gte: LATEST_REVIEW_MIN_RATING },
+        towTruck: { isActive: true },
+      },
+      include: { towTruck: { select: { slug: true, driverName: true } } },
+      orderBy: { createdAt: 'desc' },
+      take: limit,
     })
   }
 

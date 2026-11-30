@@ -51,7 +51,9 @@
     "heroPointDirect": "Talk to the driver directly",
     "heroPointFree": "Free to use",
     "chooseArea": "Choose your area",
-    "seoTitle": "Tow truck services across Armenia"
+    "seoTitle": "Tow truck services across Armenia",
+    "latestReviewsTitle": "What customers say",
+    "latestReviewsDriver": "About the driver"
   },
   "nearest": {
     "permissionHelp": "How to turn on location",

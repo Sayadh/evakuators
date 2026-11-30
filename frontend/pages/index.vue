@@ -23,12 +23,14 @@ const seoParagraphs = computed(() => buildHomeParagraphs(locale.value))
   <div>
     <!-- Three ways in, in the order someone with a stopped car needs them:
          a person now (hero buttons), their area in one tap (cards), and the
-         two specialist trucks the area listings deliberately leave out. The
+         two specialist trucks the area listings deliberately leave out, then
+         what other customers said (hidden while there is nothing to show). The
          FAQ and the SEO text stay last — they are what search engines read,
          and nobody in a hurry has to scroll past them to reach a driver. -->
     <HeroSection />
     <RegionsSection />
     <SpecialVehiclesSection />
+    <LatestReviewsSection />
 
     <div class="container">
       <FaqSection :items="faqItems" class="home-page__section" />

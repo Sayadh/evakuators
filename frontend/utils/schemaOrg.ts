@@ -12,6 +12,7 @@ import {
   SITE_URL,
   SITE_URL_ROOT,
   SOCIAL_LINKS,
+  GOOGLE_BUSINESS_PROFILE_URL,
 } from '~/constants/site'
 import { getTowTruckRoute, getVehicleTypePageRoute } from './routeHelpers'
 
@@ -205,10 +206,11 @@ export function buildSiteIdentitySchema(): JsonLd {
           url: `${SITE_URL}/evakuators-logo.png`,
         },
         // The same list the footer renders, so a network added in one place
-        // appears in both. Never hand-written here: an invented or dead profile
-        // URL is worse than none, because `sameAs` is read as a claim of
-        // identity and a wrong one points the entity at somebody else.
-        ...(SOCIAL_LINKS.length ? { sameAs: SOCIAL_LINKS.map((social) => social.url) } : {}),
+        // appears in both, plus the Google Business Profile. Never hand-written
+        // here: an invented or dead profile URL is worse than none, because
+        // `sameAs` is read as a claim of identity and a wrong one points the
+        // entity at somebody else.
+        sameAs: [...SOCIAL_LINKS.map((social) => social.url), GOOGLE_BUSINESS_PROFILE_URL],
       },
       {
         '@type': 'WebSite',

@@ -34,6 +34,10 @@
     "close": "Закрыть",
     "moreInfo": "Дополнительная информация"
   },
+  "googleReview": {
+    "cta": "Оцените нас в Google",
+    "aboutNote": "Пользовались Evakuators.am? Ваш отзыв в Google помогает другим быстрее найти эвакуатор."
+  },
   "footer": {
     "regions": "Марзы",
     "yerevan": "Ереван",

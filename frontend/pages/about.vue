@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { SITE_NAME } from '~/constants/site'
+import { GOOGLE_REVIEW_URL, SITE_NAME } from '~/constants/site'
 import { getRegisterRoute, getRegionsRoute } from '~/utils/routeHelpers'
 
 const { t } = useI18n()
@@ -18,6 +18,10 @@ useSeoMetaData({
       <p>{{ t('about.p1') }}</p>
       <p>{{ t('about.p2') }}</p>
       <p>{{ t('about.p3') }}</p>
+      <p class="static-page__review">
+        {{ t('googleReview.aboutNote') }}
+        <a :href="GOOGLE_REVIEW_URL" target="_blank" rel="noopener">{{ t('googleReview.cta') }}</a>
+      </p>
       <div class="static-page__actions">
         <AppButton :to="getRegionsRoute()" variant="primary">{{ t('about.findButton') }}</AppButton>
         <AppButton :to="getRegisterRoute()" variant="accent">{{ t('common.registerTruck') }}</AppButton>
@@ -38,6 +42,11 @@ useSeoMetaData({
     box-shadow: var(--shadow-sm);
     color: var(--color-text-secondary);
     line-height: 1.7;
+  }
+
+  &__review a {
+    color: var(--color-primary);
+    font-weight: 600;
   }
 
   &__actions {

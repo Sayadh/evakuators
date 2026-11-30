@@ -78,7 +78,13 @@ describe('CSP form-action', () => {
 
   it("allows Idram's payment host as well as 'self'", () => {
     const config = readFileSync(NUXT_CONFIG, 'utf8')
-    expect(config).toContain("'form-action': [\"'self'\", 'https://banking.idram.am']")
+    // The directive's own list, not the exact line: other hosts may join it
+    // (the Meta Pixel's www.facebook.com, 2026-11), but these two must stay.
+    const directive = config.match(/'form-action':\s*\[([^\]]*)\]/)
+    expect(directive).not.toBeNull()
+    expect(directive![1]).toContain(`"'self'"`)
+    expect(directive![1]).toContain("'https://banking.idram.am'")
+    expect(directive![1]).not.toMatch(/\*/)
   })
 
   it('keeps the host in step with the backend constant', () => {

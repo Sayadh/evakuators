@@ -34,6 +34,10 @@
     "close": "Close",
     "moreInfo": "More information"
   },
+  "googleReview": {
+    "cta": "Rate us on Google",
+    "aboutNote": "Used Evakuators.am? Your Google review helps others find a tow truck faster."
+  },
   "footer": {
     "regions": "Regions",
     "yerevan": "Yerevan",

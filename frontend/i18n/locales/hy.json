@@ -34,6 +34,10 @@
     "close": "Փակել",
     "moreInfo": "Լրացուցիչ տեղեկություն"
   },
+  "googleReview": {
+    "cta": "Գնահատեք մեզ Google-ում",
+    "aboutNote": "Օգտվե՞լ եք Evakuators.am-ից։ Ձեր կարծիքը Google-ում օգնում է ուրիշներին արագ գտնել էվակուատոր։"
+  },
   "footer": {
     "regions": "Մարզեր",
     "yerevan": "Երևան",

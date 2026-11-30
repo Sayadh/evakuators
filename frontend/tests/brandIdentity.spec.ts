@@ -9,6 +9,7 @@ import {
   SITE_URL,
   SITE_URL_ROOT,
   SOCIAL_LINKS,
+  GOOGLE_BUSINESS_PROFILE_URL,
 } from '~/constants/site'
 import { buildSiteIdentitySchema } from '~/utils/schemaOrg'
 import { buildHomeSeo, buildLocationSeo } from '~/utils/seoContent'
@@ -213,9 +214,11 @@ describe('site identity structured data', () => {
     const org = graph.find((node) => node['@type'] === 'Organization')!
     // sameAs is read as a claim of identity — an invented or dead profile URL
     // points the entity at somebody else, which is worse than saying nothing.
-    expect(org.sameAs).toEqual(SOCIAL_LINKS.map((social) => social.url))
-    for (const url of SOCIAL_LINKS) {
-      expect(url.url.startsWith('https://')).toBe(true)
+    expect(org.sameAs).toEqual([...SOCIAL_LINKS.map((social) => social.url), GOOGLE_BUSINESS_PROFILE_URL])
+    for (const url of org.sameAs as string[]) {
+      expect(url.startsWith('https://')).toBe(true)
     }
+    // The Maps listing by its permanent id, not by name or coordinates
+    expect(GOOGLE_BUSINESS_PROFILE_URL).toMatch(/^https:\/\/www\.google\.com\/maps\?cid=\d+$/)
   })
 })

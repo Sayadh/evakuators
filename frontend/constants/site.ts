@@ -105,3 +105,19 @@ export const SOCIAL_LINKS: SocialLink[] = [
   { icon: 'instagram', label: 'Instagram', url: 'https://www.instagram.com/evakuators.am' },
   { icon: 'tiktok', label: 'TikTok', url: 'https://www.tiktok.com/@evakuators.am' },
 ]
+
+/**
+ * The platform's Google Business Profile (2026-11-30). `cid` is the profile's
+ * own id (Maps `ludocid`), so this URL keeps pointing at the same listing if
+ * its name or pin changes. Published in the Organization `sameAs` — the claim
+ * that ties the site and the Maps listing into one entity, which is what stops
+ * Google from describing Evakuators.am as part of a similarly named company.
+ */
+export const GOOGLE_BUSINESS_PROFILE_URL = 'https://www.google.com/maps?cid=8582062912556016247'
+
+/**
+ * Google's own «write a review» link for that profile (GBP → Ask for reviews).
+ * Reviews of the PLATFORM — deliberately not shown on a driver's profile, where
+ * it would read as a review of that driver (the site has its own for those).
+ */
+export const GOOGLE_REVIEW_URL = 'https://g.page/r/CXei9M6_nBl3EBM/review'

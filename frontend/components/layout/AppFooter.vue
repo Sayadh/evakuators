@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { FOOTER_PAGES } from '~/constants/navigation'
-import { CONTACT_PHONE, SOCIAL_LINKS } from '~/constants/site'
+import { CONTACT_PHONE, GOOGLE_REVIEW_URL, SOCIAL_LINKS } from '~/constants/site'
 import { useCookieConsentStore } from '~/stores/cookieConsent'
 import {
   getDistrictRoute,
@@ -85,6 +85,10 @@ const cookieConsent = useCookieConsentStore()
               </a>
             </li>
           </ul>
+          <!-- Google reviews of the platform (constants/site.ts GOOGLE_REVIEW_URL) -->
+          <a :href="GOOGLE_REVIEW_URL" target="_blank" rel="noopener" class="footer__review">
+            <AppIcon name="star-filled" :size="16" /> {{ t('googleReview.cta') }}
+          </a>
         </div>
 
         <!-- The two headings are links, and that is load-bearing rather than
@@ -234,6 +238,21 @@ const cookieConsent = useCookieConsentStore()
     gap: var(--space-3);
     margin-top: var(--space-4);
     padding: 0;
+  }
+
+  &__review {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+    color: var(--color-accent);
+    font-weight: 600;
+    text-decoration: none;
+
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
+    }
   }
 
   &__social-link {

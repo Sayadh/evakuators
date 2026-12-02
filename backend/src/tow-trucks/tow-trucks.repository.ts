@@ -254,12 +254,6 @@ export class TowTrucksRepository {
     })
   }
 
-  /**
-   * The real contacts behind a set of public slugs — for an admin browsing the
-   * public site, whose pages carry the operator's number wherever a driver has
-   * not paid (contact-visibility.ts). Active or not: an admin may be looking at
-   * a page that was rendered before a deactivation.
-   */
   findContactsBySlugs(slugs: string[]): Promise<
     {
       slug: string

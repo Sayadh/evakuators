@@ -4,13 +4,6 @@ import { describe, expect, it } from 'vitest'
 import { CONTACT_PHONE } from '~/constants/site'
 import { isPlatformPhone, revealContacts } from '~/utils/driverContacts'
 
-/**
- * Driver contacts on the public site (utils/driverContacts.ts). The backend
- * decides who is masked; what is pinned here is what the browser adds on top —
- * recognising a masked driver, and an admin's real numbers replacing the
- * operator's without leaving any of the masked values behind.
- */
-
 const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8')
 
 describe('isPlatformPhone', () => {
@@ -65,9 +58,6 @@ describe('revealContacts', () => {
 
 describe('wiring', () => {
   it('every contact button goes through useDriverContacts', () => {
-    // usePhoneActions is the single funnel for cards, the profile and the
-    // sticky bar; reading the raw prop there would show an admin the
-    // operator's number on every button.
     expect(read('../composables/usePhoneActions.ts')).toMatch(/useDriverContacts\(source\)/)
   })
 

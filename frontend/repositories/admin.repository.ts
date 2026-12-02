@@ -439,13 +439,6 @@ export interface AdminSiteListingDetail {
 }
 
 export const adminRepository = {
-  /**
-   * The real contacts behind the drivers on a public page — the public API
-   * gives every unpaid driver the operator's number, and an admin needs to be
-   * able to call the driver themselves. Never redirects on an expired
-   * session: this runs in the background of a page that is not the admin
-   * panel (see `stores/adminContacts.ts`).
-   */
   getDriverContacts(slugs: string[]): Promise<DriverContacts[]> {
     return apiFetch<DriverContacts[]>('/admin/tow-trucks/contacts', {
       method: 'POST',

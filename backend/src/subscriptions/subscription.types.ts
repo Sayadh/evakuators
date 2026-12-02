@@ -124,15 +124,7 @@ export interface MySubscriptionStatusApi {
    * env change plus a restart, not a redeploy of both apps.
    */
   paymentsEnabled: boolean
-  /**
-   * Whether the public site shows this driver's OWN phone right now — a PAID
-   * subscription whose period has not ended (tow-trucks/contact-visibility.ts).
-   * False means every visitor is given the operator's number instead.
-   *
-   * Its own field rather than derived from `status`, because the two read
-   * different inputs: `status` counts an admin's deadline, this counts money
-   * only, so a driver inside a deadline is `due-soon` and still hidden.
-   */
+  /** Whether the site shows the driver's own phone. Money only, unlike `status`, which counts a deadline. */
   contactVisible: boolean
   /**
    * Whether this driver is still listed on the site, and why not.

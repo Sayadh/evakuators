@@ -43,7 +43,6 @@ import { submitPaymentForm } from '~/utils/submitPaymentForm'
 const props = defineProps<{
   status?: MySubscriptionStatus['status']
   paidUntil?: string
-  /** `MySubscriptionStatus.contactVisible` — false means no paid period is running */
   contactVisible?: boolean
 }>()
 
@@ -56,15 +55,12 @@ const props = defineProps<{
  * server-side, and a second copy of the rule in the browser is how the button
  * and the API end up disagreeing.
  *
- * And never while `contactVisible` is false (2026-12): `createPayment` counts
- * money only, so a driver covered by nothing but an admin's deadline reads as
- * `paid` here yet has no paid period — and is exactly who must be able to pay,
- * because their number is hidden until they do.
+ * Never while `contactVisible` is false: a driver under an admin deadline reads
+ * as `paid` but has paid nothing, and must be able to.
  */
 const alreadyCovered = computed(() => props.status === 'paid' && props.contactVisible !== false)
 
 const plans = ref<SubscriptionPlan[]>([])
-/** The plan quoted in the «number hidden» notice — the one-month plan, if it is on sale */
 const monthlyPlan = computed(() => plans.value.find((plan) => plan.durationMonths === 1))
 const payments = ref<SubscriptionPayment[]>([])
 const loading = ref(true)
@@ -219,11 +215,6 @@ async function pay(plan: SubscriptionPlan): Promise<void> {
     <p v-else-if="loadError" class="subscription-payments__error">{{ loadError }}</p>
 
     <template v-else>
-      <!-- The one thing a hidden driver most needs to know, with the real
-           price from the plan list rather than a copy of it typed here. Only
-           when `contactVisible` is explicitly false — an absent prop says
-           nothing, and telling a paying driver their number is hidden would be
-           worse than saying nothing. -->
       <div v-if="contactVisible === false" class="subscription-payments__hidden">
         <p class="subscription-payments__hidden-title">Ձեր հեռախոսահամարը կայքում չի երևում</p>
         <p class="subscription-payments__hidden-text">

@@ -50,12 +50,7 @@ interface ApiRequestOptions {
    * rather than discovered from the response's Content-Type.
    */
   responseType?: 'json' | 'blob'
-  /**
-   * `false` for an admin call made in the background of a PUBLIC page — the
-   * real driver numbers laid over a listing (`stores/adminContacts.ts`). An
-   * expired session still signs the admin out, but must not yank someone
-   * reading a town page over to the admin login screen. Default `true`.
-   */
+  /** `false` for background admin calls on public pages: sign out on 401, but stay on the page. */
   redirectOnExpiredSession?: boolean
 }
 

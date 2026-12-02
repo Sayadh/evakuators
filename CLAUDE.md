@@ -19,6 +19,20 @@ number in this codebase, it is not arbitrary. Staging (see
 `docs/deployment.md` § "Staging environment") has its own reserved pair,
 `3003`/`4003` — same rule, one port number over.
 
+## Code style — keep the code clean
+
+These apply to every change, on both sides. When you touch a file, leave it
+cleaner than you found it.
+
+- **No dead code.** No unused functions, exports, imports, parameters, files
+  or commented-out code. Remove what a change makes unused in the same change.
+- **Comments explain *why*, only when the code can't.** One to three lines.
+  Good names come first; a comment that restates the code is noise.
+- **No history in code.** No dates, "used to", "was changed because" — that
+  belongs in the commit message.
+- **Long explanations go to `docs/`**, not into doc comments.
+- **Tests:** a descriptive test name instead of a comment explaining the test.
+
 ## Monorepo layout
 
 ```
@@ -217,13 +231,9 @@ assume one is unused:
   answer discarded at the moment a profile goes live.
   `frontend/tests/registrationFormParity.spec.ts` fails if either page stops
   using the shared component, state or validator.
-- `PLATFORM_CONTACT_PHONE` in `backend/src/tow-trucks/contact-visibility.ts`
-  ↔ `CONTACT_PHONE` in `frontend/constants/site.ts`. The backend puts this
-  number on every driver who has not paid (see "Only paying drivers show their
-  own phone" below); the frontend recognises a masked driver by it
-  (`isPlatformPhone`, which keeps it out of the Google JSON-LD). A drift would
-  publish the operator's number as every unpaid driver's business phone.
-  `backend/test/contact-visibility.spec.ts` reads the frontend file as text.
+- `PLATFORM_CONTACT_PHONE` (`backend/src/tow-trucks/contact-visibility.ts`)
+  ↔ `CONTACT_PHONE` (`frontend/constants/site.ts`). Checked by
+  `backend/test/contact-visibility.spec.ts`.
 - **The privacy-consent text is owned by the backend and mirrored on the
   frontend.** `backend/src/privacy-consent/privacy-consent.text.ts` is the
   canonical wording; it hashes its own copy and stores that hash in every
@@ -339,24 +349,12 @@ accepts a profile but not the reverse.
 
 ## Only paying drivers show their own phone
 
-Since 2026-12 a driver's own phone, secondary phone, WhatsApp and Telegram
-reach the public site **only while they hold a PAID subscription that has not
-run out** (one plan: a month, 5 000 ֏). Everyone else stays listed with the
-operator's number (`077 13 54 66`) and nothing else — an admin's deadline
-(`paymentDueAt`) does not count, and neither does «Մեր վարորդ».
-
-- **The backend masks, on every public read, before anything caches it** —
-  `backend/src/tow-trucks/contact-visibility.ts`. A new public read path that
-  returns a driver's phone must go through `ContactVisibilityService`, the same
-  way it must state `isActive`. Never hide a number only in the browser: it
-  would still be in the JSON and the SSR payload.
-- **An admin sees the real numbers on the public site** through
-  `POST /admin/tow-trucks/contacts`, laid over the page after hydration by
-  `useDriverContacts` (`frontend/composables/`). Every contact button already
-  goes through it via `usePhoneActions`; a component that prints or dials a
-  driver's number itself must use `useDriverContacts` too.
-- The rule, the endpoints and the reasoning: `docs/api-reference.md`
-  § "Whose phone the public site shows".
+A driver's own contacts are public only while a PAID subscription runs; everyone
+else gets the operator's number. The backend masks every public read
+(`ContactVisibilityService`) — a new public read path that returns a phone must
+use it. Anything on the frontend that shows or dials a driver's number goes
+through `useDriverContacts`, which lets an admin see the real one. Details:
+`docs/api-reference.md` § "Whose phone the public site shows".
 
 ## Two vehicle types are landing-page-only
 

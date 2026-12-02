@@ -118,13 +118,7 @@ export class AnalyticsTrackingService {
    * Never throws: this is called without await from the anonymous write path,
    * exactly like the notification service it wraps.
    *
-   * Skipped entirely for a driver who has not paid: the visitor saw the
-   * operator's number on that card, not the driver's
-   * (tow-trucks/contact-visibility.ts), so "your phone is about to ring" would
-   * be untrue. The event itself is still counted above — it is still interest
-   * in this driver, and it is what an admin can show them in their statistics.
-   * Checked here rather than before `recordEvent`, so the extra query runs only
-   * for counted mobile events and never delays the visitor's dialer.
+   * Skipped for an unpaid driver: the visitor dialled the operator, not them.
    */
   private async notifyWithinDailyLimit(
     towTruckId: number,

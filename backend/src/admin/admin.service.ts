@@ -54,7 +54,6 @@ const REGISTRATION_STATUS_LABELS: Record<RegistrationStatus, string> = {
 
 const TELEGRAM_LINK_TTL_DAYS = 7
 
-/** One driver's real contacts, for an admin — see AdminService.findContactsBySlugs */
 export interface AdminDriverContacts {
   slug: string
   phone: string
@@ -775,12 +774,6 @@ export class AdminService {
     return this.reviewsRepository.listPending(query)
   }
 
-  /**
-   * The real contacts for the drivers on a public page an admin is viewing —
-   * see `POST /admin/tow-trucks/contacts`. Optional fields are left out rather
-   * than sent as null, the same shape the public profile uses, so the browser
-   * can lay these over a card without a second set of rules.
-   */
   async findContactsBySlugs(slugs: string[]): Promise<AdminDriverContacts[]> {
     const rows = await this.towTrucksRepository.findContactsBySlugs([...new Set(slugs)])
     return rows.map((row) => ({

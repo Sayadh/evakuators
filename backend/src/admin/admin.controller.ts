@@ -208,18 +208,7 @@ export class AdminController {
     return this.adminService.rejectReview(id)
   }
 
-  /**
-   * Real contacts for the drivers on a public page — what lets an admin call
-   * any driver straight from the site while every visitor gets the operator's
-   * number for the ones who have not paid (tow-trucks/contact-visibility.ts).
-   *
-   * Its own endpoint rather than an admin-flavoured variant of the public
-   * ones, and that is the safety property: the public responses are cached
-   * (the nearest search, the live search), and a cache keyed on the request
-   * cannot tell an admin from a visitor. Here nothing is cached anywhere —
-   * `no-store` keeps the browser and any proxy from keeping it either. POST so
-   * the slug list stays out of access logs and URL length limits.
-   */
+  /** Real contacts for a public page. Separate from the public endpoints because those are cached. */
   @Post('tow-trucks/contacts')
   @HttpCode(HttpStatus.OK)
   @Header('Cache-Control', 'no-store')

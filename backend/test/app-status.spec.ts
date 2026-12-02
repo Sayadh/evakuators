@@ -74,7 +74,6 @@ describe('TowTrucksService app status on cards', () => {
       findAppPresence: vi.fn(presence),
     } as unknown as TowTrucksRepository
     const reviews = { groupApprovedByTowTruckIds: vi.fn(async () => []) } as unknown as ReviewsRepository
-    // Every driver paid — contact masking is covered by contact-visibility.spec.ts
     const visibility = new ContactVisibilityService({
       findPaidThroughAfter: async (ids: number[]) => new Set(ids),
     } as never)

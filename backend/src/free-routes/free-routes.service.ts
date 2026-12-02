@@ -30,9 +30,6 @@ export class FreeRoutesService {
 
   async listPublic(): Promise<FreeRouteApi[]> {
     const routes = await this.freeRoutesRepository.findActive()
-    // The card's call button is the driver's phone, so it follows the same
-    // rule as every listing: an unpaid driver's route still shows, and the
-    // call goes to the operator (tow-trucks/contact-visibility.ts).
     const visible = await this.contactVisibility.visibleIds(routes.map((route) => route.towTruckId))
     return routes.map((route) => {
       const api = toFreeRouteApi(route)

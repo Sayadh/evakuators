@@ -22,7 +22,6 @@ describe('SUBSCRIPTION_PLANS', () => {
   })
 
   it('no longer sells the retired four-month plan', () => {
-    // Old rows still carry the code; only buying it again is gone.
     expect(findSubscriptionPlan('FOUR_MONTHS')).toBeUndefined()
   })
 

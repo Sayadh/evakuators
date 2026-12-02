@@ -106,9 +106,7 @@ export function buildTowTruckBusinessSchema(
     '@id': `${SITE_URL}${getTowTruckRoute(truck.slug)}`,
     name: truck.companyName ?? truck.driverName,
     url: `${SITE_URL}${getTowTruckRoute(truck.slug)}`,
-    // Left out for a driver who has not paid: the API gave them the operator's
-    // number (utils/driverContacts.ts), and publishing it as this business's
-    // phone would tell Google that dozens of businesses share one line.
+    // Unpaid drivers carry the operator's number, which must not become their business phone.
     ...(isPlatformPhone(truck.phone) ? {} : { telephone: truck.phone }),
     image: truck.images,
     description: truck.description,

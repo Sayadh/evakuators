@@ -149,7 +149,6 @@ export class SubscriptionsService {
       // either way.
       locked: (paymentsEnabled && isLockedOut(status)) || towTruck?.isActive === false,
       paymentsEnabled,
-      // Money only — the same rule the public site applies (contact-visibility.ts)
       contactVisible: paidThrough !== null && paidThrough.getTime() > Date.now(),
       isActive: towTruck?.isActive ?? false,
       deactivationReason: towTruck?.deactivationReason ?? undefined,
@@ -238,13 +237,7 @@ export class SubscriptionsService {
     if (!plan) throw new BadRequestException(UNKNOWN_PLAN_MESSAGE)
 
     const coverage = await this.subscriptionsRepository.findCoverage([towTruckId])
-    // Money, not coverage (2026-12). The plan buys the driver's phone on the
-    // site, and an admin's deadline does not put it there
-    // (tow-trucks/contact-visibility.ts) — so a deadline set further ahead than
-    // the warning window must not stop a driver from paying for the number
-    // they cannot see. What this still refuses is paying twice: real money
-    // with more than the warning window left. A renewal inside that window
-    // stacks onto `paidThrough` in `confirm`, so paying early loses nothing.
+    // Money, not coverage: an admin deadline must not stop a hidden driver from paying.
     const paidThrough = coverage.get(towTruckId)?.paidThrough ?? null
     if (derivePaymentStatus(paidThrough) === 'paid') {
       throw new ConflictException(alreadyCoveredMessage(paidThrough))

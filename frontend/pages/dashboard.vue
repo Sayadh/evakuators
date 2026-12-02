@@ -1202,10 +1202,7 @@ async function logout(): Promise<void> {
            (`paymentsEnabled`): before then every plan card leads to a Վճարել
            that cannot go anywhere, which is worse than showing nothing. The
            same flag is what keeps the paywall and the reminder dialog off. -->
-      <!-- Open from the start while the driver's number is hidden (2026-12): the
-           first thing they see is why calls are not reaching them and what it
-           costs to fix — the notice is inside SubscriptionPayments, next to
-           the real price. Collapsed like every other section otherwise. -->
+      <!-- Opens by itself while the driver's number is hidden. -->
       <details
         v-if="subscription?.paymentsEnabled"
         class="dashboard-section dashboard-section--payments"

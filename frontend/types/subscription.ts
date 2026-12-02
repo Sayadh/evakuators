@@ -6,7 +6,6 @@
  */
 
 /** `id` is the plan's code — the value sent back as `planId`. See backend/src/subscriptions/subscription-plans.ts */
-/** One plan since 2026-12 — mirrors backend `subscription-plans.ts` */
 export type SubscriptionPlanCode = 'ONE_MONTH'
 
 export interface SubscriptionPlan {
@@ -105,12 +104,7 @@ export interface MySubscriptionStatus {
    * SubscriptionActiveGuard), so the two always agree.
    */
   paymentsEnabled: boolean
-  /**
-   * Whether the public site shows this driver's OWN phone right now — a paid
-   * subscription that has not run out. False: every visitor is given the
-   * operator's number instead (backend `tow-trucks/contact-visibility.ts`).
-   * Money only, unlike `status`, which also counts an admin's deadline.
-   */
+  /** Whether the site shows the driver's own phone. Money only, unlike `status`. */
   contactVisible: boolean
   /**
    * Whether this driver is still listed on the site, and why not.

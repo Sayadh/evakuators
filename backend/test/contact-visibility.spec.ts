@@ -14,18 +14,9 @@ import {
 } from '../src/tow-trucks/contact-visibility'
 import { TowTrucksService } from '../src/tow-trucks/tow-trucks.service'
 
-/**
- * Whose phone the public site shows (src/tow-trucks/contact-visibility.ts):
- * a driver's own contacts only while a PAID subscription runs, the operator's
- * number for everyone else. What is pinned here is the part a regression
- * would make silent — a number published that nobody paid for, or a paid
- * driver's calls quietly going to the operator.
- */
-
 const PAID_ID = 1
 const UNPAID_ID = 2
 
-/** A visibility service whose ledger says only PAID_ID has paid */
 function visibility(paidIds: number[] = [PAID_ID]) {
   const findPaidThroughAfter = vi.fn(async (ids: number[]) => new Set(ids.filter((id) => paidIds.includes(id))))
   return {
@@ -53,8 +44,6 @@ describe('withPublicContacts', () => {
 
   it('removes the other contacts outright — no key left holding a value or undefined', () => {
     const masked = withPublicContacts(profile, false)
-    // Absent, not empty: the JSON a visitor receives must not carry them in any
-    // form, and absence is what every consumer reads as "no such button".
     expect(Object.keys(masked).sort()).toEqual(['id', 'phone'])
     expect(JSON.stringify(masked)).not.toContain('3749100000')
     expect(JSON.stringify(masked)).not.toContain('driver_two')
@@ -269,10 +258,6 @@ describe('POST /admin/tow-trucks/contacts', () => {
 
 describe('PLATFORM_CONTACT_PHONE ↔ frontend CONTACT_PHONE', () => {
   it('is the same number the site displays', () => {
-    // The frontend recognises a masked card by this number (to keep it out of
-    // the Google JSON-LD); a drift would publish the operator's phone as every
-    // unpaid driver's business number. Read as text — the two projects share
-    // no code (CLAUDE.md).
     const site = readFileSync(`${__dirname}/../../frontend/constants/site.ts`, 'utf8')
     const match = /export const CONTACT_PHONE = '([^']+)'/.exec(site)
     expect(match).not.toBeNull()

@@ -276,12 +276,7 @@ describe('the 31st', () => {
   })
 })
 
-/**
- * Multi-month periods. No plan sells one any more (2026-12, one monthly plan),
- * but the arithmetic still runs for them: a four-month request created before
- * the change and confirmed after it is computed from the duration copied onto
- * its own row, so the month maths is pinned here directly.
- */
+/** No plan sells it any more, but an old pending four-month row is still confirmed with this maths. */
 describe('a four-month period', () => {
   it('crosses the year boundary', () => {
     const period = subscriptionPeriod(new Date('2026-11-15T09:00:00.000Z'), 4)

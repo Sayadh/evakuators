@@ -384,16 +384,7 @@ export class SubscriptionsRepository {
     return coverage
   }
 
-  /**
-   * The ids, among `towTruckIds`, whose PAID subscription runs past `now` —
-   * the drivers whose own phone number the public site may show.
-   *
-   * Money only, and that is the difference from `coveredUntil` above: an
-   * admin's deadline (`paymentDueAt`) is a promise, not a payment, and the
-   * number is what a driver pays FOR (`contact-visibility.ts`). One grouped
-   * query for the whole page, filtered in SQL, so a listing of a hundred
-   * drivers is one round trip and returns only the ids that matter.
-   */
+  /** Ids whose PAID subscription runs past `now`. Money only — `paymentDueAt` is ignored. */
   async findPaidThroughAfter(towTruckIds: number[], now: Date): Promise<Set<number>> {
     if (towTruckIds.length === 0) return new Set()
     const rows = await this.prisma.subscriptionPayment.groupBy({

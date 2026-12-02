@@ -82,9 +82,6 @@ describe('AnalyticsTrackingService.track — device rules', () => {
   })
 
   it('mobile phone click on an unpaid driver: counted, not notified', async () => {
-    // The visitor dialled the operator — that card showed the platform's
-    // number (contact-visibility.ts) — so "your phone is about to ring" would
-    // be untrue. The interest still counts toward the driver's statistics.
     const { service, recordEvent, notifyContactIntent } = setup({ paid: false })
     expect(await service.track(dto(AnalyticsEventType.PHONE_CLICK), 'mobile')).toBe(true)
     await flush()

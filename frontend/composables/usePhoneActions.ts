@@ -28,9 +28,6 @@ import { trackMetaPixelContact } from '~/utils/trackMetaPixelContact'
  */
 export function usePhoneActions(source: MaybeRefOrGetter<TowTruckContactable>) {
   const analytics = useAnalyticsTracking()
-  // What the API sent — the operator's number for a driver who has not paid —
-  // or, for a signed-in admin, the driver's real contacts (useDriverContacts).
-  // Every link below reads this, so a new contact button gets both for free.
   const truck = useDriverContacts(source)
   const phoneHref = computed(() => getPhoneHref(truck.value.phone))
 
@@ -43,7 +40,6 @@ export function usePhoneActions(source: MaybeRefOrGetter<TowTruckContactable>) {
   const telegramUrl = computed(() => (truck.value.telegram ? getTelegramUrl(truck.value.telegram) : null))
 
   return {
-    /** The contacts actually shown — for a component that prints the number itself */
     contacts: truck,
     phoneHref,
     secondaryPhoneHref,

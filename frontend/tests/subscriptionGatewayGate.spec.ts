@@ -123,8 +123,6 @@ describe('paying while already covered', () => {
   })
 
   it('never blocks a driver whose number is hidden — an admin deadline is not a payment', () => {
-    // `status` counts the deadline, `createPayment` counts money only: a
-    // hidden driver must always be able to pay for the number they lack.
     expect(component()).toContain("props.contactVisible !== false")
   })
 

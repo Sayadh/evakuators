@@ -23,8 +23,6 @@ const endLabel = computed(() =>
   formatRouteLocation(props.route.endRegionSlug, props.route.endCitySlug, locale.value),
 )
 const vehicleLabel = computed(() => vehicleTypeLabel(props.route.driver.vehicleType))
-// The operator's number for a driver who has not paid; the driver's own for a
-// signed-in admin (useDriverContacts).
 const driverContacts = useDriverContacts(() => props.route.driver)
 const phoneHref = computed(() => getPhoneHref(driverContacts.value.phone))
 

@@ -150,9 +150,6 @@ describe('createPayment while already covered', () => {
   })
 
   it('lets a driver covered only by an admin deadline pay, however far it runs', async () => {
-    // A deadline is not money, and the plan is what puts the driver's own
-    // number on the site (contact-visibility.ts). Refusing here would leave a
-    // driver hidden with no way to pay for the very thing they cannot see.
     const { repository, created } = fakeRepository(null, inDays(30))
     await buildService(repository).createPayment(7, 'ONE_MONTH')
     expect(created).toHaveLength(1)
@@ -305,11 +302,6 @@ describe('driver subscription controllers', () => {
   })
 })
 
-/**
- * `contactVisible` — whether the public site shows this driver's own number
- * (src/tow-trucks/contact-visibility.ts). The dashboard tells a hidden driver
- * so, and it has to agree with what the listings actually do: money only.
- */
 describe('SubscriptionsService.getMyStatus — contactVisible', () => {
   const activeTruck = {
     findStatusById: async () => ({ id: 7, isActive: true, deactivationReason: null }),

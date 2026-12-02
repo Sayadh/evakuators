@@ -24,16 +24,7 @@
  * the same constants with a value nobody can recognise.
  */
 
-/**
- * One plan since 2026-12: a month, 5 000 ֏. The four-month plan was retired
- * with the change that made the plan buy the driver's own phone number on the
- * site (tow-trucks/contact-visibility.ts) — a single monthly price is the whole
- * offer, and the code is the only one a driver or an admin can still choose.
- *
- * Rows bought under `FOUR_MONTHS` stay as they are: `planCode` is a plain
- * string column, `durationMonths` was copied onto each row, and nothing reads a
- * stored code back through this union.
- */
+/** Old rows may still hold `FOUR_MONTHS`; `planCode` is a plain string column. */
 export type SubscriptionPlanCode = 'ONE_MONTH'
 
 export interface SubscriptionPlan {
@@ -48,7 +39,7 @@ export interface SubscriptionPlan {
    */
   price: number
   currency: 'AMD'
-  /** Per-plan selling points, rendered as a list. Only what is true of the plan. */
+  /** Selling points, rendered as a list */
   features: string[]
 }
 

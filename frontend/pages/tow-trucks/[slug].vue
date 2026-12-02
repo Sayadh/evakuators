@@ -24,9 +24,6 @@ if (!towTruck.value) {
 
 const truck = towTruck.value
 
-// The number printed in the contact card — the operator's for a driver who has
-// not paid, or the driver's own for a signed-in admin (useDriverContacts). The
-// buttons below get the same through TowTruckContactActions.
 const contacts = useDriverContacts(truck)
 
 const { data: region } = await useRegion(truck.location.regionSlug ?? '')

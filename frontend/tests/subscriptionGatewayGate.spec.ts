@@ -31,8 +31,8 @@ function source(): string {
 
 describe('dashboard payment gate', () => {
   it('renders the «Վճարումներ» section only when the gateway is configured', () => {
-    expect(source()).toContain(
-      '<details v-if="subscription?.paymentsEnabled" class="dashboard-section dashboard-section--payments">',
+    expect(source()).toMatch(
+      /<details\s+v-if="subscription\?\.paymentsEnabled"\s+class="dashboard-section dashboard-section--payments"/,
     )
   })
 
@@ -117,7 +117,15 @@ describe('paying while already covered', () => {
   }
 
   it("blocks on the backend's status, never on a date compared in the browser", () => {
-    expect(component()).toContain("const alreadyCovered = computed(() => props.status === 'paid')")
+    expect(component()).toContain(
+      "const alreadyCovered = computed(() => props.status === 'paid' && props.contactVisible !== false)",
+    )
+  })
+
+  it('never blocks a driver whose number is hidden — an admin deadline is not a payment', () => {
+    // `status` counts the deadline, `createPayment` counts money only: a
+    // hidden driver must always be able to pay for the number they lack.
+    expect(component()).toContain("props.contactVisible !== false")
   })
 
   it('disables every plan button and refuses the click', () => {

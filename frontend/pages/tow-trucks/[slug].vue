@@ -2,6 +2,7 @@
 import { useRecentlyViewedStore } from '~/stores/recentlyViewed'
 import { SITE_NAME } from '~/constants/site'
 import { trackTowTruckView } from '~/utils/analytics'
+import { useDriverContacts } from '~/composables/useDriverContacts'
 import { getPhoneHref } from '~/utils/formatPhone'
 import { getTowTruckRoute } from '~/utils/routeHelpers'
 import { buildTowTruckBusinessSchema } from '~/utils/schemaOrg'
@@ -22,6 +23,11 @@ if (!towTruck.value) {
 }
 
 const truck = towTruck.value
+
+// The number printed in the contact card — the operator's for a driver who has
+// not paid, or the driver's own for a signed-in admin (useDriverContacts). The
+// buttons below get the same through TowTruckContactActions.
+const contacts = useDriverContacts(truck)
 
 const { data: region } = await useRegion(truck.location.regionSlug ?? '')
 const { data: reviews, pending: reviewsPending } = await useTowTruckReviews(truck.id)
@@ -125,14 +131,14 @@ onMounted(() => {
       <aside class="profile__aside">
         <div class="profile__contact-card">
           <p class="profile__contact-label">{{ t('towTruckPage.contactLabel') }}</p>
-          <p class="profile__phone">{{ towTruck.phone }}</p>
+          <p class="profile__phone">{{ contacts.phone }}</p>
           <a
-            v-if="towTruck.secondaryPhone"
-            :href="getPhoneHref(towTruck.secondaryPhone)"
+            v-if="contacts.secondaryPhone"
+            :href="getPhoneHref(contacts.secondaryPhone)"
             class="profile__secondary-phone"
           >
             <AppIcon name="phone" :size="14" />
-            {{ t('towTruckPage.secondaryPhoneLabel', { phone: towTruck.secondaryPhone }) }}
+            {{ t('towTruckPage.secondaryPhoneLabel', { phone: contacts.secondaryPhone }) }}
           </a>
           <TowTruckContactActions :tow-truck="towTruck" />
           <p class="profile__contact-note">

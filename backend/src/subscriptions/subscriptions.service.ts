@@ -120,6 +120,7 @@ export class SubscriptionsService {
       this.towTrucksRepository.findStatusById(towTruckId),
     ])
     const coveredUntil = coverage.get(towTruckId)?.coveredUntil ?? null
+    const paidThrough = coverage.get(towTruckId)?.paidThrough ?? null
     const status = derivePaymentStatus(coveredUntil)
     // Both halves, exactly as SubscriptionActiveGuard computes them: a
     // gateway to pay through, and this driver being inside the rollout. If
@@ -148,6 +149,8 @@ export class SubscriptionsService {
       // either way.
       locked: (paymentsEnabled && isLockedOut(status)) || towTruck?.isActive === false,
       paymentsEnabled,
+      // Money only — the same rule the public site applies (contact-visibility.ts)
+      contactVisible: paidThrough !== null && paidThrough.getTime() > Date.now(),
       isActive: towTruck?.isActive ?? false,
       deactivationReason: towTruck?.deactivationReason ?? undefined,
     }
@@ -235,12 +238,16 @@ export class SubscriptionsService {
     if (!plan) throw new BadRequestException(UNKNOWN_PLAN_MESSAGE)
 
     const coverage = await this.subscriptionsRepository.findCoverage([towTruckId])
-    // Coverage, not money: a driver inside an admin's 5-day deadline is
-    // `due-soon`, so this lets them through to pay — which is the entire point
-    // of having given them the deadline.
-    const coveredUntil = coverage.get(towTruckId)?.coveredUntil ?? null
-    if (derivePaymentStatus(coveredUntil) === 'paid') {
-      throw new ConflictException(alreadyCoveredMessage(coveredUntil))
+    // Money, not coverage (2026-12). The plan buys the driver's phone on the
+    // site, and an admin's deadline does not put it there
+    // (tow-trucks/contact-visibility.ts) — so a deadline set further ahead than
+    // the warning window must not stop a driver from paying for the number
+    // they cannot see. What this still refuses is paying twice: real money
+    // with more than the warning window left. A renewal inside that window
+    // stacks onto `paidThrough` in `confirm`, so paying early loses nothing.
+    const paidThrough = coverage.get(towTruckId)?.paidThrough ?? null
+    if (derivePaymentStatus(paidThrough) === 'paid') {
+      throw new ConflictException(alreadyCoveredMessage(paidThrough))
     }
 
     const period = subscriptionPeriod(new Date(), plan.durationMonths)

@@ -17,6 +17,7 @@ import type {
 import { SubscriptionsService } from '../src/subscriptions/subscriptions.service'
 import type { IdramService } from '../src/idram/idram.service'
 import type { TowTrucksRepository } from '../src/tow-trucks/tow-trucks.repository'
+import { resolveCoveredUntil } from '../src/subscriptions/subscription-status'
 
 /**
  * The two collaborators these tests do not exercise, as the smallest thing
@@ -58,7 +59,10 @@ interface CreatedRow {
  * `paidUntil` is what `createPayment` now reads before it will create
  * anything — null (never covered) is the state every existing test here means.
  */
-function fakeRepository(paidUntil: Date | null = null): {
+function fakeRepository(
+  paidUntil: Date | null = null,
+  paymentDueAt: Date | null = null,
+): {
   repository: SubscriptionsRepository
   created: CreatedRow[]
 } {
@@ -69,8 +73,8 @@ function fakeRepository(paidUntil: Date | null = null): {
       for (const id of ids) map.set(id, {
           towTruckId: id,
           paidThrough: paidUntil,
-          paymentDueAt: null,
-          coveredUntil: paidUntil,
+          paymentDueAt,
+          coveredUntil: resolveCoveredUntil(paidUntil, paymentDueAt),
           lastPaidAt: null,
           pendingCount: 0,
         })
@@ -141,7 +145,16 @@ describe('createPayment while already covered', () => {
 
   it('lets a driver who has never been billed pay', async () => {
     const { repository, created } = fakeRepository(null)
-    await buildService(repository).createPayment(7, 'FOUR_MONTHS')
+    await buildService(repository).createPayment(7, 'ONE_MONTH')
+    expect(created).toHaveLength(1)
+  })
+
+  it('lets a driver covered only by an admin deadline pay, however far it runs', async () => {
+    // A deadline is not money, and the plan is what puts the driver's own
+    // number on the site (contact-visibility.ts). Refusing here would leave a
+    // driver hidden with no way to pay for the very thing they cannot see.
+    const { repository, created } = fakeRepository(null, inDays(30))
+    await buildService(repository).createPayment(7, 'ONE_MONTH')
     expect(created).toHaveLength(1)
   })
 })
@@ -153,14 +166,14 @@ function driverRequest(towTruckId: number): AuthenticatedDriverRequest {
 describe('SubscriptionsService.createPayment', () => {
   it('takes the price and the duration from the plan, never from the caller', async () => {
     const { repository, created } = fakeRepository()
-    await buildService(repository).createPayment(12, 'FOUR_MONTHS')
+    await buildService(repository).createPayment(12, 'ONE_MONTH')
 
     expect(created).toHaveLength(1)
     expect(created[0]!.data).toMatchObject({
-      planCode: 'FOUR_MONTHS',
-      amount: 10000,
+      planCode: 'ONE_MONTH',
+      amount: 5000,
       currency: 'AMD',
-      durationMonths: 4,
+      durationMonths: 1,
     })
   })
 
@@ -175,13 +188,13 @@ describe('SubscriptionsService.createPayment', () => {
 
   it('computes the quoted period from the plan duration', async () => {
     const { repository, created } = fakeRepository()
-    await buildService(repository).createPayment(1, 'FOUR_MONTHS')
+    await buildService(repository).createPayment(1, 'ONE_MONTH')
 
     const { periodStart, periodEnd } = created[0]!.data
     const months =
       (periodEnd.getUTCFullYear() - periodStart.getUTCFullYear()) * 12 +
       (periodEnd.getUTCMonth() - periodStart.getUTCMonth())
-    expect(months).toBe(4)
+    expect(months).toBe(1)
   })
 
   it('comes back PENDING — nothing here charges anyone', async () => {
@@ -206,12 +219,12 @@ describe('SubscriptionsService.createPayment', () => {
 })
 
 describe('SubscriptionsService.listPlans', () => {
-  it('returns both plans under `items`, with the code as the id', () => {
+  it('returns the plan under `items`, with the code as the id', () => {
     const { repository } = fakeRepository()
     const { items } = buildService(repository).listPlans()
 
-    expect(items.map((plan) => plan.id)).toEqual(['ONE_MONTH', 'FOUR_MONTHS'])
-    expect(items[0]).toMatchObject({ id: 'ONE_MONTH', code: 'ONE_MONTH', price: 3000 })
+    expect(items.map((plan) => plan.id)).toEqual(['ONE_MONTH'])
+    expect(items[0]).toMatchObject({ id: 'ONE_MONTH', code: 'ONE_MONTH', price: 5000 })
   })
 })
 
@@ -289,5 +302,40 @@ describe('driver subscription controllers', () => {
 
     await controller.listMine(driverRequest(8))
     expect(listMyPayments).toHaveBeenCalledWith(8)
+  })
+})
+
+/**
+ * `contactVisible` — whether the public site shows this driver's own number
+ * (src/tow-trucks/contact-visibility.ts). The dashboard tells a hidden driver
+ * so, and it has to agree with what the listings actually do: money only.
+ */
+describe('SubscriptionsService.getMyStatus — contactVisible', () => {
+  const activeTruck = {
+    findStatusById: async () => ({ id: 7, isActive: true, deactivationReason: null }),
+  } as unknown as TowTrucksRepository
+  const statusService = (repository: SubscriptionsRepository) =>
+    new SubscriptionsService(repository, activeTruck, { afterPayment: async () => {} } as never, noGateway, rolloutAll)
+
+  it('is true while a paid period runs', async () => {
+    const { repository } = fakeRepository(inDays(20))
+    expect((await statusService(repository).getMyStatus(7)).contactVisible).toBe(true)
+  })
+
+  it('is false once it has lapsed', async () => {
+    const { repository } = fakeRepository(inDays(-1))
+    expect((await statusService(repository).getMyStatus(7)).contactVisible).toBe(false)
+  })
+
+  it('is false for a driver who has never paid', async () => {
+    const { repository } = fakeRepository(null)
+    expect((await statusService(repository).getMyStatus(7)).contactVisible).toBe(false)
+  })
+
+  it('is false under an admin deadline alone, even though the status reads as covered', async () => {
+    const { repository } = fakeRepository(null, inDays(30))
+    const status = await statusService(repository).getMyStatus(7)
+    expect(status.status).toBe('paid')
+    expect(status.contactVisible).toBe(false)
   })
 })

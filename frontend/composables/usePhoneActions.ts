@@ -1,4 +1,5 @@
 import type { TowTruckContactable } from '~/types/towTruck'
+import { useDriverContacts } from '~/composables/useDriverContacts'
 import { trackPhoneClick, trackTelegramClick, trackWhatsAppClick } from '~/utils/analytics'
 import { getPhoneHref, getTelegramUrl, getWhatsAppUrl } from '~/utils/formatPhone'
 import { trackMetaPixelContact } from '~/utils/trackMetaPixelContact'
@@ -25,45 +26,44 @@ import { trackMetaPixelContact } from '~/utils/trackMetaPixelContact'
  *   listener — its link isn't a `tel:` href — so it still needs firing
  *   here. Already a no-op unless the Pixel actually loaded — see that file.
  */
-export function usePhoneActions(truck: MaybeRefOrGetter<TowTruckContactable>) {
+export function usePhoneActions(source: MaybeRefOrGetter<TowTruckContactable>) {
   const analytics = useAnalyticsTracking()
-  const phoneHref = computed(() => getPhoneHref(toValue(truck).phone))
+  // What the API sent — the operator's number for a driver who has not paid —
+  // or, for a signed-in admin, the driver's real contacts (useDriverContacts).
+  // Every link below reads this, so a new contact button gets both for free.
+  const truck = useDriverContacts(source)
+  const phoneHref = computed(() => getPhoneHref(truck.value.phone))
 
-  const secondaryPhoneHref = computed(() => {
-    const value = toValue(truck)
-    return value.secondaryPhone ? getPhoneHref(value.secondaryPhone) : null
-  })
+  const secondaryPhoneHref = computed(() =>
+    truck.value.secondaryPhone ? getPhoneHref(truck.value.secondaryPhone) : null,
+  )
 
-  const whatsappUrl = computed(() => {
-    const value = toValue(truck)
-    return value.whatsapp ? getWhatsAppUrl(value.whatsapp) : null
-  })
+  const whatsappUrl = computed(() => (truck.value.whatsapp ? getWhatsAppUrl(truck.value.whatsapp) : null))
 
-  const telegramUrl = computed(() => {
-    const value = toValue(truck)
-    return value.telegram ? getTelegramUrl(value.telegram) : null
-  })
+  const telegramUrl = computed(() => (truck.value.telegram ? getTelegramUrl(truck.value.telegram) : null))
 
   return {
+    /** The contacts actually shown — for a component that prints the number itself */
+    contacts: truck,
     phoneHref,
     secondaryPhoneHref,
     whatsappUrl,
     telegramUrl,
     onPhoneClick: (): void => {
-      const value = toValue(truck)
+      const value = toValue(source)
       trackPhoneClick(value.slug)
       analytics.trackPhoneClick(value.id)
       // No Meta Pixel call here on purpose — see the doc comment above:
       // the plugin's own document-level tel: listener already covers it.
     },
     onWhatsAppClick: (): void => {
-      const value = toValue(truck)
+      const value = toValue(source)
       trackWhatsAppClick(value.slug)
       analytics.trackWhatsAppClick(value.id)
       trackMetaPixelContact(value.slug)
     },
     onTelegramClick: (): void => {
-      const value = toValue(truck)
+      const value = toValue(source)
       trackTelegramClick(value.slug)
       analytics.trackTelegramClick(value.id)
     },

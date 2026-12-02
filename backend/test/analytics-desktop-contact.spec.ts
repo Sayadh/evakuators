@@ -32,9 +32,10 @@ describe('contactDeviceFromUserAgent', () => {
   })
 })
 
-function setup() {
+function setup(options: { paid?: boolean } = {}) {
   const recordEvent = vi.fn().mockResolvedValue(true)
   const notifyContactIntent = vi.fn().mockResolvedValue(undefined)
+  const isVisible = vi.fn().mockResolvedValue(options.paid ?? true)
   const service = new AnalyticsTrackingService(
     { recordEvent, countContactEventsOnDay: vi.fn().mockResolvedValue(1) } as never,
     {} as never,
@@ -42,6 +43,7 @@ function setup() {
     { create: vi.fn().mockReturnValue({ statDate: '2026-11-27' }) } as never,
     {} as never,
     { notifyContactIntent } as never,
+    { isVisible } as never,
   )
   return { service, recordEvent, notifyContactIntent }
 }
@@ -74,6 +76,17 @@ describe('AnalyticsTrackingService.track — device rules', () => {
   it('desktop WhatsApp click: counted, not notified', async () => {
     const { service, recordEvent, notifyContactIntent } = setup()
     expect(await service.track(dto(AnalyticsEventType.WHATSAPP_CLICK), 'desktop')).toBe(true)
+    await flush()
+    expect(recordEvent).toHaveBeenCalledOnce()
+    expect(notifyContactIntent).not.toHaveBeenCalled()
+  })
+
+  it('mobile phone click on an unpaid driver: counted, not notified', async () => {
+    // The visitor dialled the operator — that card showed the platform's
+    // number (contact-visibility.ts) — so "your phone is about to ring" would
+    // be untrue. The interest still counts toward the driver's statistics.
+    const { service, recordEvent, notifyContactIntent } = setup({ paid: false })
+    expect(await service.track(dto(AnalyticsEventType.PHONE_CLICK), 'mobile')).toBe(true)
     await flush()
     expect(recordEvent).toHaveBeenCalledOnce()
     expect(notifyContactIntent).not.toHaveBeenCalled()

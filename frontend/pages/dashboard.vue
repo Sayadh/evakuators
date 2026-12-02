@@ -1141,6 +1141,7 @@ async function logout(): Promise<void> {
         v-if="subscription.paymentsEnabled && subscription.status !== 'paid'"
         :status="subscription.status"
         :paid-until="subscription.paidUntil"
+        :contact-visible="subscription.contactVisible"
       />
     </section>
 
@@ -1201,7 +1202,15 @@ async function logout(): Promise<void> {
            (`paymentsEnabled`): before then every plan card leads to a Վճարել
            that cannot go anywhere, which is worse than showing nothing. The
            same flag is what keeps the paywall and the reminder dialog off. -->
-      <details v-if="subscription?.paymentsEnabled" class="dashboard-section dashboard-section--payments">
+      <!-- Open from the start while the driver's number is hidden (2026-12): the
+           first thing they see is why calls are not reaching them and what it
+           costs to fix — the notice is inside SubscriptionPayments, next to
+           the real price. Collapsed like every other section otherwise. -->
+      <details
+        v-if="subscription?.paymentsEnabled"
+        class="dashboard-section dashboard-section--payments"
+        :open="subscription.contactVisible === false"
+      >
         <summary class="dashboard-summary">Վճարումներ</summary>
         <div class="dashboard-details-content">
           <p class="dashboard-hint">
@@ -1210,6 +1219,7 @@ async function logout(): Promise<void> {
           <SubscriptionPayments
             :status="subscription?.status"
             :paid-until="subscription?.paidUntil"
+            :contact-visible="subscription?.contactVisible"
           />
 
           <!-- The placement, under the subscription and inside the same

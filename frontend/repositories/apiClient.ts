@@ -50,6 +50,13 @@ interface ApiRequestOptions {
    * rather than discovered from the response's Content-Type.
    */
   responseType?: 'json' | 'blob'
+  /**
+   * `false` for an admin call made in the background of a PUBLIC page — the
+   * real driver numbers laid over a listing (`stores/adminContacts.ts`). An
+   * expired session still signs the admin out, but must not yank someone
+   * reading a town page over to the admin login screen. Default `true`.
+   */
+  redirectOnExpiredSession?: boolean
 }
 
 export async function apiFetch<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
@@ -63,7 +70,7 @@ export async function apiFetch<T>(path: string, options: ApiRequestOptions = {})
       responseType: options.responseType,
     })
   } catch (error) {
-    await handleExpiredSession(error, path)
+    await handleExpiredSession(error, path, options.redirectOnExpiredSession ?? true)
     throw error
   }
 }
@@ -83,14 +90,14 @@ export async function apiFetch<T>(path: string, options: ApiRequestOptions = {})
  * analytics.repository.ts's myAnalyticsRepository/adminAnalyticsRepository) —
  * apiFetch itself has no other way to know which store issued the request.
  */
-async function handleExpiredSession(error: unknown, path: string): Promise<void> {
+async function handleExpiredSession(error: unknown, path: string, redirect: boolean): Promise<void> {
   if (!import.meta.client) return
   if (!(error instanceof FetchError) || error.statusCode !== 401) return
 
   // `/ops/` is the live dispatch console — same admin-panel session.
   if (path.startsWith('/admin/') || path.startsWith('/ops/')) {
     useAdminAuthStore().logout()
-    await navigateTo('/admin')
+    if (redirect) await navigateTo('/admin')
   } else if (path.startsWith('/my/')) {
     useDriverAuthStore().logout()
     await navigateTo('/login')

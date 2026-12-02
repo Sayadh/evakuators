@@ -15,6 +15,7 @@ import {
   GOOGLE_BUSINESS_PROFILE_URL,
 } from '~/constants/site'
 import { getTowTruckRoute, getVehicleTypePageRoute } from './routeHelpers'
+import { isPlatformPhone } from './driverContacts'
 
 type JsonLd = Record<string, unknown>
 
@@ -105,7 +106,10 @@ export function buildTowTruckBusinessSchema(
     '@id': `${SITE_URL}${getTowTruckRoute(truck.slug)}`,
     name: truck.companyName ?? truck.driverName,
     url: `${SITE_URL}${getTowTruckRoute(truck.slug)}`,
-    telephone: truck.phone,
+    // Left out for a driver who has not paid: the API gave them the operator's
+    // number (utils/driverContacts.ts), and publishing it as this business's
+    // phone would tell Google that dozens of businesses share one line.
+    ...(isPlatformPhone(truck.phone) ? {} : { telephone: truck.phone }),
     image: truck.images,
     description: truck.description,
     // `route` (a named road corridor) is the place map's `zone` — same mapping

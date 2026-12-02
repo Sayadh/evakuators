@@ -2,6 +2,7 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common'
 import { ReviewsRepository } from '../reviews/reviews.repository'
 import type { ListTowTrucksQuery } from './dto/list-tow-trucks.query'
 import { appStatusEnabled, appStatusOf, type AppStatus } from './app-status'
+import { ContactVisibilityService } from './contact-visibility'
 import { pickListingOrder, type ListingPlace } from './listing-order'
 import { toTowTruckApi, toTowTruckCardApi, toTowTruckCoverageApi } from './tow-truck.mapper'
 import type {
@@ -20,6 +21,7 @@ export class TowTrucksService {
   constructor(
     private readonly repository: TowTrucksRepository,
     private readonly reviewsRepository: ReviewsRepository,
+    private readonly contactVisibility: ContactVisibilityService,
   ) {}
 
   async list(query: ListTowTrucksQuery): Promise<TowTruckCardApi[]> {
@@ -51,7 +53,7 @@ export class TowTrucksService {
       )
     }
 
-    const cards = await this.withAppStatus(await this.attachRatings(trucks))
+    const cards = await this.withAppStatus(await this.publicCards(trucks))
 
     return this.ordered(cards, query)
   }
@@ -102,7 +104,10 @@ export class TowTrucksService {
     if (!truck) {
       throw new NotFoundException('Էվակուատորը չի գտնվել')
     }
-    const [profile] = await this.withAppStatus([toTowTruckApi(truck)])
+    // Masked before anything else touches it — see contact-visibility.ts.
+    const [profile] = await this.withAppStatus(
+      await this.contactVisibility.apply([toTowTruckApi(truck)], (item) => item.id),
+    )
     return profile!
   }
 
@@ -131,7 +136,23 @@ export class TowTrucksService {
    */
   async getCardsByIds(ids: number[]): Promise<TowTruckCardApi[]> {
     const trucks = await this.repository.findCardsByIds(ids)
-    return this.withAppStatus(await this.attachRatings(trucks))
+    return this.withAppStatus(await this.publicCards(trucks))
+  }
+
+  /**
+   * Rows → the cards a visitor may see: ratings attached, and the contacts of
+   * every driver who has not paid replaced by the operator's
+   * (`contact-visibility.ts`).
+   *
+   * The one path every public card goes through — the listings, and through
+   * `getCardsByIds` the nearest search and the live search — so a card cannot
+   * leave this service with a number its driver has not paid to publish. Both
+   * of those searches cache what they get back, which is exactly why the
+   * masking happens here and not on the way out of a controller.
+   */
+  private async publicCards(trucks: TowTruckCardRow[]): Promise<TowTruckCardApi[]> {
+    const cards = await this.attachRatings(trucks)
+    return this.contactVisibility.apply(cards, (card) => card.id)
   }
 
   /**

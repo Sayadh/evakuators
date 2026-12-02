@@ -54,6 +54,7 @@ function buildService(existing: {
     freeRoutesRepository as never,
     towTrucksRepository as never,
     adminNotification as never,
+    { visibleIds: async (ids: number[]) => new Set(ids) } as never,
   )
 
   return { service, update, create, towTrucksRepository }

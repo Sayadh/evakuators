@@ -134,15 +134,15 @@ function build(options: {
 describe('AdminSubscriptionsService.grant', () => {
   it('takes the amount and the duration from the plan, not from the admin', async () => {
     const { service, created } = build()
-    await service.grant(7, 'FOUR_MONTHS')
+    await service.grant(7, 'ONE_MONTH')
 
     // No `kind` here on purpose: the repository stamps it (see its `create`),
     // so asserting it on the service's own data would pin the wrong layer.
     expect(created[0]!.data).toMatchObject({
-      planCode: 'FOUR_MONTHS',
-      amount: 10000,
+      planCode: 'ONE_MONTH',
+      amount: 5000,
       currency: 'AMD',
-      durationMonths: 4,
+      durationMonths: 1,
       status: SubscriptionPaymentStatus.PAID,
     })
   })

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { armeniaDateLabel } from '../src/common/armenia-day'
 import type { IdramService } from '../src/idram/idram.service'
 import type { SubscriptionsRepository } from '../src/subscriptions/subscriptions.repository'
+import { subscriptionPeriod } from '../src/subscriptions/subscription-period'
 import { SubscriptionsService } from '../src/subscriptions/subscriptions.service'
 import type { TowTrucksRepository } from '../src/tow-trucks/tow-trucks.repository'
 
@@ -235,11 +236,11 @@ describe('coverage is the furthest period, not the newest row', () => {
     const service = buildService(repository)
 
     at('2026-01-10T09:00:00.000Z')
-    const long = await service.createPayment(TOW_TRUCK, 'FOUR_MONTHS')
+    const long = await service.createPayment(TOW_TRUCK, 'ONE_MONTH')
     await service.confirmPayment(long.id)
 
     const status = await service.getMyStatus(TOW_TRUCK)
-    expect(status.paidUntil && label(new Date(status.paidUntil))).toBe('10.05.2026')
+    expect(status.paidUntil && label(new Date(status.paidUntil))).toBe('10.02.2026')
   })
 })
 
@@ -275,26 +276,22 @@ describe('the 31st', () => {
   })
 })
 
-describe('the four-month plan', () => {
-  it('crosses the year boundary', async () => {
-    const { repository, rows } = timelineRepository()
-    const service = buildService(repository)
-
-    at('2026-11-15T09:00:00.000Z')
-    const payment = await service.createPayment(TOW_TRUCK, 'FOUR_MONTHS')
-    await service.confirmPayment(payment.id)
-    expect(label(rows[0].periodEnd)).toBe('15.03.2027')
+/**
+ * Multi-month periods. No plan sells one any more (2026-12, one monthly plan),
+ * but the arithmetic still runs for them: a four-month request created before
+ * the change and confirmed after it is computed from the duration copied onto
+ * its own row, so the month maths is pinned here directly.
+ */
+describe('a four-month period', () => {
+  it('crosses the year boundary', () => {
+    const period = subscriptionPeriod(new Date('2026-11-15T09:00:00.000Z'), 4)
+    expect(label(period.end)).toBe('15.03.2027')
   })
 
-  it('clamps across four months too', async () => {
+  it('clamps across four months too', () => {
     // 31 December + 4 months is 30 April, not 31 April.
-    const { repository, rows } = timelineRepository()
-    const service = buildService(repository)
-
-    at('2026-12-31T09:00:00.000Z')
-    const payment = await service.createPayment(TOW_TRUCK, 'FOUR_MONTHS')
-    await service.confirmPayment(payment.id)
-    expect(label(rows[0].periodEnd)).toBe('30.04.2027')
+    const period = subscriptionPeriod(new Date('2026-12-31T09:00:00.000Z'), 4)
+    expect(label(period.end)).toBe('30.04.2027')
   })
 })
 

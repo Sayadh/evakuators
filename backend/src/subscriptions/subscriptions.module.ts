@@ -9,7 +9,7 @@ import { MySubscriptionPaymentsController } from './my-subscription-payments.con
 import { MySubscriptionPlansController } from './my-subscription-plans.controller'
 import { ListingRestorationService } from './listing-restoration.service'
 import { SubscriptionActiveGuard } from './subscription-active.guard'
-import { SubscriptionsRepository } from './subscriptions.repository'
+import { SubscriptionsDataModule } from './subscriptions-data.module'
 import { SubscriptionsService } from './subscriptions.service'
 
 // DriverAuthModule for DriverJwtGuard and AdminAuthModule for AdminJwtGuard —
@@ -17,7 +17,13 @@ import { SubscriptionsService } from './subscriptions.service'
 // TowTrucksModule for TowTrucksRepository (the admin grant checks the driver
 // exists before recording money against them).
 @Module({
-  imports: [DriverAuthModule, AdminAuthModule, TowTrucksModule, forwardRef(() => IdramModule)],
+  imports: [
+    DriverAuthModule,
+    AdminAuthModule,
+    TowTrucksModule,
+    SubscriptionsDataModule,
+    forwardRef(() => IdramModule),
+  ],
   controllers: [
     MySubscriptionPlansController,
     MySubscriptionPaymentsController,
@@ -26,7 +32,6 @@ import { SubscriptionsService } from './subscriptions.service'
   providers: [
     SubscriptionsService,
     AdminSubscriptionsService,
-    SubscriptionsRepository,
     SubscriptionActiveGuard,
     ListingRestorationService,
   ],
@@ -34,6 +39,6 @@ import { SubscriptionsService } from './subscriptions.service'
   // attached to write routes on the driver's own controllers, which live in
   // MyTowTruckModule and FreeRoutesModule; and SubscriptionsService carries
   // the one confirmation path, which IdramModule calls when a payment lands.
-  exports: [SubscriptionsService, SubscriptionsRepository, SubscriptionActiveGuard],
+  exports: [SubscriptionsService, SubscriptionsDataModule, SubscriptionActiveGuard],
 })
 export class SubscriptionsModule {}

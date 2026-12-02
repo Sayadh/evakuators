@@ -3,6 +3,7 @@ import { appStatusEnabled, appStatusOf, type AppPresenceRow } from '../src/tow-t
 import type { ReviewsRepository } from '../src/reviews/reviews.repository'
 import type { TowTrucksRepository } from '../src/tow-trucks/tow-trucks.repository'
 import { TowTrucksService } from '../src/tow-trucks/tow-trucks.service'
+import { ContactVisibilityService } from '../src/tow-trucks/contact-visibility'
 
 const online: AppPresenceRow = {
   towTruckId: 1,
@@ -73,7 +74,11 @@ describe('TowTrucksService app status on cards', () => {
       findAppPresence: vi.fn(presence),
     } as unknown as TowTrucksRepository
     const reviews = { groupApprovedByTowTruckIds: vi.fn(async () => []) } as unknown as ReviewsRepository
-    return { service: new TowTrucksService(repository, reviews), repository }
+    // Every driver paid — contact masking is covered by contact-visibility.spec.ts
+    const visibility = new ContactVisibilityService({
+      findPaidThroughAfter: async (ids: number[]) => new Set(ids),
+    } as never)
+    return { service: new TowTrucksService(repository, reviews, visibility), repository }
   }
 
   afterEach(() => {

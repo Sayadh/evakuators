@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common'
 import { ReviewsModule } from '../reviews/reviews.module'
+import { SubscriptionsDataModule } from '../subscriptions/subscriptions-data.module'
+import { ContactVisibilityService } from './contact-visibility'
 import { TowTrucksController } from './tow-trucks.controller'
 import { TowTrucksRepository } from './tow-trucks.repository'
 import { TowTrucksService } from './tow-trucks.service'
@@ -8,9 +10,9 @@ import { TowTrucksService } from './tow-trucks.service'
   // For ReviewsRepository only — the listing attaches each card's approved
   // review aggregate. One-directional: ReviewsModule knows nothing about this
   // module, so there is no cycle.
-  imports: [ReviewsModule],
+  imports: [ReviewsModule, SubscriptionsDataModule],
   controllers: [TowTrucksController],
-  providers: [TowTrucksService, TowTrucksRepository],
-  exports: [TowTrucksService, TowTrucksRepository],
+  providers: [TowTrucksService, TowTrucksRepository, ContactVisibilityService],
+  exports: [TowTrucksService, TowTrucksRepository, ContactVisibilityService],
 })
 export class TowTrucksModule {}

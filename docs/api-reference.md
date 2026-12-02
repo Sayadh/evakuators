@@ -54,7 +54,7 @@ from the server itself (Nuxt SSR over loopback) skip throttling entirely — see
 | `GET` | `/my/analytics/charts` | Daily series for the same periods, zero-filled per day |
 | `GET` | `/my/analytics/reviews` | Own reviews **including unmoderated ones**. `?status=CONFIRMED\|PENDING\|ALL&limit=` (limit capped at 100) |
 | `GET` | `/my/analytics/ratings` | Star histogram 1→5 split confirmed/pending, plus both averages (`null`, not `0`, when there are none) |
-| `GET` | `/my/subscription-plans` | `{ items: SubscriptionPlanApi[] }` — the two plans on sale, straight from the constants in `backend/src/subscriptions/subscription-plans.ts` (no table, see § "Subscription payments"). `id` **is** the plan's code (`ONE_MONTH` / `FOUR_MONTHS`) |
+| `GET` | `/my/subscription-plans` | `{ items: SubscriptionPlanApi[] }` — the plan on sale (one since 2026-12: a month, 5 000 ֏), straight from the constants in `backend/src/subscriptions/subscription-plans.ts` (no table, see § "Subscription payments"). `id` **is** the plan's code (`ONE_MONTH`; `FOUR_MONTHS` is retired and survives only on old rows) |
 | `GET` | `/my/subscription-payments/status` | `{ status, paidUntil?, daysLeft, locked, paymentsEnabled, isActive, deactivationReason? }` — what the dashboard decides its gate from. `paymentsEnabled: false` (no Idram credentials) hides the whole driver-facing side and forces `locked: false` Read on every load, never cached in the session: a session lasts 30 days and a subscription does not |
 | `GET` | `/my/subscription-payments` | Own payment requests, newest first, capped at 50 |
 | `POST` | `/my/subscription-payments` | Body is `{ planId }` and **nothing else** — see § "Subscription payments". 10/60s. Answers the created record: amount, currency, months, `periodStart`/`periodEnd`, `status`, and the `towTruckId` the server derived. **409** while the driver is comfortably covered (`status === 'paid'`) — see § "Paying twice" |
@@ -188,7 +188,7 @@ months, not the driver id, not the status:
 POST /api/v1/my/subscription-payments
 Authorization: Bearer <driver JWT>
 
-{ "planId": "FOUR_MONTHS" }
+{ "planId": "ONE_MONTH" }
 ```
 
 The price and duration come from `subscription-plans.ts`, the driver from
@@ -458,8 +458,13 @@ today's own date for the first four hours of every Armenian day.
 
 ### Paying twice
 
-`POST /my/subscription-payments` answers **409** when the driver's status is
-`paid`, and the dashboard disables its plan buttons on the same value.
+`POST /my/subscription-payments` answers **409** when the driver's PAID
+subscription runs for more than the warning window, and the dashboard disables
+its plan buttons on the same condition. Since 2026-12 this reads **money
+only** (`paidThrough`), not `coveredUntil`: the plan is what puts the driver's
+own number on the site (§ "Whose phone the public site shows"), an admin's
+deadline does not, so a driver covered only by a deadline must always be able
+to pay.
 
 Keyed on the status rather than on "has any coverage", which means the block
 lifts by itself in the last `PAYMENT_DUE_SOON_WITHIN_DAYS` (5) days — exactly
@@ -474,6 +479,32 @@ confirmation that arrives for an already-covered driver is still credited
 (`renewalPeriod` extends from `paidUntil`, so no days are lost): by then the
 money has moved, and refusing would take it and give nothing back. The same
 applies to an admin grant, which is a correction and deliberately unrestricted.
+
+### Whose phone the public site shows
+
+Since 2026-12 a driver's **own** contacts are published only while they hold a
+PAID subscription whose period has not ended. Every other driver — never paid,
+lapsed, or covered only by an admin's deadline, «Մեր վարորդ» included — stays
+listed, but every public response gives them the operator's number
+(`PLATFORM_CONTACT_PHONE`, `+37477135466`) as `phone` and **no**
+`secondaryPhone`, `whatsapp` or `telegram` keys at all.
+
+- **Where:** `backend/src/tow-trucks/contact-visibility.ts`, applied in
+  `TowTrucksService` (`GET /tow-trucks`, `GET /tow-trucks/:slug`, and the cards
+  `POST /nearest-tow-trucks` and `/nearest-tow-trucks/live` reuse) and in
+  `FreeRoutesService.listPublic`. One grouped query per response.
+- **Why in the backend, before the caches:** hiding it in the browser would
+  leave it in the JSON and the SSR payload; masking before the nearest and live
+  caches is what keeps them holding only what any visitor may see.
+- **Exempt:** the driver's own reads (`/my/*`, the driver app) and `/admin/*`.
+- **The driver's dashboard** learns it from `contactVisible` on
+  `GET /my/subscription-payments/status`, and shows the price next to it.
+- **Contact notices:** a click on a masked number is still counted in the
+  driver's statistics, but sends them no Telegram notice — the visitor dialled
+  the operator.
+- **An admin** sees the real numbers on the public site through
+  `POST /admin/tow-trucks/contacts` (below), never through a variant of the
+  public endpoints.
 
 ### Paying through Idram
 
@@ -560,6 +591,7 @@ Other things worth knowing:
 | `GET` | `/admin/reviews` | Pending (`isApproved: false`) only. Query: `limit` (default 50, max 200), `offset` |
 | `POST` | `/admin/reviews/:id/approve` | |
 | `POST` | `/admin/reviews/:id/reject` | Deletes the review row outright |
+| `POST` | `/admin/tow-trucks/contacts` | Body `{ slugs: string[] }` (max 300) → `[{ slug, phone, secondaryPhone?, whatsapp?, telegram? }]` — the **real** contacts behind the drivers on a public page, for a signed-in ADMIN browsing the site (§ "Whose phone the public site shows"). `Cache-Control: no-store`. Its own endpoint rather than an admin flavour of the public ones because those are cached, and a cache cannot tell an admin from a visitor. The browser batches every card on a page into one call (`frontend/stores/adminContacts.ts`) and never redirects to the admin login on a 401 from it |
 | `GET` | `/admin/tow-trucks` | Every truck, active or not (unlike the public `/tow-trucks` list). Query: `limit` (default 50, max 200), `offset` |
 | `GET` | `/admin/tow-trucks/count` | `{ total, active, inactive }` — totals across the **whole table**, independent of the pagination above. `inactive` is `total - active`, never a third `count()`, so the three numbers can't disagree with each other. Declared before every `tow-trucks/:id` route in `admin.controller.ts` so the literal segment `count` can never be swallowed by an `:id` param — see `backend/test/admin.controller.count-route.spec.ts`, which asserts that ordering as a general rule, not just for today's route list. Powers the total shown next to "Էվակուատորներ" in the admin panel (`pages/admin/index.vue`) |
 | `PATCH` | `/admin/tow-trucks/:id/active` | Body: `{ isActive: boolean }` — reversible |

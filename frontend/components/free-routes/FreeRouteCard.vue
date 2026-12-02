@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { FreeRoute } from '~/types/freeRoute'
+import { useDriverContacts } from '~/composables/useDriverContacts'
 import { trackPhoneClick } from '~/utils/analytics'
 import { formatDepartureRange } from '~/utils/formatters'
 import { getPhoneHref } from '~/utils/formatPhone'
@@ -22,7 +23,10 @@ const endLabel = computed(() =>
   formatRouteLocation(props.route.endRegionSlug, props.route.endCitySlug, locale.value),
 )
 const vehicleLabel = computed(() => vehicleTypeLabel(props.route.driver.vehicleType))
-const phoneHref = computed(() => getPhoneHref(props.route.driver.phone))
+// The operator's number for a driver who has not paid; the driver's own for a
+// signed-in admin (useDriverContacts).
+const driverContacts = useDriverContacts(() => props.route.driver)
+const phoneHref = computed(() => getPhoneHref(driverContacts.value.phone))
 
 function onPhoneClick(): void {
   trackPhoneClick(props.route.driver.slug)

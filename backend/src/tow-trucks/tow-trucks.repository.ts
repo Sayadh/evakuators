@@ -255,6 +255,28 @@ export class TowTrucksRepository {
   }
 
   /**
+   * The real contacts behind a set of public slugs — for an admin browsing the
+   * public site, whose pages carry the operator's number wherever a driver has
+   * not paid (contact-visibility.ts). Active or not: an admin may be looking at
+   * a page that was rendered before a deactivation.
+   */
+  findContactsBySlugs(slugs: string[]): Promise<
+    {
+      slug: string
+      phone: string
+      secondaryPhone: string | null
+      whatsapp: string | null
+      telegram: string | null
+    }[]
+  > {
+    if (slugs.length === 0) return Promise.resolve([])
+    return this.prisma.towTruck.findMany({
+      where: { slug: { in: slugs } },
+      select: { slug: true, phone: true, secondaryPhone: true, whatsapp: true, telegram: true },
+    })
+  }
+
+  /**
    * The three columns AdminNotificationService.notifyNewFreeRoute needs, and
    * nothing else — same lean-select reasoning as findStatusById/
    * findNotificationTargetById above, called once per FreeRoutesService.create().

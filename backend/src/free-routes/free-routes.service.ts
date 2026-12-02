@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundEx
 import { Cron, CronExpression } from '@nestjs/schedule'
 import type { FreeRoute } from '@prisma/client'
 import { AdminNotificationService } from '../admin-auth/admin-notification.service'
+import { ContactVisibilityService, withPublicContacts } from '../tow-trucks/contact-visibility'
 import { TowTrucksRepository } from '../tow-trucks/tow-trucks.repository'
 import type { CreateFreeRouteDto } from './dto/create-free-route.dto'
 import type { UpdateFreeRouteDto } from './dto/update-free-route.dto'
@@ -24,11 +25,19 @@ export class FreeRoutesService {
     private readonly freeRoutesRepository: FreeRoutesRepository,
     private readonly towTrucksRepository: TowTrucksRepository,
     private readonly adminNotification: AdminNotificationService,
+    private readonly contactVisibility: ContactVisibilityService,
   ) {}
 
   async listPublic(): Promise<FreeRouteApi[]> {
     const routes = await this.freeRoutesRepository.findActive()
-    return routes.map(toFreeRouteApi)
+    // The card's call button is the driver's phone, so it follows the same
+    // rule as every listing: an unpaid driver's route still shows, and the
+    // call goes to the operator (tow-trucks/contact-visibility.ts).
+    const visible = await this.contactVisibility.visibleIds(routes.map((route) => route.towTruckId))
+    return routes.map((route) => {
+      const api = toFreeRouteApi(route)
+      return { ...api, driver: withPublicContacts(api.driver, visible.has(route.towTruckId)) }
+    })
   }
 
   async listMine(towTruckId: number): Promise<MyFreeRouteApi[]> {

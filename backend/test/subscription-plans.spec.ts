@@ -12,18 +12,18 @@ import {
  * that nothing but a test pins their values, so this pins them.
  */
 describe('SUBSCRIPTION_PLANS', () => {
-  it('offers exactly the two plans that are sold', () => {
-    expect(SUBSCRIPTION_PLAN_CODES).toEqual(['ONE_MONTH', 'FOUR_MONTHS'])
+  it('offers exactly one plan — a month', () => {
+    expect(SUBSCRIPTION_PLAN_CODES).toEqual(['ONE_MONTH'])
   })
 
-  it('prices 1 month at 3000 ֏', () => {
+  it('prices 1 month at 5000 ֏', () => {
     const plan = findSubscriptionPlan('ONE_MONTH')
-    expect(plan).toMatchObject({ price: 3000, durationMonths: 1, currency: 'AMD' })
+    expect(plan).toMatchObject({ price: 5000, durationMonths: 1, currency: 'AMD' })
   })
 
-  it('prices 4 months at 10000 ֏', () => {
-    const plan = findSubscriptionPlan('FOUR_MONTHS')
-    expect(plan).toMatchObject({ price: 10000, durationMonths: 4, currency: 'AMD' })
+  it('no longer sells the retired four-month plan', () => {
+    // Old rows still carry the code; only buying it again is gone.
+    expect(findSubscriptionPlan('FOUR_MONTHS')).toBeUndefined()
   })
 
   it('returns undefined for a code that is not on sale', () => {

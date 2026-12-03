@@ -17,7 +17,6 @@ import type {
 import { SubscriptionsService } from '../src/subscriptions/subscriptions.service'
 import type { IdramService } from '../src/idram/idram.service'
 import type { TowTrucksRepository } from '../src/tow-trucks/tow-trucks.repository'
-import { resolveCoveredUntil } from '../src/subscriptions/subscription-status'
 
 /**
  * The two collaborators these tests do not exercise, as the smallest thing
@@ -59,10 +58,7 @@ interface CreatedRow {
  * `paidUntil` is what `createPayment` now reads before it will create
  * anything — null (never covered) is the state every existing test here means.
  */
-function fakeRepository(
-  paidUntil: Date | null = null,
-  paymentDueAt: Date | null = null,
-): {
+function fakeRepository(paidUntil: Date | null = null): {
   repository: SubscriptionsRepository
   created: CreatedRow[]
 } {
@@ -73,8 +69,6 @@ function fakeRepository(
       for (const id of ids) map.set(id, {
           towTruckId: id,
           paidThrough: paidUntil,
-          paymentDueAt,
-          coveredUntil: resolveCoveredUntil(paidUntil, paymentDueAt),
           lastPaidAt: null,
           pendingCount: 0,
         })
@@ -145,12 +139,6 @@ describe('createPayment while already covered', () => {
 
   it('lets a driver who has never been billed pay', async () => {
     const { repository, created } = fakeRepository(null)
-    await buildService(repository).createPayment(7, 'ONE_MONTH')
-    expect(created).toHaveLength(1)
-  })
-
-  it('lets a driver covered only by an admin deadline pay, however far it runs', async () => {
-    const { repository, created } = fakeRepository(null, inDays(30))
     await buildService(repository).createPayment(7, 'ONE_MONTH')
     expect(created).toHaveLength(1)
   })
@@ -322,12 +310,5 @@ describe('SubscriptionsService.getMyStatus — contactVisible', () => {
   it('is false for a driver who has never paid', async () => {
     const { repository } = fakeRepository(null)
     expect((await statusService(repository).getMyStatus(7)).contactVisible).toBe(false)
-  })
-
-  it('is false under an admin deadline alone, even though the status reads as covered', async () => {
-    const { repository } = fakeRepository(null, inDays(30))
-    const status = await statusService(repository).getMyStatus(7)
-    expect(status.status).toBe('paid')
-    expect(status.contactVisible).toBe(false)
   })
 })

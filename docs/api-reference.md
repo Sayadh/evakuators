@@ -111,9 +111,8 @@ access it decorates, so it is the distance from where the placement would start
 capped at `FEATURED_MAX_DAYS`. The two products never run on the same days:
 HOME bought during AREA starts when AREA ends, and AREA bought during HOME
 pushes the remaining home days behind itself — so BOTH products are measured
-from the latest live end of either window. "Subscription" here means `paidThrough`, real
-money: `coveredUntil` also counts the deadline an admin gives a driver who has
-NOT paid, and that is a request for money rather than money.
+from the latest live end of either window. "Subscription" here means
+`paidThrough`, the furthest PAID period end.
 
 **The payment is what grants days**, through Idram's callback — not the driver
 returning to the site, which they may never do. The confirmation marks the row
@@ -222,34 +221,13 @@ into a PAID row so no driver's status changed on the deploy.
 That replacement was forced by the 4-month plan. The old rule counted days
 since `lastPaymentAt` (25 → due soon, 30 → overdue), which encoded a monthly
 cadence into the status itself: a driver who had paid for four months read as
-**overdue on day 31**. Status now comes from `coveredUntil` — the furthest
+**overdue on day 31**. Status now comes from `paidThrough` — the furthest
 `periodEnd` among that driver's PAID payments — so plan length stops mattering
 (`subscriptions/subscription-status.ts`).
 
-### Coverage has two sources, and only one of them is money
-
-`coveredUntil = MAX(paidThrough, TowTruck.paymentDueAt)` — see
-`resolveCoveredUntil`.
-
-- **`paidThrough`** is the furthest `periodEnd` among PAID payments. Money.
-- **`paymentDueAt`** is a deadline an admin set for a driver who has never
-  paid, so that billing can start for them at all. A promise.
-
-They are stored apart deliberately. Recording a promise as a PAID row would
-put money that never arrived into the one table that answers "how much did we
-earn" — the mistake the `LEGACY_MONTHLY` 0 ֏ backfill rows already made once.
-
-Every status and lock decision reads `coveredUntil`. **Renewals read
-`paidThrough`** (`AdminSubscriptionsService.grant`): stacking a new plan onto a
-deadline would hand the driver the grace days a second time, as paid time they
-never paid for.
-
-MAX rather than a `??` fallback, and the difference is not cosmetic: a driver
-whose coverage lapsed in August has a non-null `paidThrough`, so `??` would
-return August and leave them locked no matter what deadline an admin just gave
-them — the exact case the button exists for. MAX also makes a stale deadline
-behind live coverage harmless, which is why nothing has to clear it when a
-driver finally pays.
+There is no admin-set billing deadline: a driver who never paid is `unpaid`,
+keeps working, and has the platform number on their card until they pay.
+Renewals stack onto `paidThrough` (`AdminSubscriptionsService.grant`).
 
 Two ways a payment becomes PAID, and a third coming:
 
@@ -258,10 +236,6 @@ Two ways a payment becomes PAID, and a third coming:
 | Driver requests | `POST /my/subscription-payments` | a PENDING row — grants nothing |
 | Admin confirms | `PATCH /admin/subscription-payments/:id` `{ status: 'PAID' }` | flips it to PAID and **recomputes** the period |
 | Admin records an offline payment | `POST /admin/subscription-payments` `{ towTruckId, planId, paidAt? }` | a PAID row directly |
-
-And one way a driver becomes billable without any payment at all:
-`PATCH /admin/subscription-payments/tow-trucks/:id/payment-due` writes
-`TowTruck.paymentDueAt` and no row anywhere near the ledger.
 | *(later)* the provider | its webhook | the same PAID row — nothing else changes |
 
 Confirmation recomputes the window rather than honouring the one stored at
@@ -326,28 +300,6 @@ everyone who signed up before any of this existed. Locking that group would
 take the platform's drivers offline on the deploy that ships it, for money
 nobody ever asked them for. The rule is "you had it and it ran out"
 (`isLockedOut`).
-
-That is also why a driver who never paid has to be opted in one at a time:
-«Դարձնել վճարովի» on their admin card sets `paymentDueAt` to exactly
-`PAYMENT_DUE_SOON_WITHIN_DAYS` ahead, which drops them into `due-soon` on the
-press and holds them there until it passes — warned every day, then locked.
-One constant for the window and the grace, so the warning a driver sees and
-the time they are given cannot drift apart.
-
-**The button appears only for a driver who has never paid** — `hasPaidBefore`
-on `AdminTowTruckSummary`, which is `paidThrough != null` for the page's
-coverage read. Anyone with a confirmed payment behind them is already inside
-the cycle: their own `periodEnd` drives their status and locks them when it
-lapses, so a deadline would be stored and then ignored (coverage is a MAX).
-The API enforces the same rule with a **409**, because a hidden button is a
-suggestion and a guard is not. "Ever", not "covered today": restarting a driver
-who paid in March and lapsed in April would hand them five more free days
-instead of chasing the renewal.
-
-Once money arrives from anywhere, `ListingRestorationService.afterPayment`
-retires the deadline. That runs for every payer, outside the reactivation
-check next to it — a driver who was never taken off the site still needs it
-cleared, because the button that could clear it is now hidden for them.
 
 Five days out — the same threshold `due-soon` already uses — the dashboard
 shows a dismissible dialog naming the date. It reappears on every visit while
@@ -460,11 +412,7 @@ today's own date for the first four hours of every Armenian day.
 
 `POST /my/subscription-payments` answers **409** when the driver's PAID
 subscription runs for more than the warning window, and the dashboard disables
-its plan buttons on the same condition. Since 2026-12 this reads **money
-only** (`paidThrough`), not `coveredUntil`: the plan is what puts the driver's
-own number on the site (§ "Whose phone the public site shows"), an admin's
-deadline does not, so a driver covered only by a deadline must always be able
-to pay.
+its plan buttons on the same condition, read from `paidThrough`.
 
 Keyed on the status rather than on "has any coverage", which means the block
 lifts by itself in the last `PAYMENT_DUE_SOON_WITHIN_DAYS` (5) days — exactly
@@ -483,9 +431,8 @@ applies to an admin grant, which is a correction and deliberately unrestricted.
 ### Whose phone the public site shows
 
 Since 2026-12 a driver's **own** contacts are published only while they hold a
-PAID subscription whose period has not ended. Every other driver — never paid,
-lapsed, or covered only by an admin's deadline, «Մեր վարորդ» included — stays
-listed, but every public response gives them the operator's number
+PAID subscription whose period has not ended. Every other driver — never paid
+or lapsed, «Մեր վարորդ» included — stays listed, but every public response gives them the operator's number
 (`PLATFORM_CONTACT_PHONE`, `+37477135466`) as `phone` and **no**
 `secondaryPhone`, `whatsapp` or `telegram` keys at all.
 
@@ -622,7 +569,6 @@ Other things worth knowing:
 | `GET` | `/admin/subscription-payments/pending` | Every request waiting on a decision, oldest first, each with the driver who made it |
 | `POST` | `/admin/subscription-payments` | Records an off-platform payment as PAID. `{ towTruckId, planId, paidAt? }` — a plan, never an amount. `paidAt` is when the coverage STARTS: today or later, and a past date is rejected (see § "Paying twice" for why) |
 | `PATCH` | `/admin/subscription-payments/:id` | `{ status: 'PAID' \| 'CANCELLED' }`. Guarded against two admins deciding the same request — the second gets a 409, not a silent overwrite |
-| `PATCH` | `/admin/subscription-payments/tow-trucks/:id/payment-due` | `{ due: boolean }` — «Դարձնել վճարովի» on the driver's admin card. Starts billing a driver who has never paid by writing `TowTruck.paymentDueAt` exactly `PAYMENT_DUE_SOON_WITHIN_DAYS` (5 days) ahead; `false` clears it. **No date parameter**: any other distance would put the driver in `paid`, told their subscription is active when they never bought one. **409** when the driver has EVER had a confirmed payment, since coverage is a MAX and the deadline would be stored and then ignored — the same rule that hides the button. `false` is always allowed, whatever their history, so a misclick can be undone. Writes nothing to `SubscriptionPayment` — the `:id` here is a tow truck, not a payment |
 
 ### Reviewing a registration
 

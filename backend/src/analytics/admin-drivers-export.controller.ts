@@ -69,11 +69,8 @@ export class AdminDriversExportController {
     const dispatchTotals = new Map(
       [...dispatchStats].map(([towTruckId, stats]) => [towTruckId, stats.total]),
     )
-    // Only `coveredUntil` crosses into the sheet. The rest of the coverage row
-    // — what was money and what was an admin's promise — is a distinction the
-    // panel makes and a CSV cell cannot.
-    const coveredUntil = new Map(
-      [...coverage].map(([towTruckId, row]) => [towTruckId, row.coveredUntil]),
+    const paidThrough = new Map(
+      [...coverage].map(([towTruckId, row]) => [towTruckId, row.paidThrough]),
     )
 
     // One instant for the whole sheet. Read per row, a long export could put
@@ -86,7 +83,7 @@ export class AdminDriversExportController {
         trucks,
         groupEventTotalsByTruck(statRows),
         dispatchTotals,
-        coveredUntil,
+        paidThrough,
         now,
       ),
     )

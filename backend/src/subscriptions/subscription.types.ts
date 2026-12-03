@@ -124,7 +124,7 @@ export interface MySubscriptionStatusApi {
    * env change plus a restart, not a redeploy of both apps.
    */
   paymentsEnabled: boolean
-  /** Whether the site shows the driver's own phone. Money only, unlike `status`, which counts a deadline. */
+  /** Whether the site shows the driver's own phone — a PAID period running now */
   contactVisible: boolean
   /**
    * Whether this driver is still listed on the site, and why not.

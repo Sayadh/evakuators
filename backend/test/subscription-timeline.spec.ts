@@ -84,8 +84,6 @@ function timelineRepository(): { repository: SubscriptionsRepository; rows: Row[
         map.set(id, {
           towTruckId: id,
           paidThrough: paidUntil,
-          paymentDueAt: null,
-          coveredUntil: paidUntil,
           lastPaidAt: null,
           pendingCount: 0,
         })

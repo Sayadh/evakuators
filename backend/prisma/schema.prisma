@@ -116,7 +116,7 @@ enum DeactivationReason {
 /// id spaces and colliding bill numbers.
 enum PaymentKind {
   /// Access to the platform, for a number of months. The only kind that counts
-  /// toward `coveredUntil`.
+  /// toward `paidThrough`.
   SUBSCRIPTION
   /// A placement at the top of the driver's own town page, for a number of
   /// days. Grants no access and must never reach a coverage query.
@@ -412,18 +412,6 @@ model TowTruck {
   /// the hourly expiry sweep must never see this field.
   isPartner          Boolean             @default(false)
 
-  /// The date an admin told this driver their payment is due, for a driver who
-  /// has never paid. Null means they are not being billed yet — the state every
-  /// driver starts in and stays in until an admin presses «Դարձնել վճարովի».
-  ///
-  /// Deliberately NOT a `SubscriptionPayment` row with `status = PAID`. That
-  /// table is the money ledger; a promise is not money, and writing one there
-  /// would corrupt every revenue figure derived from it.
-  ///
-  /// Coverage is MAX(furthest PAID periodEnd, this) — see `resolveCoveredUntil`
-  /// in subscriptions/subscription-status.ts. Renewals deliberately do NOT read
-  /// it: a promise must never become paid-for time stacked onto a real plan.
-  paymentDueAt  DateTime?
   /// When the placement was granted — the ORDER among drivers holding one in
   /// the same town, newest first. Not decoration: a driver who pays today is
   /// first tomorrow, and the one who paid last week moves down by one instead

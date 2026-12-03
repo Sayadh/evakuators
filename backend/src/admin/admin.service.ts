@@ -800,17 +800,7 @@ export class AdminService {
       yerevan: query.yerevan,
       search: query.search,
     })
-
-    // One grouped query for the page, not one per card — same reasoning as
-    // listTowTruckPayments. `paidThrough` is non-null exactly when a payment
-    // was ever confirmed, which is what hides «Դարձնել վճարովի».
-    const coverage = await this.subscriptionsRepository.findCoverage(
-      trucks.map((truck) => truck.id),
-    )
-
-    return trucks.map((truck) =>
-      toAdminTowTruckSummary(truck, coverage.get(truck.id)?.paidThrough != null),
-    )
+    return trucks.map((truck) => toAdminTowTruckSummary(truck))
   }
 
   /**
@@ -1328,9 +1318,7 @@ export class AdminService {
         toAdminPaymentSummary(
           truck,
           coverage.get(truck.id) ?? {
-            coveredUntil: null,
             paidThrough: null,
-            paymentDueAt: null,
             lastPaidAt: null,
             pendingCount: 0,
           },

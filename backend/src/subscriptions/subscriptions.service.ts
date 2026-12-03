@@ -119,9 +119,8 @@ export class SubscriptionsService {
       this.subscriptionsRepository.findCoverage([towTruckId]),
       this.towTrucksRepository.findStatusById(towTruckId),
     ])
-    const coveredUntil = coverage.get(towTruckId)?.coveredUntil ?? null
     const paidThrough = coverage.get(towTruckId)?.paidThrough ?? null
-    const status = derivePaymentStatus(coveredUntil)
+    const status = derivePaymentStatus(paidThrough)
     // Both halves, exactly as SubscriptionActiveGuard computes them: a
     // gateway to pay through, and this driver being inside the rollout. If
     // these two ever diverge, a driver sees a paywall the API does not
@@ -131,11 +130,8 @@ export class SubscriptionsService {
 
     return {
       status,
-      // Named `paidUntil` on the wire since before deadlines existed. From
-      // the driver's side the question it answers is unchanged — "what is my
-      // date" — and renaming it would break the dashboard for a word.
-      paidUntil: coveredUntil?.toISOString(),
-      daysLeft: daysUntil(coveredUntil),
+      paidUntil: paidThrough?.toISOString(),
+      daysLeft: daysUntil(paidThrough),
       // Two independent reasons to lock, and only one of them is about money.
       //
       // The expiry half is gated on `paymentsEnabled` for the same reason
@@ -237,7 +233,6 @@ export class SubscriptionsService {
     if (!plan) throw new BadRequestException(UNKNOWN_PLAN_MESSAGE)
 
     const coverage = await this.subscriptionsRepository.findCoverage([towTruckId])
-    // Money, not coverage: an admin deadline must not stop a hidden driver from paying.
     const paidThrough = coverage.get(towTruckId)?.paidThrough ?? null
     if (derivePaymentStatus(paidThrough) === 'paid') {
       throw new ConflictException(alreadyCoveredMessage(paidThrough))

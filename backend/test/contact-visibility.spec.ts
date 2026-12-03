@@ -97,17 +97,6 @@ describe('SubscriptionsRepository.findPaidThroughAfter', () => {
       }),
     )
   })
-
-  it('never reads `paymentDueAt` — an admin deadline is not a payment', async () => {
-    const groupBy = vi.fn(async () => [])
-    const findMany = vi.fn()
-    const repository = new SubscriptionsRepository({
-      subscriptionPayment: { groupBy },
-      towTruck: { findMany },
-    } as never)
-    await repository.findPaidThroughAfter([UNPAID_ID], new Date())
-    expect(findMany).not.toHaveBeenCalled()
-  })
 })
 
 describe('TowTrucksService — every public read is masked', () => {

@@ -17,12 +17,8 @@ export type { PaymentStatus }
  * `AdminService.listTowTruckPayments` assembles it.
  */
 export interface DriverPaymentCoverage {
-  /** `resolveCoveredUntil(paidThrough, paymentDueAt)` — money OR an admin's deadline */
-  coveredUntil: Date | null
   /** Furthest `periodEnd` among this driver's PAID payments — `null` if none was ever confirmed */
   paidThrough: Date | null
-  /** The deadline an admin set, if any. What tells the page a date is a promise, not a receipt. */
-  paymentDueAt: Date | null
   /** `periodStart` of the most recently confirmed payment — the "last paid" column */
   lastPaidAt: Date | null
   /** Requests still waiting for someone to confirm or cancel them */
@@ -41,17 +37,8 @@ export interface AdminPaymentSummary {
   driverName: string
   companyName?: string
   phone: string
-  /**
-   * ISO datetime — the date this driver is covered to, whichever source it
-   * came from. Undefined means neither a confirmed payment nor a deadline.
-   */
+  /** ISO datetime — the end of this driver's paid period; undefined if they never paid */
   paidUntil?: string
-  /**
-   * Set only when the date above is an admin's deadline rather than a
-   * confirmed payment, so the row can say «Ժամկետ» instead of «Վճարված» — the
-   * page must never show a promise in the colour it shows money.
-   */
-  paymentDueAt?: string
   /** ISO datetime — when the last confirmed payment's period began. */
   lastPaidAt?: string
   /**
@@ -100,16 +87,10 @@ export function toAdminPaymentSummary(
     driverName: truck.driverName,
     companyName: truck.companyName ?? undefined,
     phone: truck.phone,
-    paidUntil: coverage.coveredUntil?.toISOString(),
-    // Only when the deadline is the thing doing the covering. A stale deadline
-    // sitting behind live paid coverage is not what the row is about.
-    paymentDueAt:
-      coverage.paymentDueAt !== null && coverage.paymentDueAt === coverage.coveredUntil
-        ? coverage.paymentDueAt.toISOString()
-        : undefined,
+    paidUntil: coverage.paidThrough?.toISOString(),
     lastPaidAt: coverage.lastPaidAt?.toISOString(),
     pendingCount: coverage.pendingCount,
-    status: derivePaymentStatus(coverage.coveredUntil, now),
+    status: derivePaymentStatus(coverage.paidThrough, now),
     isActive: truck.isActive,
   }
 }

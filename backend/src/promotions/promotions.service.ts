@@ -97,9 +97,6 @@ export class PromotionsService {
     const areaLive = isAreaFeaturedNow(truck, now)
     const anyLive = live || areaLive
     const coverage = await this.subscriptionsRepository.findCoverage([towTruckId])
-    // `paidThrough`, not `coveredUntil`: coverage also counts the deadline an
-    // admin gives a driver who has NOT paid, and "you have until Friday to pay"
-    // is not a subscription to hang a placement on.
     const paidThrough = coverage.get(towTruckId)?.paidThrough ?? null
     const subscribed = paidThrough !== null && paidThrough.getTime() > now.getTime()
 

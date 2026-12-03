@@ -168,9 +168,9 @@ async function applyDriver(prisma, phone, password, state) {
         },
       })
 
-  const coveredUntil = await applyState(prisma, towTruck.id, state)
+  const paidThrough = await applyState(prisma, towTruck.id, state)
 
-  const covered = coveredUntil ? `until ${coveredUntil.toISOString().slice(0, 10)}` : 'never billed'
+  const covered = paidThrough ? `until ${paidThrough.toISOString().slice(0, 10)}` : 'never paid'
   console.log(
     `  ${phone}  #${String(towTruck.id).padEnd(4)} ${state.padEnd(11)} ${covered}` +
       `${deactivationReason ? `  · deactivated (${deactivationReason})` : ''}`,

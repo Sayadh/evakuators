@@ -28,13 +28,9 @@ import type { AnalyticsEventTotals } from './analytics.types'
  * be visible. Two columns also stay filterable: "overdue AND still active" is
  * a sort in Excel rather than a question nobody can ask.
  *
- * «Վճարման ժամկետը» is `coveredUntil` — the same value `derivePaymentStatus`
- * reads, so the date can never disagree with the word beside it. Not labelled
- * "paid until": for a driver an admin billed but who has never paid, that
- * instant is a DEADLINE, and a column calling it a payment would be stating
- * something false about the person most likely to be chased over it. Empty
- * means there is nothing to be late for — nobody has paid and nobody has set
- * a date.
+ * «Վճարման ժամկետը» is `paidThrough` — the same value `derivePaymentStatus`
+ * reads, so the date can never disagree with the word beside it. Empty means
+ * the driver never paid.
  *
  * «Ակտիվ» was dropped from this sheet once, when it only answered "who to
  * call"; the reasoning then was that activation is decided in the panel. The
@@ -109,16 +105,13 @@ export function buildDriverExportRows(
   drivers: readonly DriverExportRow[],
   eventTotalsByTruck: ReadonlyMap<number, AnalyticsEventTotals>,
   dispatchTotalsByTruck: ReadonlyMap<number, number>,
-  coveredUntilByTruck: ReadonlyMap<number, Date | null>,
+  paidThroughByTruck: ReadonlyMap<number, Date | null>,
   now: Date = new Date(),
 ): string[][] {
   const rows = drivers.map((driver) => {
-    // Absent from the map is the same answer as present-but-null: nobody has
-    // paid and nobody has set them a deadline. `derivePaymentStatus` reads
-    // that as `unpaid`, which is exactly right — and the reason this argument
-    // is required rather than defaulted, since an omitted map would quietly
-    // call every driver on the platform a non-payer.
-    const coveredUntil = coveredUntilByTruck.get(driver.id) ?? null
+    // Absent from the map means never paid, read as `unpaid`. Required rather
+    // than defaulted: an omitted map would call every driver a non-payer.
+    const paidThrough = paidThroughByTruck.get(driver.id) ?? null
 
     return [
       driver.driverName,
@@ -127,8 +120,8 @@ export function buildDriverExportRows(
       String(dispatchTotalsByTruck.get(driver.id) ?? 0),
       driver.locationName,
       driver.isPartner ? 'Այո' : 'Ոչ',
-      PAYMENT_LABELS[derivePaymentStatus(coveredUntil, now)],
-      coveredUntil === null ? '' : armeniaDateLabel(coveredUntil),
+      PAYMENT_LABELS[derivePaymentStatus(paidThrough, now)],
+      paidThrough === null ? '' : armeniaDateLabel(paidThrough),
       driver.isActive ? 'Այո' : 'Ոչ',
     ]
   })

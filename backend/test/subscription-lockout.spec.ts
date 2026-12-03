@@ -62,8 +62,6 @@ function guardWith(paidUntil: Date | null, gateway = true, rollout = 'all'): Sub
       for (const id of ids) map.set(id, {
           towTruckId: id,
           paidThrough: paidUntil,
-          paymentDueAt: null,
-          coveredUntil: paidUntil,
           lastPaidAt: null,
           pendingCount: 0,
         })
@@ -142,8 +140,6 @@ function statusServiceWith(
       for (const id of ids) map.set(id, {
           towTruckId: id,
           paidThrough: paidUntil,
-          paymentDueAt: null,
-          coveredUntil: paidUntil,
           lastPaidAt: null,
           pendingCount: 0,
         })

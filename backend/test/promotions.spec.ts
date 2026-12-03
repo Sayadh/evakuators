@@ -139,14 +139,6 @@ describe('the promotion block’s three rules', () => {
     expect((await service.getStatus(7, NOW)).blockedReason).toBe('no-subscription')
   })
 
-  it('does not count an admin’s payment deadline as a subscription', async () => {
-    // `findCoverage` also carries `paymentDueAt` — "you have until Friday to
-    // pay". That is a request for money, not money, and nothing to hang a
-    // placement on. This service reads `paidThrough` for exactly that reason.
-    const { service } = build({ paidThrough: null })
-    expect((await service.getStatus(7, NOW)).maxDays).toBe(0)
-  })
-
   it('stops the placement at the subscription’s last day', async () => {
     const { service } = build({ paidThrough: inDays(9) })
     expect((await service.getStatus(7, NOW)).maxDays).toBe(9)

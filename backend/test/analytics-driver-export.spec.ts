@@ -118,12 +118,12 @@ describe('buildDriverExportRows', () => {
   })
 
   describe('the payment column', () => {
-    function paymentCell(coveredUntil: Date | null): string {
+    function paymentCell(paidThrough: Date | null): string {
       const [, row] = buildDriverExportRows(
         [ARAM],
         new Map(),
         new Map(),
-        new Map([[1, coveredUntil]]),
+        new Map([[1, paidThrough]]),
         NOW,
       )
       return row?.[6] ?? ''
@@ -142,13 +142,13 @@ describe('buildDriverExportRows', () => {
       expect(paymentCell(at(-1))).toBe('Ժամկետանց է')
     })
 
-    it('says a driver nobody has billed has not paid', () => {
+    it('says a driver who never paid has not paid', () => {
       expect(paymentCell(null)).toBe('Դեռ չի վճարել')
     })
 
     it('reads a driver missing from the map exactly as an explicit null', () => {
-      // `findCoverage` returns no entry at all for a driver with no payments
-      // and no deadline, which is the majority of the table.
+      // `findCoverage` returns no entry at all for a driver with no payments,
+      // which is the majority of the table.
       const [, row] = buildDriverExportRows([ARAM], new Map(), new Map(), NO_COVERAGE, NOW)
       expect(row?.[6]).toBe('Դեռ չի վճարել')
       expect(row?.[7]).toBe('')
@@ -156,7 +156,7 @@ describe('buildDriverExportRows', () => {
 
     it('dates the cell from the same value the word is derived from', () => {
       // A date that disagreed with the word beside it would be worse than no
-      // date: both are `coveredUntil`, so they cannot.
+      // date: both are `paidThrough`, so they cannot.
       const [, row] = buildDriverExportRows(
         [ARAM],
         new Map(),

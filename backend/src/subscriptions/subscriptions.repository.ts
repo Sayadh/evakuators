@@ -8,7 +8,6 @@ import {
 import { sqlUtc } from '../common/sql-utc'
 import { PrismaService } from '../prisma/prisma.service'
 import type { SubscriptionPeriod } from './subscription-period'
-import { resolveCoveredUntil } from './subscription-status'
 
 /**
  * Upper bound on a driver's own payment history response. Nothing caps how
@@ -84,28 +83,11 @@ const REVIEW_LIST_LIMIT = 200
  */
 const ABANDONED_PENDING_TTL_MS = 24 * 60 * 60 * 1000
 
-/**
- * What one driver is covered by right now — see DriverPaymentCoverage in
- * admin-payment.mapper.ts.
- *
- * `paidThrough` and `coveredUntil` are both here, and picking the wrong one is
- * the mistake this shape exists to make hard:
- *
- * - **`coveredUntil`** answers "may this driver work today" — status, the
- *   dashboard gate, `SubscriptionActiveGuard`. It counts an admin's deadline.
- * - **`paidThrough`** answers "what has this driver actually bought" — the
- *   only input a renewal may stack onto. Renewing from `coveredUntil` would
- *   turn a 5-day grace into 5 days of paid time the driver never paid for,
- *   every time.
- */
+/** What one driver has paid for — see DriverPaymentCoverage in admin-payment.mapper.ts */
 export interface PaymentCoverageRow {
   towTruckId: number
-  /** Furthest `periodEnd` among PAID payments. Money, and nothing else. */
+  /** Furthest `periodEnd` among PAID subscription payments — what every status decision reads */
   paidThrough: Date | null
-  /** The deadline an admin set — `TowTruck.paymentDueAt`. A promise, not money. */
-  paymentDueAt: Date | null
-  /** `resolveCoveredUntil(paidThrough, paymentDueAt)` — what every status decision reads. */
-  coveredUntil: Date | null
   lastPaidAt: Date | null
   pendingCount: number
 }
@@ -232,9 +214,8 @@ export class SubscriptionsRepository {
    * than add the days again. Returns null when it did — the caller treats that
    * as "already done".
    *
-   * Touching `TowTruck` from this file follows the same precedent as
-   * `findCoverage` reading `paymentDueAt`: the alternative is two transactions
-   * and the window between them.
+   * `TowTruck` is touched from this file because the alternative is two
+   * transactions and the window between them.
    */
   async confirmPromotion(
     id: number,
@@ -327,7 +308,7 @@ export class SubscriptionsRepository {
   async findCoverage(towTruckIds: number[]): Promise<Map<number, PaymentCoverageRow>> {
     if (towTruckIds.length === 0) return new Map()
 
-    const [confirmed, pending, due] = await Promise.all([
+    const [confirmed, pending] = await Promise.all([
       // `kind` is not decoration on these two. This table also holds placement
       // purchases, and a placement grants no access — without the filter a
       // driver who bought one day at the top of their town page would read as
@@ -350,17 +331,9 @@ export class SubscriptionsRepository {
         },
         _count: { _all: true },
       }),
-      // The admin-set deadlines, read here rather than left to each caller:
-      // every one of them needs coverage, none of them should have to know it
-      // now comes from two tables.
-      this.prisma.towTruck.findMany({
-        where: { id: { in: towTruckIds } },
-        select: { id: true, paymentDueAt: true },
-      }),
     ])
 
     const pendingByTruck = new Map(pending.map((row) => [row.towTruckId, row._count._all]))
-    const dueByTruck = new Map(due.map((row) => [row.id, row.paymentDueAt]))
     const coverage = new Map<number, PaymentCoverageRow>()
 
     for (const id of towTruckIds) {
@@ -368,14 +341,9 @@ export class SubscriptionsRepository {
       // MAX(periodEnd), not "the newest row's periodEnd": a driver who renews
       // early has a later period than their most recent purchase would
       // suggest, and the question here is how far they are covered.
-      const paidThrough = paid?._max.periodEnd ?? null
-      const paymentDueAt = dueByTruck.get(id) ?? null
-
       coverage.set(id, {
         towTruckId: id,
-        paidThrough,
-        paymentDueAt,
-        coveredUntil: resolveCoveredUntil(paidThrough, paymentDueAt),
+        paidThrough: paid?._max.periodEnd ?? null,
         lastPaidAt: paid?._max.periodStart ?? null,
         pendingCount: pendingByTruck.get(id) ?? 0,
       })
@@ -384,7 +352,7 @@ export class SubscriptionsRepository {
     return coverage
   }
 
-  /** Ids whose PAID subscription runs past `now`. Money only — `paymentDueAt` is ignored. */
+  /** Ids whose PAID subscription runs past `now` */
   async findPaidThroughAfter(towTruckIds: number[], now: Date): Promise<Set<number>> {
     if (towTruckIds.length === 0) return new Set()
     const rows = await this.prisma.subscriptionPayment.groupBy({

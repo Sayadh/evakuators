@@ -356,6 +356,17 @@ function photoSrc(slot: GallerySlot): string {
   return isExistingPhoto(slot) ? slot.url : slot.preview
 }
 
+/** The form and gallery as one comparable string; a picked photo is told apart by its blob URL */
+const editSignature = computed(() =>
+  JSON.stringify({
+    form,
+    photos: gallery.value.map((slot) => (isExistingPhoto(slot) ? slot.id : slot.preview)),
+  }),
+)
+/** The signature last loaded or sent — the submit button stays disabled until the driver differs from it */
+const sentSignature = ref('')
+const hasEdits = computed(() => editSignature.value !== sentSignature.value)
+
 const mainPhoto = computed<GallerySlot | null>(() => gallery.value[0] ?? null)
 const extraPhotos = computed<GallerySlot[]>(() => gallery.value.slice(1))
 
@@ -510,6 +521,10 @@ function fillFormFromTruck(data: TowTruck): void {
   // `imageDetails` arrives in IMAGE_ORDER — position, then id — so its first
   // entry is the main photo, which is what this screen's first slot means.
   gallery.value = data.imageDetails ? [...data.imageDetails] : []
+  // After the form's own watchers (derived checkboxes) have settled, or they would count as edits.
+  void nextTick(() => {
+    sentSignature.value = editSignature.value
+  })
 }
 
 /**
@@ -946,6 +961,7 @@ async function submit(): Promise<void> {
     // the driver's own edits the instant they submitted them.
     const status = await myTowTruckRepository.updateMine(payload)
     saveOutcome.value = status.pending ? 'queued' : 'unchanged'
+    sentSignature.value = editSignature.value
     if (status.pending) {
       profileChange.value = status
     } else {
@@ -1623,7 +1639,7 @@ async function logout(): Promise<void> {
           Փոփոխություն չկար։
         </p>
 
-        <AppButton type="submit" variant="success" block :disabled="saving">
+        <AppButton type="submit" variant="success" block :disabled="saving || !hasEdits">
           {{ saving ? 'Ուղարկվում է…' : 'Ուղարկել հաստատման' }}
         </AppButton>
       </form>

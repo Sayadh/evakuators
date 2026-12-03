@@ -15,7 +15,7 @@ export interface AdminDriverApi {
   secondaryPhone?: string
   whatsapp?: string
   telegram?: string
-  vehicle: { brand: string; model?: string; type: string; capacityTons: number }
+  vehicle: { brand: string; model?: string; type: string; capacityTons: number; wheelSkates: boolean }
   locationName: string
   serviceAreaCount: number
   works24Hours: boolean
@@ -55,6 +55,7 @@ export function toAdminDriverApi(row: AdminDriverRow, now: Date, appStatus?: App
       ...(row.vehicleModel ? { model: row.vehicleModel } : {}),
       type: row.vehicleType,
       capacityTons: row.capacityTons,
+      wheelSkates: row.wheelSkates,
     },
     locationName: row.locationName,
     serviceAreaCount: ((row.serviceAreas as unknown as ServiceAreaJson[]) ?? []).length,

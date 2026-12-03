@@ -142,6 +142,7 @@ const ADMIN_DRIVER_SELECT = {
   vehicleModel: true,
   vehicleType: true,
   capacityTons: true,
+  wheelSkates: true,
   locationName: true,
   serviceAreas: true,
   works24Hours: true,

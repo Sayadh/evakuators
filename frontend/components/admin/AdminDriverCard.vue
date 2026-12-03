@@ -45,6 +45,7 @@ const manageHref = computed(() => `/admin?search=${encodeURIComponent(props.driv
     <div class="driver-card__tags">
       <AppStatusBadge :status="driver.appStatus" />
       <span v-if="driver.works24Hours" class="driver-card__tag">24/7</span>
+      <span v-if="driver.vehicle.wheelSkates" class="driver-card__tag">Անիվային ռոլիկներ</span>
       <span v-if="driver.isPartner" class="driver-card__tag driver-card__tag--partner">Մեր վարորդ</span>
     </div>
 

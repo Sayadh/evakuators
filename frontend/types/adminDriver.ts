@@ -10,7 +10,7 @@ export interface AdminDriver {
   secondaryPhone?: string
   whatsapp?: string
   telegram?: string
-  vehicle: { brand: string; model?: string; type: string; capacityTons: number }
+  vehicle: { brand: string; model?: string; type: string; capacityTons: number; wheelSkates: boolean }
   locationName: string
   serviceAreaCount: number
   works24Hours: boolean

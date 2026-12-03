@@ -83,6 +83,7 @@ function row(id: number, periodEnd?: Date): AdminDriverRow {
     vehicleModel: null,
     vehicleType: 'flatbed',
     capacityTons: 3,
+    wheelSkates: true,
     locationName: 'Աշտարակ',
     serviceAreas: [{ slug: 'ashtarak', name: 'Աշտարակ', type: 'city' }],
     works24Hours: false,

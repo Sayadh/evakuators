@@ -70,6 +70,7 @@ function driverData(index) {
     vehicleYear: 2012 + (index % 12),
     vehicleType: index % 3 === 0 ? 'sliding-platform' : 'flatbed',
     capacityTons: [2.8, 3.5, 4.5][index % 3],
+    wheelSkates: index % 3 === 1,
     regionSlug,
     citySlug: kind === 'city' ? slug : null,
     districtSlug: kind === 'district' ? slug : null,

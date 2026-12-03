@@ -1,18 +1,21 @@
 /**
  * 20 sample drivers for local development: 5 with a running paid subscription,
  * 15 without, spread over Yerevan and every marz. Re-running recreates them;
- * `--remove` deletes them. Local databases only (assert-safe-environment.js).
+ * `--remove` deletes them. Every one signs in at /login with SEED_PASSWORD.
+ * Local databases only (assert-safe-environment.js).
  *
  *   npm run seed:local-drivers
  *   npm run seed:local-drivers -- --remove
  */
 require('dotenv/config')
 const { PrismaClient } = require('@prisma/client')
+const bcrypt = require('bcrypt')
 const { assertSafeDatabase } = require('./assert-safe-environment')
 
 const PHONE_PREFIX = '+37499500'
 const DAY_MS = 24 * 60 * 60 * 1000
 const PAID_DAYS_LEFT = 25
+const SEED_PASSWORD = 'test12345'
 
 // [kind, slug, name, regionSlug, latitude, longitude, paid]
 const PLACES = [
@@ -95,10 +98,11 @@ async function remove(prisma) {
 async function seed(prisma) {
   await remove(prisma)
   const now = Date.now()
+  const passwordHash = await bcrypt.hash(SEED_PASSWORD, 10)
   for (let index = 0; index < PLACES.length; index++) {
     const data = driverData(index)
     const paid = PLACES[index][6]
-    const truck = await prisma.towTruck.create({ data })
+    const truck = await prisma.towTruck.create({ data: { ...data, passwordHash, mustChangePassword: false } })
     if (paid) {
       const periodEnd = new Date(now + PAID_DAYS_LEFT * DAY_MS)
       await prisma.subscriptionPayment.create({
@@ -120,6 +124,7 @@ async function seed(prisma) {
     console.log(`  ${paid ? 'PAID  ' : 'unpaid'}  ${data.phone}  #${truck.id}  ${where}  /tow-trucks/${data.slug}`)
   }
   console.log(`\n${PLACES.filter((place) => place[6]).length} paid, ${PLACES.filter((place) => !place[6]).length} unpaid.`)
+  console.log(`Password for all of them: ${SEED_PASSWORD} — http://localhost:3002/login`)
 }
 
 async function main() {

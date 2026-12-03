@@ -64,9 +64,9 @@ const FULL_STOP: Record<string, string> = { hy: '։', ru: '.', en: '.' }
 
 /** What the meta description promises after the keywords have been spent */
 const META_TAIL: Record<string, string> = {
-  hy: 'Գներ, բեռնատարողություն, ուղիղ զանգ վարորդին։',
-  ru: 'Цены, грузоподъёмность, прямой звонок водителю.',
-  en: 'Prices, payload, and a direct call to the driver.',
+  hy: 'Գներ, բեռնատարողություն, զանգ մեկ սեղմումով։',
+  ru: 'Цены, грузоподъёмность, звонок в одно касание.',
+  en: 'Prices, payload, and a call in one tap.',
 }
 
 /** The `<h2>` above the body copy — a real question, not a keyword label */
@@ -186,8 +186,8 @@ export function buildVehicleTypeParagraphs(
     const openerRu = geo
       ? `${page.heading} ${geo.locative} (${seo.shortKeywordTranslit} ${geo.translit}) — на этой ` +
         `странице собраны водители, которые работают ${geo.locative}. На карточке каждого из них ` +
-        'указаны грузоподъёмность, рабочие часы, обслуживаемые районы и начальная цена, а звонок ' +
-        'идёт напрямую водителю — без посредника и без наценки.'
+        'указаны грузоподъёмность, рабочие часы, обслуживаемые районы и начальная цена, а позвонить ' +
+        'можно в одно касание.'
       : `${page.title} (${seo.keywordTranslit}) — на этой странице собраны водители из всех ` +
         'марзов, от Еревана до Сюника. Выберите свой марз ниже или посмотрите весь список — с ' +
         'реальными фотографиями, грузоподъёмностью и начальными ценами.'
@@ -207,8 +207,8 @@ export function buildVehicleTypeParagraphs(
     const openerEn = geo
       ? `${page.heading} ${geo.locative} (${seo.shortKeywordTranslit} ${geo.translit}) — this page ` +
         `collects the drivers working ${geo.locative}. Every card shows the payload, the working ` +
-        'hours, the areas covered and a starting price, and the call goes straight to the driver ' +
-        '— no agency in between and no markup.'
+        'hours, the areas covered and a starting price, and you can call ' +
+        'in one tap.'
       : `${page.title} (${seo.keywordTranslit}) — this page collects the drivers from every ` +
         'region, from Yerevan down to Syunik. Pick your area below or browse the whole list, with ' +
         'real photos, payloads and starting prices.'
@@ -228,7 +228,7 @@ export function buildVehicleTypeParagraphs(
     ? `${page.heading} ${geo.locative} (${seo.shortKeywordTranslit} ${geo.translit}) — այս էջում ` +
       `հավաքված են ${geo.locative} աշխատող ${seo.keyword} վարորդները։ Յուրաքանչյուր քարտին նշված են ` +
       'բեռնատարողությունը, աշխատանքային ժամերը, սպասարկվող տարածքները և մեկնարկային գինը, ' +
-      'իսկ զանգը գնում է ուղիղ վարորդին՝ առանց միջնորդի և առանց հավելավճարի։'
+      'իսկ զանգահարել կարող եք մեկ սեղմումով։'
     : `${page.heading} Հայաստանում (${seo.keywordTranslit}) — այս էջում հավաքված են բոլոր մարզերի ` +
       `${seo.keyword} վարորդները՝ Երևանից մինչև Սյունիք։ Ընտրեք ձեր տարածքը ստորև կամ դիտեք ամբողջ ` +
       'ցանկը՝ իրական նկարներով, բեռնատարողությամբ և մեկնարկային գներով։'

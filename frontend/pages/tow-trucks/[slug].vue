@@ -3,6 +3,7 @@ import { useRecentlyViewedStore } from '~/stores/recentlyViewed'
 import { SITE_NAME } from '~/constants/site'
 import { trackTowTruckView } from '~/utils/analytics'
 import { useDriverContacts } from '~/composables/useDriverContacts'
+import { isPlatformPhone } from '~/utils/driverContacts'
 import { getPhoneHref } from '~/utils/formatPhone'
 import { getTowTruckRoute } from '~/utils/routeHelpers'
 import { buildTowTruckBusinessSchema } from '~/utils/schemaOrg'
@@ -138,7 +139,7 @@ onMounted(() => {
             {{ t('towTruckPage.secondaryPhoneLabel', { phone: contacts.secondaryPhone }) }}
           </a>
           <TowTruckContactActions :tow-truck="towTruck" />
-          <p class="profile__contact-note">
+          <p v-if="!isPlatformPhone(contacts.phone)" class="profile__contact-note">
             {{ t('towTruckPage.contactNote') }}
           </p>
         </div>

@@ -51,7 +51,7 @@ const MANIPULATOR_RU: VehicleTypeCopy = {
   title: 'Эвакуатор с манипулятором в Армении',
   description:
     'Эвакуаторы с краном-манипулятором в Армении — чтобы поднять машину из труднодоступного ' +
-    'места. Смотрите свободных водителей и цены, звоните водителю напрямую.',
+    'места. Смотрите свободных водителей и цены, звоните в одно касание.',
   seo: {
     keyword: 'эвакуатор с манипулятором',
     keywordTranslit: 'manipulatorov evakuator',
@@ -99,8 +99,8 @@ const MANIPULATOR_RU: VehicleTypeCopy = {
       question: 'Сколько стоит услуга манипулятора',
       answer:
         'Цена зависит от расстояния, веса машины, сложности работы и времени суток. На карточке ' +
-        'каждого водителя указана начальная цена; точную стоимость уточните при звонке — напрямую, ' +
-        'без посредников.',
+        'каждого водителя указана начальная цена; точную стоимость уточните ' +
+        'при звонке.',
     },
     {
       question: 'Можно ли вызвать манипулятор ночью',
@@ -124,7 +124,7 @@ const MANIPULATOR_EN: VehicleTypeCopy = {
   title: 'Crane tow truck (manipulator) in Armenia',
   description:
     'Crane tow trucks in Armenia, for lifting a car out of a place a flatbed cannot reach. ' +
-    'See the available drivers and their prices, and call the driver directly.',
+    'See the available drivers and their prices, and call in one tap.',
   seo: {
     keyword: 'crane tow truck',
     keywordTranslit: 'manipulatorov evakuator',
@@ -173,7 +173,7 @@ const MANIPULATOR_EN: VehicleTypeCopy = {
       answer:
         'The price depends on the distance, the weight of the vehicle, how difficult the lift is ' +
         'and the time of day. Every driver card shows a starting price; confirm the exact figure ' +
-        'on the call — directly with the driver, with no agency in between.',
+        'on the call.',
     },
     {
       question: 'Can I call one at night?',
@@ -196,7 +196,7 @@ const HEAVY_DUTY_RU: VehicleTypeCopy = {
   title: 'Эвакуатор для тяжёлой техники в Армении',
   description:
     'Эвакуация грузовиков, автобусов и тяжёлой техники в Армении. Найдите водителя с нужной ' +
-    'грузоподъёмностью и позвоните напрямую.',
+    'грузоподъёмностью и позвоните в одно касание.',
   seo: {
     keyword: 'эвакуатор для тяжёлой техники',
     keywordTranslit: 'tsanr tehnikayi evakuator',
@@ -250,7 +250,7 @@ const HEAVY_DUTY_RU: VehicleTypeCopy = {
       question: 'Сколько стоит эвакуация тяжёлой техники',
       answer:
         'Цена зависит от веса техники, расстояния и сложности работы. На карточке указана ' +
-        'начальная цена; точную стоимость уточните напрямую у водителя, без посредников.',
+        'начальная цена; точную стоимость уточните при звонке.',
     },
     {
       question: 'Делают ли межмарзовые перевозки',
@@ -268,7 +268,7 @@ const HEAVY_DUTY_EN: VehicleTypeCopy = {
   title: 'Heavy-duty tow truck in Armenia',
   description:
     'Recovery of lorries, buses and heavy machinery in Armenia. Find a driver with the payload ' +
-    'you need and call them directly.',
+    'you need and call in one tap.',
   seo: {
     keyword: 'heavy-duty tow truck',
     keywordTranslit: 'tsanr tehnikayi evakuator',
@@ -321,8 +321,8 @@ const HEAVY_DUTY_EN: VehicleTypeCopy = {
       question: 'How much does it cost?',
       answer:
         'The price depends on the weight, the distance and how difficult the job is. The card ' +
-        'shows a starting price; confirm the exact figure directly with the driver, with no ' +
-        'agency in between.',
+        'shows a starting price; confirm the exact figure ' +
+        'on the call.',
     },
     {
       question: 'Do they drive between regions?',

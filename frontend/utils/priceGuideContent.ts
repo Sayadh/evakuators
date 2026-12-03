@@ -140,7 +140,7 @@ function buildArmenian(): PriceGuideContent {
     methodTitle: 'Ինչպես են հաշվարկված գները',
     method:
       'Գները հաշվարկված են Evakuators.am-ում վարորդների հրապարակած տվյալներից։ Բնորոշ գինը ցույց է տալիս գների հիմնական միջակայքը՝ առանց ծայրահեղ ցածր և բարձր արժեքների։ Evakuators.am-ը գներ չի սահմանում․ վերջնական գինը համաձայնեցրեք վարորդի հետ։',
-    ctaTitle: 'Գտեք վարորդին և ճշտեք գինը ուղիղ նրա հետ',
+    ctaTitle: 'Գտեք վարորդին և ճշտեք գինը զանգահարելիս',
     faq: [
       { question: 'Ինչքա՞ն արժե էվակուատորը Հայաստանում', answer: `Քաղաքի ներսում կանչը սովորաբար արժե ${city}։ Վերջնական գինը կախված է մեքենայից, հեռավորությունից, ժամից և բեռնման բարդությունից։` },
       { question: 'Ինչքա՞ն է էվակուատորի 1 կմ-ի գինը', answer: `Միջքաղաքային տեղափոխման դեպքում մեկ կիլոմետրի գինը սովորաբար ${perKm} է, միջինը՝ ${formatPrice(P.perKm.median)}։` },
@@ -234,7 +234,7 @@ function buildRussian(): PriceGuideContent {
     methodTitle: 'Как рассчитаны цены',
     method:
       'Цены рассчитаны по данным, которые водители опубликовали на Evakuators.am. Типичная цена показывает основной диапазон без крайне низких и крайне высоких значений. Evakuators.am не устанавливает цены — итоговую стоимость согласуйте с водителем.',
-    ctaTitle: 'Найдите водителя и уточните цену напрямую',
+    ctaTitle: 'Найдите водителя и уточните цену по телефону',
     faq: [
       { question: 'Сколько стоит эвакуатор в Армении', answer: `Вызов по городу обычно стоит ${city}. Итоговая цена зависит от машины, расстояния, времени суток и сложности погрузки.` },
       { question: 'Какая цена эвакуатора за километр', answer: `При междугородней перевозке километр обычно стоит ${perKm}, в среднем ${formatPrice(P.perKm.median)}.` },
@@ -327,7 +327,7 @@ function buildEnglish(): PriceGuideContent {
     methodTitle: 'How these prices are calculated',
     method:
       'Prices are calculated from the rates drivers publish on Evakuators.am. The typical price shows the main range, leaving out unusually low and high values. Evakuators.am does not set prices, so agree the final cost with the driver.',
-    ctaTitle: 'Find a driver and confirm the price directly',
+    ctaTitle: 'Find a driver and confirm the price by phone',
     faq: [
       { question: 'How much does a tow truck cost in Armenia?', answer: `A call-out within a city usually costs ${city}. The final price depends on the vehicle, the distance, the time of day and how difficult the loading is.` },
       { question: 'What is the tow truck price per kilometre?', answer: `Intercity transport usually costs ${perKm} per kilometre, with a midpoint of ${formatPrice(P.perKm.median)}.` },

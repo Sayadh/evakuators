@@ -9,7 +9,7 @@
     "tagline": "Evakuators.am — find a tow truck anywhere in Armenia",
     "organizationDescription": "Online platform for finding tow trucks in Armenia",
     "alternateName": "Tow Trucks Armenia",
-    "description": "Find tow trucks and crane trucks in every region of Armenia and in each district of Yerevan. See photos of the vehicles, the services and the prices — and call the driver directly."
+    "description": "Find tow trucks and crane trucks in every region of Armenia and in each district of Yerevan. See photos of the vehicles, the services and the prices — and call in one tap."
   },
   "nav": {
     "prices": "Prices",
@@ -46,9 +46,9 @@
   },
   "home": {
     "heroTitle": " — find a tow truck anywhere in Armenia",
-    "heroSubtitle": "Pick your region or town, see the trucks available and call the driver straight away.",
+    "heroSubtitle": "Pick your region or town, see the trucks available and call in one tap.",
     "heroPointHours": "24/7 service",
-    "heroPointDirect": "Talk to the driver directly",
+    "heroPointDirect": "Fast connection to a tow truck",
     "heroPointFree": "Free to use",
     "chooseArea": "Choose your area",
     "seoTitle": "Tow truck services across Armenia",
@@ -68,7 +68,7 @@
     "intro": "Press the button and allow location access. We'll show you the nearest active tow trucks — with distance and estimated arrival time. Your location is not stored.",
     "stepPress": "Press the button",
     "stepAllow": "Allow location access",
-    "stepCall": "Call the nearest driver",
+    "stepCall": "Call and book the tow truck",
     "stepHelpTouch": "Something not working? Tap the green button at the bottom right — we'll help",
     "stepHelpDesktop": "Something not working? Call us — the number is at the top of the page",
     "privacy": "Your location is not stored",
@@ -84,7 +84,7 @@
     "emptyDescription": "There may not be a registered driver in this area yet, or they haven't set their location yet. Try finding a driver by region or city instead.",
     "resultsTitle": "The tow trucks nearest to you",
     "cachedAtDisclaimer": "This list was built at {time}, based on your location at that time.",
-    "distanceDisclaimer": "Distance is calculated from the driver's stated home base, not their real-time GPS position. Confirm the exact time with the driver by phone.",
+    "distanceDisclaimer": "Distance is calculated from the driver's stated home base, not their real-time GPS position. Confirm the exact time on the call.",
     "degradedByAllowanceText": "Straight-line distance is shown because today's detailed searches have been used up. The list is complete — these are the drivers nearest you, just without road distance and travel time. The actual route is usually longer.",
     "routingDownText": "The road-distance service isn't available right now, so straight-line distance is shown instead. The actual route is usually longer.",
     "fallbackTitle": "Or find one by region and city",
@@ -94,7 +94,7 @@
     "liveDisclaimer": "Computed from the drivers’ app GPS (within the last 2 minutes) at {time}. This is not a booking: the driver may already be busy — call to confirm.",
     "liveBadge": "Online now",
     "liveBadgeTitle": "Distance from the driver’s current phone position",
-    "mixedDistanceDisclaimer": "For drivers marked “Online now” the distance is from their phone’s current position; for everyone else, from the parking spot in their profile. Confirm the exact time with the driver by phone."
+    "mixedDistanceDisclaimer": "For drivers marked “Online now” the distance is from their phone’s current position; for everyone else, from the parking spot in their profile. Confirm the exact time on the call."
   },
   "dispatch": {
     "callUs": "Call us",
@@ -182,10 +182,10 @@
     "seoZoneTitle": "Tow truck services on the {place} route",
     "inZone": "on the {place} route",
     "metaZoneTitle": "Tow truck on the {place} route",
-    "metaZoneDescription": "Tow truck on the {place} route, {region} region. See the drivers who cover this route and call them directly.",
+    "metaZoneDescription": "Tow truck on the {place} route, {region} region. See the drivers who cover this route and call in one tap.",
     "zoneListingTitle": "Tow trucks on the {place} route",
     "cityIntro": "Tow trucks in {place}. This page collects the tow trucks working in {place} and the settlements around it. Every driver's page shows real photos of the vehicle, the services offered, the areas covered and a starting price.",
-    "cityFilterHint": "Use the filters to find the right tow truck — by payload, 24/7 availability or the service you need — and call the driver directly, with no agency in between. The other towns in {region} region are linked below.",
+    "cityFilterHint": "Use the filters to find the right tow truck — by payload, 24/7 availability or the service you need — and call in one tap. The other towns in {region} region are linked below.",
     "zoneIntro1": "Tow trucks on the {place} route. This page collects the drivers who have said they cover this exact stretch of road. See photos of the vehicles, the services offered and starting prices.",
     "zoneIntro2": "The list is an exact match: only drivers who selected the \"{place}\" route appear here. The towns of {region} region each have their own page.",
     "emptyZoneTitle": "No driver has claimed this route yet",
@@ -381,14 +381,14 @@
   },
   "yerevanPage": {
     "h1": "Tow trucks in Yerevan",
-    "intro": "Tow trucks in Yerevan. Pick a district or browse every tow truck in the city as one list. Real photos, prices, 24/7 service and a direct line to the driver.",
+    "intro": "Tow trucks in Yerevan. Pick a district or browse every tow truck in the city as one list. Real photos, prices, 24/7 service and a fast connection.",
     "districtsBadge": "{count} districts",
     "allTrucks": "All tow trucks in Yerevan ({count})",
     "seoTitle": "Tow truck services in Yerevan"
   },
   "districtPage": {
     "h1": "Tow trucks in {place}",
-    "intro": "Tow trucks in the {place} district of Yerevan. Browse every tow truck covering the district, with photos, prices and services — call the driver directly, with no agency in between.",
+    "intro": "Tow trucks in the {place} district of Yerevan. Browse every tow truck covering the district, with photos, prices and services — and call in one tap.",
     "seoTitle": "Tow truck services in {place}",
     "listingTitle": "Tow trucks in {place}",
     "inYerevan": "in Yerevan"
@@ -400,9 +400,9 @@
   },
   "freeRoutes": {
     "metaTitle": "Free routes | Tow trucks already on the move",
-    "metaDescription": "Find a tow truck already heading your way empty. Contact the driver directly.",
+    "metaDescription": "Find a tow truck already heading your way empty, and call in one tap.",
     "h1": "Free routes (Poputi)",
-    "intro": "These drivers are heading empty along the route shown, and can pick up an order on the way or at the destination. Contact the driver directly.",
+    "intro": "These drivers are heading empty along the route shown, and can pick up an order on the way or at the destination. Call to arrange the job.",
     "emptyTitle": "No active free routes right now",
     "empty": "Call us — our specialist will help you find a suitable option."
   },
@@ -442,7 +442,7 @@
     "next": "Next photo"
   },
   "contactActions": {
-    "callDriver": "Call the driver",
+    "callDriver": "Call",
     "call": "Call",
     "whatsapp": "Message on WhatsApp",
     "telegram": "Message on Telegram"
@@ -457,15 +457,15 @@
     "metaDescription": "{name}. {vehicle}, {capacity}.{hours} Call now: {phone}.",
     "galleryAlt": "{name} — {brand} {model} tow truck",
     "driverLabel": "Driver: {name}",
-    "contactLabel": "Contact the driver",
+    "contactLabel": "Contact",
     "secondaryPhoneLabel": "Second number: {phone}",
     "contactNote": "Mention that you found the number on Evakuators.am.",
     "similarTitle": "Similar tow trucks nearby"
   },
   "about": {
-    "metaDescription": "Evakuators.am is a platform for finding tow trucks in Armenia — find a tow truck working in your area and call the driver directly.",
+    "metaDescription": "Evakuators.am is a tow truck platform for Armenia — call us and we will find a suitable tow truck working in your area.",
     "title": "About us",
-    "p1": "Evakuators.am is a platform that brings together, in one place, tow trucks working in every region of Armenia and every administrative district of Yerevan. Our goal is for anyone with car trouble to find an available tow truck in their area within 1-2 minutes and call the driver directly, with no intermediaries.",
+    "p1": "Evakuators.am is a platform that brings together, in one place, tow trucks working in every region of Armenia and every administrative district of Yerevan. Our goal is for anyone with car trouble to get help fast. When you call, you reach our administrator, who will find out what happened, find a suitable driver in your area and put you in touch with them.",
     "p2": "On the platform you'll see real photos of the vehicles, the types of services offered, and starting prices.",
     "p3": "If you're a tow truck driver, you can register and start receiving orders from your area.",
     "findButton": "Find a tow truck"
@@ -502,7 +502,6 @@
     "metaTitleSuffix": "Join the platform",
     "metaDescription": "Register your tow truck on the Evakuators.am platform and get orders from your area.",
     "intro": "Fill in your details and your vehicle's details, and your profile will appear on the platform after review.",
-    "notice": "Registration for {manipulator} and {heavyDuty} is free; all other vehicle types require payment. For questions, call {phone}.",
     "imagesLegend": "Photos",
     "mainImageLabel": "Main photo",
     "extraImagesLabel": "Additional photos (up to {count})",

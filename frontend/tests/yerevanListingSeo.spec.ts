@@ -29,7 +29,7 @@ describe('buildYerevanListingDescription', () => {
 
   it('leads the Russian description with the phrasing people search', () => {
     expect(buildYerevanListingDescription(stats, 'ru')).toBe(
-      `Вызвать эвакуатор в Ереване круглосуточно: 4 водителя во всех 12 районах, цены от 5${NBSP}000 ֏. Реальные фото и цены — звоните водителю напрямую.`,
+      `Вызвать эвакуатор в Ереване круглосуточно: 4 водителя во всех 12 районах, цены от 5${NBSP}000 ֏. Реальные фото и цены — звоните в одно касание.`,
     )
   })
 
@@ -40,7 +40,7 @@ describe('buildYerevanListingDescription', () => {
 
   it('drops only the price when no driver listed one', () => {
     const text = buildYerevanListingDescription({ count: 2, lowestPrice: null, works24: 0 }, 'en')
-    expect(text).toBe('Call a tow truck in Yerevan 24/7: 2 drivers across all 12 districts. Real photos and prices — call the driver directly.')
+    expect(text).toBe('Call a tow truck in Yerevan 24/7: 2 drivers across all 12 districts. Real photos and prices — call in one tap.')
   })
 
   it('returns null without drivers, so the page keeps its regular description', () => {

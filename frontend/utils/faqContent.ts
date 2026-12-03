@@ -230,9 +230,9 @@ export function buildFreeRoutesFaq(locale = 'hy'): FaqItem[] {
           'Водитель уже движется в вашу сторону, поэтому приезжает он обычно быстрее, а цена выходит ниже, чем при отдельном вызове.',
       },
       {
-        question: 'Как связаться с водителем попутного рейса',
+        question: 'Как заказать попутный эвакуатор',
         answer:
-          'Выберите из списка маршрут, совпадающий с вашим направлением, и позвоните водителю напрямую. Список обновляется в реальном времени, а просроченные рейсы исчезают сами.',
+          'Выберите из списка маршрут, совпадающий с вашим направлением, и позвоните, чтобы договориться о заказе. Список обновляется в реальном времени, а просроченные рейсы исчезают сами.',
       },
     ]
   }
@@ -250,9 +250,9 @@ export function buildFreeRoutesFaq(locale = 'hy'): FaqItem[] {
           'The driver is already heading your way, so they normally arrive sooner and the price is lower than for a dedicated call-out.',
       },
       {
-        question: 'How do I reach a driver on a free route?',
+        question: 'How do I book a tow truck on a free route?',
         answer:
-          'Pick the route that matches your direction from the list and call the driver directly. The list updates in real time and expired routes drop off it automatically.',
+          'Pick the route that matches your direction from the list and call to arrange the job. The list updates in real time and expired routes drop off it automatically.',
       },
     ]
   }
@@ -269,9 +269,9 @@ export function buildFreeRoutesFaq(locale = 'hy'): FaqItem[] {
         'Քանի որ վարորդն արդեն շարժվում է Ձեր ուղղությամբ, ժամանման ժամանակը սովորաբար ավելի կարճ է, իսկ գինը՝ ավելի մատչելի, քան հատուկ կանչի դեպքում։',
     },
     {
-      question: 'Ինչպե՞ս կապվել ազատ երթուղով վարորդի հետ',
+      question: 'Ինչպե՞ս պատվիրել ազատ երթուղով էվակուատոր',
       answer:
-        'Ցանկից ընտրեք Ձեր ուղղությանը համապատասխան երթուղին և զանգահարեք վարորդին ուղղակիորեն։ Երթուղիները թարմացվում են իրական ժամանակում և ինքնաբերաբար հեռացվում ժամկետը լրանալուց հետո։',
+        'Ցանկից ընտրեք Ձեր ուղղությանը համապատասխան երթուղին և զանգահարեք՝ պատվերը պայմանավորելու համար։ Երթուղիները թարմացվում են իրական ժամանակում և ինքնաբերաբար հեռացվում ժամկետը լրանալուց հետո։',
     },
   ]
 }
@@ -299,7 +299,7 @@ function baseCityFaq(cityName: string, locale = 'hy', slug?: string): FaqItem[] 
       },
       {
         question: `За сколько приезжает эвакуатор в городе ${name}`,
-        answer: 'В черте города эвакуаторы обычно приезжают за 20–40 минут. Точное время уточните у водителя во время звонка.',
+        answer: 'В черте города эвакуаторы обычно приезжают за 20–40 минут. Точное время уточните во время звонка.',
       },
       {
         question: `Есть ли эвакуаторы, работающие 24/7, в городе ${name}`,
@@ -320,7 +320,7 @@ function baseCityFaq(cityName: string, locale = 'hy', slug?: string): FaqItem[] 
       },
       {
         question: `How quickly does a tow truck arrive in ${name}`,
-        answer: 'Within the town, trucks usually arrive in 20–40 minutes. Confirm the exact time with the driver on the call.',
+        answer: 'Within the town, trucks usually arrive in 20–40 minutes. Confirm the exact time on the call.',
       },
       {
         question: `Are there tow trucks working 24/7 in ${name}`,
@@ -340,7 +340,7 @@ function baseCityFaq(cityName: string, locale = 'hy', slug?: string): FaqItem[] 
     },
     {
       question: `Ինչքա՞ն ժամանակում է հասնում էվակուատորը ${cityName}ում`,
-      answer: `Քաղաքի ներսում էվակուատորները սովորաբար հասնում են 20-40 րոպեում։ Ճշգրիտ ժամանակը ճշտեք վարորդի հետ զանգի ընթացքում։`,
+      answer: `Քաղաքի ներսում էվակուատորները սովորաբար հասնում են 20-40 րոպեում։ Ճշգրիտ ժամանակը ճշտեք զանգի ընթացքում։`,
     },
     {
       question: `Կա՞ն 24/7 աշխատող էվակուատորներ ${cityName}ում`,
@@ -361,7 +361,7 @@ function baseRegionFaq(regionName: string, locale = 'hy', slug?: string): FaqIte
     return [
       {
         question: `Как найти эвакуатор в марзе ${name}`,
-        answer: 'Выберите свой город из списка, посмотрите доступные эвакуаторы, сравните цены и позвоните водителю напрямую.',
+        answer: 'Выберите свой город из списка, посмотрите доступные эвакуаторы, сравните цены и позвоните в одно касание.',
       },
       {
         question: `Работают ли эвакуаторы в сёлах марза ${name}`,
@@ -378,7 +378,7 @@ function baseRegionFaq(regionName: string, locale = 'hy', slug?: string): FaqIte
     return [
       {
         question: `How do I find a tow truck in ${name} region`,
-        answer: 'Pick your town from the list, look through the trucks available, compare the prices and call the driver directly.',
+        answer: 'Pick your town from the list, look through the trucks available, compare the prices and call in one tap.',
       },
       {
         question: `Do tow trucks serve the villages of ${name}`,
@@ -394,7 +394,7 @@ function baseRegionFaq(regionName: string, locale = 'hy', slug?: string): FaqIte
   return [
     {
       question: `Ինչպե՞ս գտնել էվակուատոր ${regionName}ի մարզում`,
-      answer: `Ընտրեք ձեր քաղաքը ցանկից, դիտեք հասանելի էվակուատորները, համեմատեք գները և զանգահարեք վարորդին անմիջապես։`,
+      answer: `Ընտրեք ձեր քաղաքը ցանկից, դիտեք հասանելի էվակուատորները, համեմատեք գները և զանգահարեք մեկ սեղմումով։`,
     },
     {
       question: `Աշխատու՞մ են էվակուատորները ${regionName}ի գյուղերում`,
@@ -442,7 +442,7 @@ export function buildYerevanFaq(stats: YerevanListingStats, locale = 'hy'): FaqI
       {
         question: 'Как вызвать эвакуатор в Ереване',
         answer:
-          'Выберите свой район или нажмите «Эвакуатор рядом», чтобы увидеть ближайших водителей, и позвоните водителю напрямую. ' +
+          'Выберите свой район или нажмите «Эвакуатор рядом», чтобы увидеть ближайших водителей, и позвоните в одно касание. ' +
           'Сразу назовите адрес, марку машины и что с ней случилось — так водитель быстрее назовёт цену и время приезда.',
       },
       {
@@ -475,7 +475,7 @@ export function buildYerevanFaq(stats: YerevanListingStats, locale = 'hy'): FaqI
       {
         question: 'How do I call a tow truck in Yerevan?',
         answer:
-          'Pick your district, or tap “Tow trucks near me” to see the closest drivers, and call the driver directly. ' +
+          'Pick your district, or tap “Tow trucks near me” to see the closest drivers, and call in one tap. ' +
           'Give the address, the car and what happened straight away — the driver can then quote a price and an arrival time faster.',
       },
       {
@@ -507,7 +507,7 @@ export function buildYerevanFaq(stats: YerevanListingStats, locale = 'hy'): FaqI
     {
       question: 'Ինչպե՞ս կանչել էվակուատոր Երևանում',
       answer:
-        'Ընտրեք Ձեր վարչական շրջանը կամ սեղմեք «Գտնել մոտակա էվակուատորները» և զանգեք վարորդին ուղիղ։ ' +
+        'Ընտրեք Ձեր վարչական շրջանը կամ սեղմեք «Գտնել մոտակա էվակուատորները» և զանգահարեք մեկ սեղմումով։ ' +
         'Միանգամից ասեք հասցեն, մեքենայի մակնիշը և ինչ է պատահել․ այդպես վարորդն ավելի արագ կասի գինը և ժամանման ժամանակը։',
     },
     {

@@ -115,7 +115,7 @@ function baseLocationSeo(
     const where = kind === 'district' ? `в районе ${name}` : `в городе ${name}`
     return {
       title: `Эвакуатор ${name} · Evakuator ${translit} · 24/7 | ${SITE_NAME}`,
-      description: `Эвакуатор ${where} (evakuator ${translit}) круглосуточно. Недорогой эвакуатор, ночные вызовы, перевозка аварийных и неисправных машин. Реальные фотографии, цены, прямая связь с водителем.`,
+      description: `Эвакуатор ${where} (evakuator ${translit}) круглосуточно. Недорогой эвакуатор, ночные вызовы, перевозка аварийных и неисправных машин. Реальные фотографии, цены и быстрая связь.`,
       keywords: [...baseKeywords(locale), `эвакуатор ${name}`, `evakuator ${translit}`].join(', '),
     }
   }
@@ -131,7 +131,7 @@ function baseLocationSeo(
 
   return {
     title: `Էվակուատոր ${nameHy}ում · Evakuator ${translit} · 24/7 | ${SITE_NAME}`,
-    description: `Էվակուատոր ${nameHy}ում (evakuator ${translit}) 24/7 ռեժիմով։ Էժան էվակուատոր, գիշերային ծառայություն, վթարված և չաշխատող մեքենաների տեղափոխում։ Իրական նկարներ, գներ, ուղիղ կապ վարորդի հետ։`,
+    description: `Էվակուատոր ${nameHy}ում (evakuator ${translit}) 24/7 ռեժիմով։ Էժան էվակուատոր, գիշերային ծառայություն, վթարված և չաշխատող մեքենաների տեղափոխում։ Իրական նկարներ, գներ և արագ կապ։`,
     keywords: [
       ...baseKeywords(locale),
       `էվակուատոր ${nameHy}`,
@@ -231,18 +231,18 @@ export function buildYerevanListingDescription(
   if (locale === 'ru') {
     return (
       `Вызвать эвакуатор в Ереване круглосуточно: ${drivers} во всех 12 районах` +
-      `${price ? `, цены ${price}` : ''}. Реальные фото и цены — звоните водителю напрямую.`
+      `${price ? `, цены ${price}` : ''}. Реальные фото и цены — звоните в одно касание.`
     )
   }
   if (locale === 'en') {
     return (
       `Call a tow truck in Yerevan 24/7: ${drivers} across all 12 districts` +
-      `${price ? `, prices ${price}` : ''}. Real photos and prices — call the driver directly.`
+      `${price ? `, prices ${price}` : ''}. Real photos and prices — call in one tap.`
     )
   }
   return (
     `Էվակուատոր Երևանում 24/7. ${drivers} բոլոր 12 վարչական շրջաններում` +
-    `${price ? `, գները՝ ${price}` : ''}։ Իրական նկարներ և գներ, զանգեք վարորդին ուղիղ։`
+    `${price ? `, գները՝ ${price}` : ''}։ Իրական նկարներ և գներ, զանգահարեք մեկ սեղմումով։`
   )
 }
 
@@ -253,7 +253,7 @@ function baseRegionSeo(regionNameHy: string, slug: string, locale = 'hy'): Locat
   if (locale === 'ru') {
     return {
       title: `Эвакуатор ${name} · Evakuator ${translit} · 24/7 | ${SITE_NAME}`,
-      description: `Эвакуатор в марзе ${name} (evakuator ${translit}) круглосуточно. Все эвакуаторы марза, цены и фотографии — позвоните водителю напрямую.`,
+      description: `Эвакуатор в марзе ${name} (evakuator ${translit}) круглосуточно. Все эвакуаторы марза, цены и фотографии — звоните в одно касание.`,
       keywords: [...baseKeywords(locale), `эвакуатор ${name}`, `evakuator ${translit}`].join(', '),
     }
   }
@@ -261,14 +261,14 @@ function baseRegionSeo(regionNameHy: string, slug: string, locale = 'hy'): Locat
   if (locale === 'en') {
     return {
       title: `Tow truck in ${name} · Evakuator ${translit} · 24/7 | ${SITE_NAME}`,
-      description: `Tow trucks in ${name} region (evakuator ${translit}), around the clock. Every truck in the region, with prices and photos — call the driver directly.`,
+      description: `Tow trucks in ${name} region (evakuator ${translit}), around the clock. Every truck in the region, with prices and photos — call in one tap.`,
       keywords: [...baseKeywords(locale), `tow truck ${name}`, `evakuator ${translit}`].join(', '),
     }
   }
 
   return {
     title: `Էվակուատոր ${regionNameHy}ի մարզում · Evakuator ${translit} · 24/7 | ${SITE_NAME}`,
-    description: `Էվակուատոր ${regionNameHy}ի մարզում (evakuator ${translit}) 24/7 ռեժիմով։ Գտեք մարզի բոլոր էվակուատորները, դիտեք գներն ու նկարները և զանգահարեք վարորդին անմիջապես։`,
+    description: `Էվակուատոր ${regionNameHy}ի մարզում (evakuator ${translit}) 24/7 ռեժիմով։ Գտեք մարզի բոլոր էվակուատորները, դիտեք գներն ու նկարները և զանգահարեք մեկ սեղմումով։`,
     keywords: [
       ...baseKeywords(locale),
       `էվակուատոր ${regionNameHy}`,
@@ -300,7 +300,7 @@ export function buildHomeSeo(locale = 'hy', tagline = SITE_TAGLINE): LocationSeo
         `${tagline}. Эвакуатор (evakuator) в Ереване и во всех марзах Армении, 24/7. ` +
         'Дешёвый эвакуатор (ejan evakuator), ночные вызовы (gisherayin evakuator), ' +
         'эвакуатор с манипулятором, новые проверенные водители, перевозка машин после ДТП. ' +
-        'Звоните водителю напрямую.',
+        'Звоните в одно касание.',
       keywords: [
         ...baseKeywords(locale),
         'эвакуатор Ереван',
@@ -317,7 +317,7 @@ export function buildHomeSeo(locale = 'hy', tagline = SITE_TAGLINE): LocationSeo
         `${tagline}. Tow trucks (evakuator) in Yerevan and in every region of Armenia, 24/7. ` +
         'Cheap call-outs (ejan evakuator), night service (gisherayin evakuator), crane trucks, ' +
         'newly listed and checked drivers, recovery after an accident. ' +
-        'Call the driver directly.',
+        'Call in one tap.',
       keywords: [
         ...baseKeywords(locale),
         'tow truck Yerevan',
@@ -333,7 +333,7 @@ export function buildHomeSeo(locale = 'hy', tagline = SITE_TAGLINE): LocationSeo
       `${tagline}։ Էվակուատոր (evakuator) Երևանում և Հայաստանի բոլոր մարզերում՝ 24/7։ ` +
       'Էժան էվակուատոր (ejan evakuator), գիշերային ծառայություն (gisherayin evakuator), ' +
       'մանիպուլյատորով էվակուատոր, նոր ու ստուգված վարորդներ, վթարված մեքենաների տեղափոխում։ ' +
-      'Զանգահարեք վարորդին ուղիղ։',
+      'Զանգահարեք մեկ սեղմումով։',
     keywords: [
       ...baseKeywords(locale),
       'էվակուատոր երևան',
@@ -419,16 +419,16 @@ export function buildTranslitParagraph(
         : kind === 'district'
           ? `в районе ${name}`
           : `в городе ${name}`
-    return `Evakuator ${translit} — услуги эвакуатора ${where} в любое время, включая ночные вызовы (evakuator 24 jam). Доступные цены (ejan evakuator), эвакуатор с манипулятором для тяжёлых машин, новые водители, быстрый приезд и прямая связь с водителем — без посредников.`
+    return `Evakuator ${translit} — услуги эвакуатора ${where} в любое время, включая ночные вызовы (evakuator 24 jam). Доступные цены (ejan evakuator), эвакуатор с манипулятором для тяжёлых машин, новые водители, быстрый приезд и связь в одно касание.`
   }
 
   if (locale === 'en') {
     const where =
       kind === 'region' ? `${name} region` : kind === 'district' ? `${name} district` : name
-    return `Evakuator ${translit} — tow truck service in ${where} at any hour, night call-outs included (evakuator 24 jam). Affordable rates (ejan evakuator), a crane-equipped truck for heavy vehicles, newly listed drivers, fast arrival, and the driver's own number — no middleman.`
+    return `Evakuator ${translit} — tow truck service in ${where} at any hour, night call-outs included (evakuator 24 jam). Affordable rates (ejan evakuator), a crane-equipped truck for heavy vehicles, newly listed drivers, fast arrival, and a call in one tap.`
   }
 
-  return `Evakuator ${translit} — էվակուատորի ծառայություն ${nameHy}ում ցանկացած ժամի՝ ներառյալ գիշերային կանչերը (evakuator 24 jam)։ Մատչելի գներ (ejan evakuator), մանիպուլյատորով էվակուատոր տարբերակ ծանր մեքենաների համար, նոր վարորդներ, արագ ժամանում և ուղիղ կապ վարորդի հետ՝ առանց միջնորդների։`
+  return `Evakuator ${translit} — էվակուատորի ծառայություն ${nameHy}ում ցանկացած ժամի՝ ներառյալ գիշերային կանչերը (evakuator 24 jam)։ Մատչելի գներ (ejan evakuator), մանիպուլյատորով էվակուատոր տարբերակ ծանր մեքենաների համար, նոր վարորդներ, արագ ժամանում և կապ մեկ սեղմումով։`
 }
 
 /** Every listing page's facts — the same shape the Yerevan page reads */
@@ -460,9 +460,9 @@ function factsDescription(lead: string, drivers: string, price: string | null, l
 }
 
 const CALL_TAIL: Record<string, string> = {
-  hy: 'Իրական նկարներ և գներ, զանգեք վարորդին ուղիղ։',
-  ru: 'Реальные фото и цены — звоните водителю напрямую.',
-  en: 'Real photos and prices — call the driver directly.',
+  hy: 'Իրական նկարներ և գներ, զանգահարեք մեկ սեղմումով։',
+  ru: 'Реальные фото и цены — звоните в одно касание.',
+  en: 'Real photos and prices — call in one tap.',
 }
 
 /**

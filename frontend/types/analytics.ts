@@ -37,36 +37,21 @@ export interface AnalyticsOverview {
   range: AnalyticsRange
   /** Counters inside the selected period */
   totals: AnalyticsEventTotals
-  /** Distinct visitors in the period — NOT the sum of daily page views */
-  uniqueVisitors: number
   /** Lifetime counters, unaffected by the period switcher */
   allTimeTotals: AnalyticsEventTotals
   reviews: AnalyticsReviewCounters
   ratings: AnalyticsRatingCounters
   /**
-   * Jobs the dispatcher passed to this driver. Not a visitor metric and not in
-   * `totals`: a referral is an operator handing over a job, not somebody
-   * opening a page, so it is counted per job rather than deduplicated to once
-   * per visitor per day like everything in `totals` is. See the backend's
-   * AnalyticsDispatchCountersApi.
-   *
-   * Optional, unlike its backend twin, and deliberately so: the frontend does
-   * not get to assume which version of the API answered it. Frontend and
-   * backend restart at different moments in a deploy, so there is always a
-   * window where this build is live and the response predates the field —
-   * and a dashboard that throws during that window is a far worse bug than a
-   * counter that reads 0 for a minute. See analyticsCardValues.ts.
+   * Jobs referred to this driver, by source. Optional: during a deploy this build
+   * may briefly talk to an API that predates the field, and that must read as 0.
    */
-  dispatches?: AnalyticsDispatchCounters
+  referrals?: AnalyticsReferralCounters
 }
 
-export interface AnalyticsDispatchCounters {
-  /** Referrals inside the selected period */
-  period: number
-  /** Over the driver's whole history — referral rows are never purged */
-  allTime: number
-  /** ISO datetime of the most recent one; absent when there has never been one */
-  lastDispatchedAt?: string
+/** Mirrors backend `AnalyticsReferralCountersApi` */
+export interface AnalyticsReferralCounters {
+  site: { period: number; allTime: number }
+  admin: { period: number; allTime: number }
 }
 
 export interface AnalyticsChartPoint {

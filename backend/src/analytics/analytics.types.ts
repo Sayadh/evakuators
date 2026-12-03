@@ -46,27 +46,13 @@ export interface AnalyticsRatingCountersApi {
 }
 
 /**
- * Jobs the operator referred to this driver (`DispatchReferral`).
- *
- * Deliberately NOT an `AnalyticsEventType`. Everything in `totals` is written
- * through the visitor-event pipeline and deduplicated to once per visitor per
- * Armenia day (see docs/analytics.md) — which is the right rule for "somebody
- * looked at your page" and the wrong one here. A referral is not a visitor
- * action at all: it is an operator handing over a job, each one is a separate
- * job, and two in one day must read as two. Pushing it through that pipeline
- * would silently collapse them, and would also invent a "unique visitors"
- * reading for a number that has no visitors in it.
- *
- * So it is counted straight off `DispatchReferral`, exactly as `reviews` and
- * `ratings` below are counted off `Review`.
+ * Jobs the operator referred to this driver (`DispatchReferral`), split by where
+ * the job came from. Counted per job, not deduplicated per visitor like `totals`:
+ * two jobs on one day are two.
  */
-export interface AnalyticsDispatchCountersApi {
-  /** Referrals inside the selected period */
-  period: number
-  /** Over the driver's whole history — referral rows are never purged */
-  allTime: number
-  /** ISO datetime of the most recent one; absent when there has never been one */
-  lastDispatchedAt?: string
+export interface AnalyticsReferralCountersApi {
+  site: { period: number; allTime: number }
+  admin: { period: number; allTime: number }
 }
 
 /** GET /my/analytics — the overview cards + customer-activity block */
@@ -74,14 +60,11 @@ export interface AnalyticsOverviewApi {
   range: AnalyticsRangeApi
   /** Deduplicated counts inside the selected period */
   totals: AnalyticsEventTotals
-  /** Distinct visitors inside the selected period (not a sum of daily uniques) */
-  uniqueVisitors: number
   /** Same counters over the tow truck's whole history — never purged */
   allTimeTotals: AnalyticsEventTotals
   reviews: AnalyticsReviewCountersApi
   ratings: AnalyticsRatingCountersApi
-  /** Not a visitor metric — see AnalyticsDispatchCountersApi for why it is separate */
-  dispatches: AnalyticsDispatchCountersApi
+  referrals: AnalyticsReferralCountersApi
 }
 
 /** One point on the daily chart — zero-filled for days with no traffic */

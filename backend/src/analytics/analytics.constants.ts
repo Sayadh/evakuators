@@ -36,22 +36,12 @@ export const ANALYTICS_PERIOD_DAYS: Record<AnalyticsPeriod, number> = {
 export const ANALYTICS_DEFAULT_PERIOD = AnalyticsPeriod.Last30Days
 
 /**
- * "Unique visitors" is defined as distinct visitors who OPENED the profile —
- * a visitor who somehow triggered only a phone click without a page view
- * (impossible through the UI, possible through a crafted request) does not
- * invent a visitor. Keeping this a named constant means the definition lives
- * in one place instead of being implied by a query.
- */
-export const ANALYTICS_UNIQUE_VISITOR_EVENT_TYPE = AnalyticsEventType.PAGE_VIEW
-
-/**
  * What "an active user" means for the platform-wide caller count in the admin
  * panel (`SiteAnalyticsOverviewApi.callers`): a visitor who pressed
  * "Զանգահարել" on at least one tow truck's profile. Not WhatsApp, Telegram or
  * email — those are separate contact channels a driver may not even offer,
  * and the ask this metric answers is specifically about the phone button. A
- * named constant rather than `PHONE_CLICK` inlined at each call site, same
- * reasoning as ANALYTICS_UNIQUE_VISITOR_EVENT_TYPE above.
+ * named constant rather than `PHONE_CLICK` inlined at each call site.
  */
 export const ANALYTICS_SITE_WIDE_CALLER_EVENT_TYPE = AnalyticsEventType.PHONE_CLICK
 

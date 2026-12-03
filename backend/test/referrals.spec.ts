@@ -193,3 +193,21 @@ describe('referralExportRows', () => {
     expect(rows.at(-1)!.slice(6, 8)).toEqual(['24000', '1200'])
   })
 })
+
+describe('ReferralsRepository.countBySource', () => {
+  it('splits the count by where the job came from, zero for a source with none', async () => {
+    const groupBy = vi.fn(async () => [{ source: 'SITE', _count: { _all: 3 } }])
+    const repository = new ReferralsRepository({ dispatchReferral: { groupBy } } as never)
+    expect(await repository.countBySource(7)).toEqual({ site: 3, admin: 0 })
+  })
+
+  it('narrows to the window when one is given', async () => {
+    const groupBy = vi.fn(async () => [])
+    const repository = new ReferralsRepository({ dispatchReferral: { groupBy } } as never)
+    const range = { gte: new Date('2026-12-01T00:00:00Z'), lt: new Date('2026-12-02T00:00:00Z') }
+    await repository.countBySource(7, range)
+    expect(groupBy).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { towTruckId: 7, createdAt: range } }),
+    )
+  })
+})

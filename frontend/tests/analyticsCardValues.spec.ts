@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ANALYTICS_OVERVIEW_CARDS } from '~/constants/analytics'
 import type { AnalyticsOverview } from '~/types/analytics'
-import { AnalyticsEventType } from '~/types/enums'
+import { AnalyticsCard, AnalyticsEventType } from '~/types/enums'
 import { cardAllTimeValue, cardPeriodValue } from '~/utils/analyticsCardValues'
 
 const zeroTotals = {
@@ -16,72 +16,46 @@ function overview(patch: Partial<AnalyticsOverview> = {}): AnalyticsOverview {
   return {
     range: { period: 'LAST_30_DAYS', from: '2026-08-18', to: '2026-09-16', days: 30 },
     totals: { ...zeroTotals, [AnalyticsEventType.PageView]: 12 },
-    uniqueVisitors: 7,
     allTimeTotals: { ...zeroTotals, [AnalyticsEventType.PageView]: 300 },
     reviews: { confirmed: 0, pending: 0, total: 0 },
     ratings: { confirmed: 0, pending: 0, confirmedAverage: null, pendingAverage: null },
-    dispatches: { period: 3, allTime: 41 },
+    referrals: { site: { period: 2, allTime: 9 }, admin: { period: 5, allTime: 40 } },
     ...patch,
   } as AnalyticsOverview
 }
 
-const cardFor = (kind: string) => {
-  const card = ANALYTICS_OVERVIEW_CARDS.find((c) => c.source.kind === kind)
-  if (!card) throw new Error(`no card with source kind ${kind}`)
-  return card
-}
+const card = (id: AnalyticsCard) => ANALYTICS_OVERVIEW_CARDS.find((item) => item.id === id)!
 
-describe('overview card values', () => {
-  it('reads a per-event card from totals and allTimeTotals', () => {
-    const card = ANALYTICS_OVERVIEW_CARDS.find(
-      (c) => c.source.kind === 'event' && c.source.eventType === AnalyticsEventType.PageView,
-    )!
-
-    expect(cardPeriodValue(card, overview())).toBe(12)
-    expect(cardAllTimeValue(card, overview())).toBe(300)
+describe('overview cards', () => {
+  it('are views, referrals from the site and referrals from the admin — in that order', () => {
+    expect(ANALYTICS_OVERVIEW_CARDS.map((item) => item.id)).toEqual([
+      AnalyticsCard.PageViews,
+      AnalyticsCard.ReferralsSite,
+      AnalyticsCard.ReferralsAdmin,
+    ])
   })
 
-  it('reads unique visitors from its own field, and has no lifetime figure', () => {
-    const card = cardFor('uniqueVisitors')
-
-    expect(cardPeriodValue(card, overview())).toBe(7)
-    // Null, not 0: the ledger behind it is purged, so a lifetime number would
-    // shrink over time — see docs/analytics.md.
-    expect(cardAllTimeValue(card, overview())).toBeNull()
+  it('read views from totals and allTimeTotals', () => {
+    expect(cardPeriodValue(card(AnalyticsCard.PageViews), overview())).toBe(12)
+    expect(cardAllTimeValue(card(AnalyticsCard.PageViews), overview())).toBe(300)
   })
 
-  it('reads referrals from the dispatches counters', () => {
-    const card = cardFor('dispatches')
-
-    expect(cardPeriodValue(card, overview())).toBe(3)
-    expect(cardAllTimeValue(card, overview())).toBe(41)
+  it('read each referral source from its own counters', () => {
+    expect(cardPeriodValue(card(AnalyticsCard.ReferralsSite), overview())).toBe(2)
+    expect(cardAllTimeValue(card(AnalyticsCard.ReferralsSite), overview())).toBe(9)
+    expect(cardPeriodValue(card(AnalyticsCard.ReferralsAdmin), overview())).toBe(5)
+    expect(cardAllTimeValue(card(AnalyticsCard.ReferralsAdmin), overview())).toBe(40)
   })
 
-  /**
-   * The regression this file exists for.
-   *
-   * `dispatches` arrived after the other counters, and frontend and backend do
-   * not restart at the same instant: every deploy has a window where this build
-   * is live and the API response has no such field, and so does any dev machine
-   * whose backend has not been restarted. Reading straight through it threw a
-   * TypeError inside a render, which did not break one card — it took the whole
-   * driver dashboard down with it.
-   */
-  it('does not throw when the API response predates the dispatches field', () => {
-    const old = overview({ dispatches: undefined })
-
-    for (const card of ANALYTICS_OVERVIEW_CARDS) {
-      expect(() => cardPeriodValue(card, old), `period value for ${card.id}`).not.toThrow()
-      expect(() => cardAllTimeValue(card, old), `all-time value for ${card.id}`).not.toThrow()
-    }
-
-    expect(cardPeriodValue(cardFor('dispatches'), old)).toBe(0)
-    expect(cardAllTimeValue(cardFor('dispatches'), old)).toBe(0)
+  it('read 0, not a crash, from an API that predates the referral counters', () => {
+    const old = overview({ referrals: undefined })
+    expect(cardPeriodValue(card(AnalyticsCard.ReferralsSite), old)).toBe(0)
+    expect(cardAllTimeValue(card(AnalyticsCard.ReferralsAdmin), old)).toBe(0)
   })
 
-  it('still reads every other card correctly from such a response', () => {
-    const old = overview({ dispatches: undefined })
-
-    expect(cardPeriodValue(cardFor('uniqueVisitors'), old)).toBe(7)
+  it('state the daily-dedup rule only on the view counter — referrals are jobs', () => {
+    expect(card(AnalyticsCard.PageViews).hint).toContain('օրական՝ մեկ այցելու = 1')
+    expect(card(AnalyticsCard.ReferralsSite).hint).not.toContain('օրական')
+    expect(card(AnalyticsCard.ReferralsAdmin).hint).not.toContain('օրական')
   })
 })

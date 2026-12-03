@@ -65,58 +65,23 @@ export const ANALYTICS_DEFAULT_PERIOD = AnalyticsPeriod.Last30Days
 
 /* ── Overview cards ──────────────────────────────────────────────────────── */
 
-/**
- * Where a card's two numbers come from.
- *
- * This used to be a nullable `eventType`, where null meant "the derived one" —
- * which worked only while there was exactly one derived card to be. The moment
- * a second arrived (referrals), `eventType === null` stopped naming anything:
- * the reader could no longer tell which derived metric it had, and the card
- * component's `null` branch would have silently rendered unique-visitor counts
- * under a referral label. Naming the source makes each card say what it reads,
- * and makes a new kind a compile error everywhere it has to be handled rather
- * than a wrong number.
- */
+/** Where a card's two numbers come from */
 export type AnalyticsCardSource =
   /** A per-event counter out of `totals`/`allTimeTotals`, deduplicated daily */
   | { kind: 'event'; eventType: AnalyticsEventType }
-  /** COUNT(DISTINCT visitor) over the window — period only, no lifetime figure */
-  | { kind: 'uniqueVisitors' }
-  /** Jobs the dispatcher handed over — counted per job, not per visitor */
-  | { kind: 'dispatches' }
+  /** Jobs referred to the driver — counted per job, not per visitor */
+  | { kind: 'referrals'; source: 'site' | 'admin' }
 
 export interface AnalyticsCardDefinition {
   id: AnalyticsCard
   label: string
-  /** Name from AppIcon's ICONS map — no new icons are introduced by this feature */
   icon: IconName
-  /** Which numbers this card reads, and how — see AnalyticsCardSource */
   source: AnalyticsCardSource
   /** One-line explanation shown under the number, so the metric can't be misread */
   hint: string
 }
 
-/**
- * Single source of truth for the overview row: order, labels, icons and which
- * number each card reads. The card component iterates this — adding a metric is
- * one entry here, not a new block of markup.
- *
- * ## Why there is no Email card
- *
- * `EMAIL_CLICK` still exists in the enum, in the database and in historical
- * rows, but it can no longer be produced: the email address was removed from
- * the public profile, so there is no button to press and
- * `useAnalyticsTracking().trackEmailClick` has no caller anywhere in the app
- * (grep it). A card for it would show every driver a permanently frozen number
- * under the hint "how many visitors pressed the Email button" — a button they
- * do not have — which reads as "nobody ever emails me" rather than "this
- * channel does not exist". The admin drivers CSV export omits the column for
- * exactly the same reason.
- *
- * The event type is deliberately NOT deleted: whatever was counted before the
- * address was removed is real history, and dropping the enum member would
- * orphan those rows. It simply stops being surfaced.
- */
+/** The overview row, in order — the card component iterates this */
 export const ANALYTICS_OVERVIEW_CARDS: AnalyticsCardDefinition[] = [
   {
     id: AnalyticsCard.PageViews,
@@ -125,52 +90,19 @@ export const ANALYTICS_OVERVIEW_CARDS: AnalyticsCardDefinition[] = [
     source: { kind: 'event', eventType: AnalyticsEventType.PageView },
     hint: 'Քանի անգամ է բացվել ձեր էջը (օրական՝ մեկ այցելու = 1)',
   },
-  // Second, not last: everything around it measures interest — people looking,
-  // people tapping a button — and this one measures work that actually reached
-  // the driver. It is the number they scroll to find, so it does not sit below
-  // three contact-channel counters.
   {
-    id: AnalyticsCard.Dispatches,
-    label: 'Ուղղորդումներ',
+    id: AnalyticsCard.ReferralsSite,
+    label: 'Ուղղորդումներ կայքից',
     icon: 'arrow-right',
-    source: { kind: 'dispatches' },
-    // No daily-dedup sentence here, and its absence is the point: this is the
-    // one card that counts jobs, not visitor-days. Two calls handed to the
-    // same driver on the same day are two — saying «օրական՝ մեկ = 1» would be
-    // a plain lie about this number.
-    hint: 'Ադմինիստրատորի կողմից ձեզ տրամադրված պատվերները, որոնք դուք կատարել եք',
+    source: { kind: 'referrals', source: 'site' },
+    hint: 'Պատվերներ, որոնց հաճախորդը զանգել է ձեր քարտից, և մենք դրանք փոխանցել ենք ձեզ',
   },
   {
-    id: AnalyticsCard.UniqueVisitors,
-    label: 'Եզակի այցելուներ',
+    id: AnalyticsCard.ReferralsAdmin,
+    label: 'Ուղղորդումներ ադմինից',
     icon: 'user',
-    source: { kind: 'uniqueVisitors' },
-    hint: 'Տարբեր մարդիկ, ովքեր բացել են ձեր էջը ընտրված ժամանակահատվածում',
-  },
-  {
-    id: AnalyticsCard.PhoneClicks,
-    label: 'Զանգի սեղմումներ',
-    icon: 'phone',
-    source: { kind: 'event', eventType: AnalyticsEventType.PhoneClick },
-    // Same daily-dedup rule as Դիտումներ above, and stated the same way. One
-    // person who calls on three different days is 3 here, not 1 — the number
-    // is visitor-days, and a hint reading plainly "how many visitors" would
-    // have it read as distinct people, which is the Եզակի այցելուներ card.
-    hint: 'Քանի անգամ է սեղմվել «Զանգահարել» կոճակը (օրական՝ մեկ այցելու = 1)',
-  },
-  {
-    id: AnalyticsCard.WhatsAppClicks,
-    label: 'WhatsApp',
-    icon: 'whatsapp',
-    source: { kind: 'event', eventType: AnalyticsEventType.WhatsAppClick },
-    hint: 'Քանի անգամ է սեղմվել WhatsApp-ի կոճակը (օրական՝ մեկ այցելու = 1)',
-  },
-  {
-    id: AnalyticsCard.TelegramClicks,
-    label: 'Telegram',
-    icon: 'telegram',
-    source: { kind: 'event', eventType: AnalyticsEventType.TelegramClick },
-    hint: 'Քանի անգամ է սեղմվել Telegram-ի կոճակը (օրական՝ մեկ այցելու = 1)',
+    source: { kind: 'referrals', source: 'admin' },
+    hint: 'Պատվերներ, որոնք ադմինիստրատորը ընտրել և փոխանցել է ձեզ',
   },
 ]
 

@@ -30,13 +30,8 @@ function periodValue(card: AnalyticsCardDefinition): number {
   return cardPeriodValue(card, props.overview)
 }
 
-function allTimeValue(card: AnalyticsCardDefinition): number | null {
+function allTimeValue(card: AnalyticsCardDefinition): number {
   return cardAllTimeValue(card, props.overview)
-}
-
-/** True for the one card whose number is period-only, so the row can say so */
-function isPeriodOnly(card: AnalyticsCardDefinition): boolean {
-  return card.source.kind === 'uniqueVisitors'
 }
 </script>
 
@@ -50,11 +45,8 @@ function isPeriodOnly(card: AnalyticsCardDefinition): boolean {
 
       <p class="analytics-card__value">{{ formatCount(periodValue(card)) }}</p>
 
-      <p v-if="allTimeValue(card) !== null" class="analytics-card__all-time">
-        Ընդհանուր՝ <strong>{{ formatCount(allTimeValue(card) ?? 0) }}</strong>
-      </p>
-      <p v-else-if="isPeriodOnly(card)" class="analytics-card__all-time">
-        միայն ընտրված ժամանակահատվածի համար
+      <p class="analytics-card__all-time">
+        Ընդհանուր՝ <strong>{{ formatCount(allTimeValue(card)) }}</strong>
       </p>
 
       <p class="analytics-card__hint">{{ card.hint }}</p>

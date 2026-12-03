@@ -131,10 +131,14 @@ export class ReferralsRepository {
     return stats
   }
 
-  /** Half-open instant window — the analytics module converts its Armenia date keys at its own boundary */
-  countInRange(towTruckId: number, range: { gte: Date; lt: Date }): Promise<number> {
-    return this.prisma.dispatchReferral.count({
-      where: { towTruckId, createdAt: { gte: range.gte, lt: range.lt } },
+  /** Per source, inside a half-open instant window or over all time. Analytics converts its date keys at its own boundary. */
+  async countBySource(towTruckId: number, range?: { gte: Date; lt: Date }): Promise<{ site: number; admin: number }> {
+    const rows = await this.prisma.dispatchReferral.groupBy({
+      by: ['source'],
+      where: { towTruckId, ...(range ? { createdAt: { gte: range.gte, lt: range.lt } } : {}) },
+      _count: { _all: true },
     })
+    const count = (source: ReferralSource): number => rows.find((row) => row.source === source)?._count._all ?? 0
+    return { site: count('SITE'), admin: count('ADMIN') }
   }
 }

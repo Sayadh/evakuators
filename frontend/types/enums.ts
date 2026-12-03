@@ -192,18 +192,9 @@ export enum AnalyticsReviewStatus {
   All = 'ALL',
 }
 
-/**
- * Every card the analytics dashboard can render. Kept as its own enum (rather
- * than reusing AnalyticsEventType) because two cards — unique visitors, and the
- * 24h-independent review/rating blocks — are not event types at all, and the
- * card list is a presentation concern that may diverge from the event taxonomy.
- */
+/** The cards on the analytics overview — a presentation list, not the event taxonomy */
 export enum AnalyticsCard {
   PageViews = 'PAGE_VIEWS',
-  UniqueVisitors = 'UNIQUE_VISITORS',
-  PhoneClicks = 'PHONE_CLICKS',
-  WhatsAppClicks = 'WHATSAPP_CLICKS',
-  TelegramClicks = 'TELEGRAM_CLICKS',
-  EmailClicks = 'EMAIL_CLICKS',
-  Dispatches = 'DISPATCHES',
+  ReferralsSite = 'REFERRALS_SITE',
+  ReferralsAdmin = 'REFERRALS_ADMIN',
 }

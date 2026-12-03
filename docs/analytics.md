@@ -209,29 +209,15 @@ dropped.
 
 ## How each dashboard number is calculated
 
-`GET /my/analytics?period=LAST_30_DAYS` issues four queries **concurrently**
-(none depends on another, so the endpoint costs one round-trip's latency):
+The driver's overview shows three cards (`frontend/constants/analytics.ts`):
 
-| Number | Source | Query |
+| Card | Source | Calculation |
 | --- | --- | --- |
-| Total Page Views | `AnalyticsDailyStat` | `SUM(eventCount)` grouped by `eventType`, windowed |
-| Unique Visitors | `AnalyticsVisitorDay` | `COUNT(DISTINCT visitorKey)` where `eventType = PAGE_VIEW`, windowed |
-| Phone / WhatsApp / Telegram / Email Clicks | `AnalyticsDailyStat` | same grouped read as page views |
-| all-time counters | `AnalyticsDailyStat` | same read with no date filter |
-| Reviews: confirmed / pending | `Review` | one `groupBy(isApproved)` with `_count` |
-| Ratings: confirmed / pending average | `Review` | the same `groupBy`, with `_avg(rating)` |
+| Դիտումներ | `AnalyticsDailyStat` | `SUM(eventCount)` where `eventType = PAGE_VIEW`, windowed; all-time without the window |
+| Ուղղորդումներ կայքից / ադմինից | `DispatchReferral` | `COUNT` grouped by `source`, windowed and all-time (`ReferralsRepository.countBySource`) — per job, not deduplicated |
 
-### Page views vs unique visitors — they are supposed to differ
-
-`totals.PAGE_VIEW` is the **sum of daily unique viewers**: someone returning
-on three days counts three times. `uniqueVisitors` is **distinct visitors
-across the whole window**: that person counts once. Both are correct and they
-answer different questions, which is why the dashboard shows both and each
-card carries a one-line hint explaining itself.
-
-There is deliberately **no all-time unique visitors** figure. It would be
-computed from the purged ledger, so it would quietly *decrease* over time.
-Showing nothing is more honest than showing a number that shrinks.
+Contact clicks are still recorded (they drive the contact notices and the
+platform-wide caller count below), they are just not shown as driver cards.
 
 ### Review and rating counters
 

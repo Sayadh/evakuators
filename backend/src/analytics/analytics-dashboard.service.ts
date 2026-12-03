@@ -3,10 +3,7 @@ import { ReferralsRepository } from '../referrals/referrals.repository'
 import { ReviewsRepository } from '../reviews/reviews.repository'
 import { TowTrucksRepository } from '../tow-trucks/tow-trucks.repository'
 import { AnalyticsClock } from './analytics-clock.service'
-import {
-  ANALYTICS_SITE_WIDE_CALLER_EVENT_TYPE,
-  ANALYTICS_UNIQUE_VISITOR_EVENT_TYPE,
-} from './analytics.constants'
+import { ANALYTICS_SITE_WIDE_CALLER_EVENT_TYPE } from './analytics.constants'
 import { AnalyticsPeriod, AnalyticsReviewStatus, SiteEventType } from './analytics.enums'
 import {
   toAnalyticsReviewApi,
@@ -114,60 +111,38 @@ export class AnalyticsDashboardService {
   /**
    * Overview cards + customer activity.
    *
-   * Four independent queries, issued concurrently because none depends on
-   * another's result — the endpoint costs one round-trip's latency, not four:
+   * Independent queries, issued concurrently:
    *
    * - period totals: one grouped read of the aggregate table
-   * - all-time totals: same read without a date filter (the "Total Page Views"
-   *   style cards are lifetime figures; the period only scopes the trend)
-   * - unique visitors: COUNT(DISTINCT visitorKey) over the dedup ledger
+   * - all-time totals: same read without a date filter
    * - review/rating counters: one grouped read of Review
-   *
-   * Note the asymmetry between `totals.PAGE_VIEW` and `uniqueVisitors`: the
-   * former is the sum of *daily* unique viewers (someone returning on three
-   * days counts three times), the latter is distinct visitors across the whole
-   * window (that person counts once). Both are correct and they answer
-   * different questions, which is exactly why the dashboard shows both.
+   * - referrals per source, in the period and over all time
    */
   async getOverview(towTruckId: number, period: AnalyticsPeriod): Promise<AnalyticsOverviewApi> {
     const range = this.clock.resolveRange(period)
 
-    const [periodRows, allTimeRows, uniqueVisitors, reviewStats, dispatchesInPeriod, dispatchStats] =
-      await Promise.all([
-        this.analyticsRepository.sumByEventType(towTruckId, range),
-        this.analyticsRepository.sumByEventType(towTruckId),
-        this.analyticsRepository.countUniqueVisitors(
-          towTruckId,
-          ANALYTICS_UNIQUE_VISITOR_EVENT_TYPE,
-          range,
-        ),
-        this.reviewsRepository.groupStatsByApproval(towTruckId),
-        // The period window converted to the instants it really covers — a
-        // referral at 01:00 Armenia time belongs to that Armenia day, not to
-        // the UTC one its timestamp happens to fall in.
-        this.referralsRepository.countInRange(towTruckId, dateKeyRangeToInstants(range.from, range.to)),
-        this.referralsRepository.statsFor([towTruckId]),
-      ])
-
-    const dispatches = dispatchStats.get(towTruckId)
+    const [periodRows, allTimeRows, reviewStats, referralsInPeriod, referralsAllTime] = await Promise.all([
+      this.analyticsRepository.sumByEventType(towTruckId, range),
+      this.analyticsRepository.sumByEventType(towTruckId),
+      this.reviewsRepository.groupStatsByApproval(towTruckId),
+      // A referral at 01:00 Armenia time belongs to that Armenia day, not the UTC one
+      this.referralsRepository.countBySource(towTruckId, dateKeyRangeToInstants(range.from, range.to)),
+      this.referralsRepository.countBySource(towTruckId),
+    ])
 
     return {
       range,
       totals: toEventTotals(periodRows),
-      uniqueVisitors,
       allTimeTotals: toEventTotals(allTimeRows),
       reviews: toReviewCounters(reviewStats),
       ratings: toRatingCounters(reviewStats),
-      dispatches: {
-        period: dispatchesInPeriod,
-        // `statsFor` omits drivers with no referrals rather than returning a
-        // zero row, so "absent" is "none" — mapped here, not pushed onto the
-        // response shape as an optional number.
-        allTime: dispatches?.total ?? 0,
-        ...(dispatches ? { lastDispatchedAt: dispatches.lastReferralAt.toISOString() } : {}),
+      referrals: {
+        site: { period: referralsInPeriod.site, allTime: referralsAllTime.site },
+        admin: { period: referralsInPeriod.admin, allTime: referralsAllTime.admin },
       },
     }
   }
+
 
   /**
    * Daily series for the 7/30/90-day charts.

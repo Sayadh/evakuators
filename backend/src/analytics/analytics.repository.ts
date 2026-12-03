@@ -187,48 +187,11 @@ export class AnalyticsRepository {
   }
 
   /**
-   * Distinct visitors in a window — deliberately NOT the sum of daily
-   * PAGE_VIEW counts. Someone who visits on Monday and again on Friday is two
-   * page views but one unique visitor, and only a `COUNT(DISTINCT …)` over the
-   * whole window can say that.
-   *
-   * Raw SQL because Prisma has no `distinct` aggregate: the alternative
-   * (`groupBy({ by: ['visitorKey'] })` and counting the array) would stream
-   * every visitor key of the period into Node just to take its length.
-   *
-   * This is an index-only scan on
-   * (towTruckId, statDate, eventType, visitorKey) — the dedup index — which is
-   * exactly why visitorKey is its last column.
-   */
-  async countUniqueVisitors(
-    towTruckId: number,
-    eventType: AnalyticsEventType,
-    range: { from: AnalyticsDateKey; to: AnalyticsDateKey },
-  ): Promise<number> {
-    const rows = await this.prisma.$queryRaw<{ count: number }[]>`
-      SELECT COUNT(DISTINCT "visitorKey")::int AS "count"
-      FROM "AnalyticsVisitorDay"
-      WHERE "towTruckId" = ${towTruckId}
-        AND "eventType" = ${eventType}::"AnalyticsEventType"
-        AND "statDate" BETWEEN ${range.from}::date AND ${range.to}::date
-    `
-    return rows[0]?.count ?? 0
-  }
-
-  /**
-   * The platform-wide twin of `countUniqueVisitors` above: distinct visitors
+   * Distinct visitors
    * who triggered `eventType` on ANY tow truck's profile, not one truck's.
    * Exists for the admin panel's "active callers" number — every other query
    * in this class is deliberately scoped to a single driver, and this is the
    * one deliberate exception.
-   *
-   * ## Why this drops `towTruckId` rather than taking `undefined` for "any"
-   *
-   * A separate method, not an optional parameter on `countUniqueVisitors`,
-   * because "no truck filter" is not a variation of "one truck's numbers" —
-   * it answers a different question for a different audience (the platform's
-   * owner, not a driver), and the two must never be reachable through the
-   * same call shape a bug could accidentally leave unscoped.
    *
    * ## Cost: not index-only, and that is an accepted trade
    *

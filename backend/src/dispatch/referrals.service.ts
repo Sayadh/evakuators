@@ -3,9 +3,12 @@ import type { CreateDispatchReferralDto } from './dto/create-dispatch-referral.d
 import type { ListReferralsQuery } from './dto/referral-updates.dto'
 import { DispatchRepository, type ReferralWithDriver } from './dispatch.repository'
 import type { ReferralApi, ReferralsApi } from './dispatch.types'
+import { toExcelCsv } from '../common/csv'
 import { referralCommission } from './referral-commission'
+import { referralExportRows } from './referral-export.rows'
 
 export const REFERRALS_LIST_LIMIT = 300
+export const REFERRALS_EXPORT_LIMIT = 10_000
 
 export function toReferralApi(referral: ReferralWithDriver): ReferralApi {
   return {
@@ -54,6 +57,15 @@ export class ReferralsService {
       this.dispatchRepository.referralSummary(filters),
     ])
     return { items: rows.map(toReferralApi), summary }
+  }
+
+  /** The filtered referrals as an Excel-ready CSV, oldest first, with a total row */
+  async exportCsv(query: ListReferralsQuery): Promise<string> {
+    const rows = await this.dispatchRepository.listReferrals(
+      { status: query.status, towTruckId: query.towTruckId, search: query.search?.trim() || undefined },
+      REFERRALS_EXPORT_LIMIT,
+    )
+    return toExcelCsv(referralExportRows(rows.reverse()))
   }
 
   async setAmount(id: number, orderAmount: number): Promise<ReferralApi> {

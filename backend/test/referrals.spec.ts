@@ -8,6 +8,7 @@ import { AdminJwtGuard } from '../src/admin-auth/admin-jwt.guard'
 import { DispatchRepository } from '../src/dispatch/dispatch.repository'
 import { CreateDispatchReferralDto } from '../src/dispatch/dto/create-dispatch-referral.dto'
 import { referralCommission } from '../src/dispatch/referral-commission'
+import { REFERRAL_EXPORT_HEADER, referralExportRows } from '../src/dispatch/referral-export.rows'
 import { ReferralsController } from '../src/dispatch/referrals.controller'
 import { ReferralsService } from '../src/dispatch/referrals.service'
 
@@ -163,5 +164,32 @@ describe('CreateDispatchReferralDto', () => {
 describe('ReferralsController', () => {
   it('is admin-only', () => {
     expect(Reflect.getMetadata(GUARDS_METADATA, ReferralsController)).toContain(AdminJwtGuard)
+  })
+})
+
+describe('referralExportRows', () => {
+  it('writes one row per referral and totals the amounts and the commission still owed', () => {
+    const rows = referralExportRows([
+      referralRow({ orderAmount: 15000, commission: 1200, routeFrom: 'Կոմիտաս 5', routeTo: 'Աբովյան' }),
+      referralRow({ orderAmount: 9000, commission: 1000, commissionPaidAt: new Date('2026-12-03T12:00:00Z') }),
+      referralRow({ source: 'ADMIN' }),
+    ] as never)
+
+    expect(rows[0]).toEqual(REFERRAL_EXPORT_HEADER)
+    expect(rows[1]).toEqual([
+      '03.12.2026, 14:00',
+      'Արամ',
+      '+37491000001',
+      'Կոմիտաս 5',
+      'Աբովյան',
+      'Կայքից',
+      '15000',
+      '1200',
+      'Ոչ',
+    ])
+    expect(rows[2]![8]).toBe('03.12.2026, 16:00')
+    expect(rows[3]!.slice(3, 8)).toEqual(['Աշտարակ', '', 'Ադմինից', '', ''])
+    expect(rows.at(-1)!.slice(0, 1)).toEqual(['Ընդամենը'])
+    expect(rows.at(-1)!.slice(6, 8)).toEqual(['24000', '1200'])
   })
 })

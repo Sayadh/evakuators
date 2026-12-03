@@ -34,6 +34,31 @@ const statusOptions = computed(() => {
   ]
 })
 
+const currentQuery = () => ({
+  ...(status.value ? { status: status.value } : {}),
+  ...(search.value.trim() ? { search: search.value.trim() } : {}),
+})
+
+const exporting = ref(false)
+const exportError = ref('')
+
+async function downloadReport(): Promise<void> {
+  exporting.value = true
+  exportError.value = ''
+  try {
+    const url = URL.createObjectURL(await referralsRepository.exportCsv(currentQuery()))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'uxxordumner.csv'
+    link.click()
+    URL.revokeObjectURL(url)
+  } catch (error) {
+    exportError.value = extractErrorMessage(error, 'Հաշվետվությունը ներբեռնել չհաջողվեց։')
+  } finally {
+    exporting.value = false
+  }
+}
+
 let requestId = 0
 async function load(): Promise<void> {
   if (!apiEnabled || !adminAuth.isLoggedIn) return
@@ -41,10 +66,7 @@ async function load(): Promise<void> {
   loading.value = true
   loadError.value = ''
   try {
-    const response = await referralsRepository.list({
-      ...(status.value ? { status: status.value } : {}),
-      ...(search.value.trim() ? { search: search.value.trim() } : {}),
-    })
+    const response = await referralsRepository.list(currentQuery())
     if (current === requestId) result.value = response
   } catch (error) {
     if (current === requestId) loadError.value = extractErrorMessage(error, 'Ցուցակը բեռնել չհաջողվեց։')
@@ -103,7 +125,11 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
       <section class="referrals-page__filters">
         <AppChoiceChips v-model="status" :options="statusOptions" name="referral-status" />
         <AppInput v-model="search" placeholder="Վարորդի անուն կամ հեռախոս" class="referrals-page__search" />
+        <AppButton variant="outline" :disabled="exporting || !result?.items.length" @click="downloadReport">
+          {{ exporting ? 'Ներբեռնվում է…' : 'Ներբեռնել հաշվետվություն' }}
+        </AppButton>
       </section>
+      <p v-if="exportError" class="referrals-page__error" role="alert">{{ exportError }}</p>
 
       <p v-if="loadError" class="referrals-page__error" role="alert">{{ loadError }}</p>
       <LoadingSkeleton v-if="loading && !result" variant="text" :count="4" />

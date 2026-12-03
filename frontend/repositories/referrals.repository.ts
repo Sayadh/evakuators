@@ -17,6 +17,15 @@ export const referralsRepository = {
     return apiFetch<ReferralsResponse>('/admin/dispatch/referrals', { query, headers: authHeader() })
   },
 
+  /** The same filters as `list`, as an Excel-ready CSV with a total row */
+  exportCsv(query: { status?: ReferralStatus; search?: string }): Promise<Blob> {
+    return apiFetch<Blob>('/admin/dispatch/referrals/export.csv', {
+      query,
+      headers: authHeader(),
+      responseType: 'blob',
+    })
+  },
+
   setAmount(id: number, orderAmount: number): Promise<Referral> {
     return apiFetch<Referral>(`/admin/dispatch/referrals/${id}/amount`, {
       method: 'PATCH',

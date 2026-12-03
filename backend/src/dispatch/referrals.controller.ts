@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common'
+import { Body, Controller, Get, Header, Param, ParseIntPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common'
 import { AdminJwtGuard, type AuthenticatedAdminRequest } from '../admin-auth/admin-jwt.guard'
 import { CreateDispatchReferralDto } from './dto/create-dispatch-referral.dto'
 import { ListReferralsQuery, SetReferralAmountDto, SetReferralPaidDto } from './dto/referral-updates.dto'
@@ -20,6 +20,13 @@ export class ReferralsController {
   @Get()
   list(@Query() query: ListReferralsQuery): Promise<ReferralsApi> {
     return this.referrals.list(query)
+  }
+
+  @Get('export.csv')
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @Header('Content-Disposition', 'attachment; filename="uxxordumner.csv"')
+  exportCsv(@Query() query: ListReferralsQuery): Promise<string> {
+    return this.referrals.exportCsv(query)
   }
 
   @Patch(':id/amount')

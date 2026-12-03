@@ -18,6 +18,7 @@
     "prisma:deploy": "prisma migrate deploy",
     "prisma:studio": "prisma studio",
     "admin:create": "node scripts/create-admin-user.js",
+    "seed:local-drivers": "node scripts/seed-local-drivers.js",
     "review:account": "node scripts/create-review-account.js",
     "admin:telegram-link": "node scripts/generate-admin-telegram-link.js",
     "admin:accounts": "node scripts/admin-accounts.js",

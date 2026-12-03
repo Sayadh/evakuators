@@ -111,12 +111,8 @@ export const ANALYTICS_OVERVIEW_CARDS: AnalyticsCardDefinition[] = [
 /**
  * Metrics selectable on the daily chart, in display order.
  *
- * Calls first, and that is not only an order — the chart opens on whichever
- * metric is first here (`ANALYTICS_CHART_DEFAULT_METRIC`). A driver asks one
- * question of this page: did anybody ring me. Views are how many people looked
- * and did not, which is worth knowing second and is a worse number to be shown
- * first, because it is always the bigger one.
-
+ * Calls first: the chart opens on the first tab, and a driver asks this page
+ * one question — did anybody ring me.
  */
 export const ANALYTICS_CHART_METRICS: { eventType: AnalyticsEventType; label: string }[] = [
   { eventType: AnalyticsEventType.PhoneClick, label: 'Զանգեր' },
@@ -124,11 +120,14 @@ export const ANALYTICS_CHART_METRICS: { eventType: AnalyticsEventType; label: st
 ]
 
 /**
- * The tab the chart opens on — the first one, by definition rather than by
- * coincidence. Written as a derivation so the selected tab cannot drift away
- * from the leftmost one the day somebody reorders the list above.
+ * The tabs for one driver. Calls are dropped while their card shows the
+ * platform number: those calls reached the operator, not them.
  */
-export const ANALYTICS_CHART_DEFAULT_METRIC = ANALYTICS_CHART_METRICS[0].eventType
+export function chartMetricsFor(contactVisible: boolean): typeof ANALYTICS_CHART_METRICS {
+  return contactVisible
+    ? ANALYTICS_CHART_METRICS
+    : ANALYTICS_CHART_METRICS.filter((metric) => metric.eventType !== AnalyticsEventType.PhoneClick)
+}
 
 /** Star values for the rating histogram, high → low (how review UIs read) */
 export const ANALYTICS_RATING_VALUES_DESC = [5, 4, 3, 2, 1] as const

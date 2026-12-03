@@ -307,8 +307,8 @@ export class TowTrucksRepository {
   }
 
   /**
-   * The three columns AdminNotificationService.notifyNewFreeRoute needs, and
-   * nothing else — same lean-select reasoning as findStatusById/
+   * The three columns AdminNotificationService's free-route and card-call
+   * notices need, and nothing else — same lean-select reasoning as findStatusById/
    * findNotificationTargetById above, called once per FreeRoutesService.create().
    */
   findContactById(id: number): Promise<{

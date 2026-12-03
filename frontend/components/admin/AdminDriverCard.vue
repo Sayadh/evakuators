@@ -68,7 +68,7 @@ const manageHref = computed(() => `/admin?search=${encodeURIComponent(props.driv
     </div>
 
     <footer class="driver-card__footer">
-      <button type="button" class="driver-card__refer" @click="emit('refer')">Ուղղորդել</button>
+      <button type="button" class="driver-card__refer" @click="emit('refer')">Փոխանցել պատվեր</button>
       <span class="driver-card__links">
         <NuxtLink :to="`/tow-trucks/${driver.slug}`" target="_blank">Պրոֆիլ</NuxtLink>
         <NuxtLink :to="manageHref">Կառավարել</NuxtLink>

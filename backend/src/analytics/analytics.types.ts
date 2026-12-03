@@ -77,6 +77,8 @@ export interface AnalyticsChartPointApi {
 export interface AnalyticsChartsApi {
   range: AnalyticsRangeApi
   points: AnalyticsChartPointApi[]
+  /** False while the card shows the platform number — its calls then reach the operator, not the driver */
+  contactVisible: boolean
 }
 
 /** A single review as the driver/admin dashboard shows it (includes unmoderated ones) */

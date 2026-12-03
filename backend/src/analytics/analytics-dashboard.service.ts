@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common'
 import { ReferralsRepository } from '../referrals/referrals.repository'
 import { ReviewsRepository } from '../reviews/reviews.repository'
+import { ContactVisibilityService } from '../tow-trucks/contact-visibility'
 import { TowTrucksRepository } from '../tow-trucks/tow-trucks.repository'
 import { AnalyticsClock } from './analytics-clock.service'
 import { ANALYTICS_SITE_WIDE_CALLER_EVENT_TYPE } from './analytics.constants'
@@ -47,6 +48,7 @@ export class AnalyticsDashboardService {
     private readonly clock: AnalyticsClock,
     // Read-only: referrals are written from /admin/drivers, never here.
     private readonly referralsRepository: ReferralsRepository,
+    private readonly contactVisibility: ContactVisibilityService,
   ) {}
 
   /**
@@ -154,11 +156,15 @@ export class AnalyticsDashboardService {
    */
   async getCharts(towTruckId: number, period: AnalyticsPeriod): Promise<AnalyticsChartsApi> {
     const range = this.clock.resolveRange(period)
-    const rows = await this.analyticsRepository.findDailyStats(towTruckId, range)
+    const [rows, contactVisible] = await Promise.all([
+      this.analyticsRepository.findDailyStats(towTruckId, range),
+      this.contactVisibility.isVisible(towTruckId),
+    ])
 
     return {
       range,
       points: toChartPoints(rows, buildDateKeyRange(range.from, range.to)),
+      contactVisible,
     }
   }
 

@@ -1,5 +1,6 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common'
 import { Cron } from '@nestjs/schedule'
+import { AdminNotificationService } from '../admin-auth/admin-notification.service'
 import { DriverNotificationService } from '../telegram/driver-notification.service'
 import { ContactVisibilityService } from '../tow-trucks/contact-visibility'
 import { TowTrucksRepository } from '../tow-trucks/tow-trucks.repository'
@@ -39,6 +40,7 @@ export class AnalyticsTrackingService {
     private readonly clock: AnalyticsClock,
     private readonly driverNotification: DriverNotificationService,
     private readonly contactVisibility: ContactVisibilityService,
+    private readonly adminNotification: AdminNotificationService,
   ) {}
 
   /**
@@ -118,7 +120,8 @@ export class AnalyticsTrackingService {
    * Never throws: this is called without await from the anonymous write path,
    * exactly like the notification service it wraps.
    *
-   * Skipped for an unpaid driver: the visitor dialled the operator, not them.
+   * For an unpaid driver the visitor dialled the operator, so the operator is
+   * told whose card it was instead — every call, with no daily limit.
    */
   private async notifyWithinDailyLimit(
     towTruckId: number,
@@ -126,7 +129,10 @@ export class AnalyticsTrackingService {
     eventType: TrackEventDto['eventType'],
   ): Promise<void> {
     try {
-      if (!(await this.contactVisibility.isVisible(towTruckId))) return
+      if (!(await this.contactVisibility.isVisible(towTruckId))) {
+        if (eventType === AnalyticsEventType.PHONE_CLICK) await this.notifyOperatorOfCardCall(towTruckId)
+        return
+      }
 
       const todayCount = await this.analyticsRepository.countContactEventsOnDay(
         towTruckId,
@@ -153,6 +159,11 @@ export class AnalyticsTrackingService {
         `Contact notice gate failed for TowTruck #${towTruckId}: ${String(error)}`,
       )
     }
+  }
+
+  private async notifyOperatorOfCardCall(towTruckId: number): Promise<void> {
+    const driver = await this.towTrucksRepository.findContactById(towTruckId)
+    if (driver) await this.adminNotification.notifyCardCall(driver)
   }
 
   /**

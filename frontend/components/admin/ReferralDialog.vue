@@ -69,7 +69,7 @@ async function save(): Promise<void> {
 <template>
   <AppModal
     :model-value="driver !== null"
-    :title="saved ? 'Ուղղորդումը գրանցված է' : 'Ուղղորդել'"
+    :title="saved ? 'Պատվերը գրանցված է' : 'Փոխանցել պատվեր'"
     @update:model-value="emit('close', saved !== null)"
   >
     <ReferralMessage
@@ -91,7 +91,7 @@ async function save(): Promise<void> {
       />
       <p v-if="error" class="referral-dialog__error" role="alert">{{ error }}</p>
       <AppButton variant="success" block :disabled="!canSave || saving" @click="save">
-        {{ saving ? 'Պահպանվում է…' : 'Գրանցել ուղղորդումը' }}
+        {{ saving ? 'Պահպանվում է…' : 'Գրանցել պատվերը' }}
       </AppButton>
     </div>
   </AppModal>

@@ -303,6 +303,17 @@ Every failure path is swallowed and logged at `warn`. A blocked bot must never
 surface to the visitor who just pressed a button, and the notice is never
 awaited — the browser is being handed off to `tel:` at that moment.
 
+### Unpaid drivers: the operator is told instead
+
+While a driver's card shows the platform number (`ContactVisibilityService`),
+the visitor's call reaches the operator, so the driver gets no notice. A
+counted mobile `PHONE_CLICK` then sends every Telegram-linked admin
+«📞 Զանգ վարորդի քարտից» with the driver's name and real phone, through the
+admin bot (`AdminNotificationService.notifyCardCall`), with a button that
+opens `/admin/drivers?search=<phone>`. No daily limit: the per-visitor daily
+dedup is the only throttle. The same flag hides the «Զանգեր» chart tab for that
+driver (`chartMetricsFor`, `contactVisible` on the charts response).
+
 ## Platform-wide active callers
 
 `SiteAnalyticsOverviewApi.callers` — the admin panel's «Ակտիվ զանգողներ» card.

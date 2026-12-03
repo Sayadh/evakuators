@@ -73,7 +73,7 @@ export class ReferralsService {
     if (updated) return toReferralApi(updated)
     throw (await this.referralsRepository.find(id))
       ? new ConflictException('Միջնորդավճարն արդեն վճարված է, գումարը փոխել հնարավոր չէ')
-      : new NotFoundException('Ուղղորդումը չի գտնվել')
+      : new NotFoundException('Պատվերը չի գտնվել')
   }
 
   async setPaid(id: number, paid: boolean): Promise<ReferralApi> {
@@ -81,6 +81,6 @@ export class ReferralsService {
     if (updated) return toReferralApi(updated)
     throw (await this.referralsRepository.find(id))
       ? new ConflictException('Նախ մուտքագրեք պատվերի գումարը')
-      : new NotFoundException('Ուղղորդումը չի գտնվել')
+      : new NotFoundException('Պատվերը չի գտնվել')
   }
 }

@@ -36,16 +36,22 @@ function setup(options: { paid?: boolean } = {}) {
   const recordEvent = vi.fn().mockResolvedValue(true)
   const notifyContactIntent = vi.fn().mockResolvedValue(undefined)
   const isVisible = vi.fn().mockResolvedValue(options.paid ?? true)
+  const notifyCardCall = vi.fn().mockResolvedValue(undefined)
+  const driver = { driverName: 'Արամ Պետրոսյան', companyName: null, phone: '+37499500001' }
   const service = new AnalyticsTrackingService(
     { recordEvent, countContactEventsOnDay: vi.fn().mockResolvedValue(1) } as never,
     {} as never,
-    { findStatusById: vi.fn().mockResolvedValue({ id: 7, isActive: true }) } as never,
+    {
+      findStatusById: vi.fn().mockResolvedValue({ id: 7, isActive: true }),
+      findContactById: vi.fn().mockResolvedValue(driver),
+    } as never,
     { create: vi.fn().mockReturnValue({ statDate: '2026-11-27' }) } as never,
     {} as never,
     { notifyContactIntent } as never,
     { isVisible } as never,
+    { notifyCardCall } as never,
   )
-  return { service, recordEvent, notifyContactIntent }
+  return { service, recordEvent, notifyContactIntent, notifyCardCall, driver }
 }
 
 const dto = (eventType: AnalyticsEventType): TrackEventDto => ({
@@ -87,6 +93,23 @@ describe('AnalyticsTrackingService.track — device rules', () => {
     await flush()
     expect(recordEvent).toHaveBeenCalledOnce()
     expect(notifyContactIntent).not.toHaveBeenCalled()
+  })
+
+  it('mobile phone click on an unpaid driver: the operator is told whose card it was', async () => {
+    const { service, notifyCardCall, driver } = setup({ paid: false })
+    await service.track(dto(AnalyticsEventType.PHONE_CLICK), 'mobile')
+    await flush()
+    expect(notifyCardCall).toHaveBeenCalledWith(driver)
+  })
+
+  it('the operator is not told about a paid driver, nor about a WhatsApp click', async () => {
+    const paid = setup()
+    await paid.service.track(dto(AnalyticsEventType.PHONE_CLICK), 'mobile')
+    const unpaid = setup({ paid: false })
+    await unpaid.service.track(dto(AnalyticsEventType.WHATSAPP_CLICK), 'mobile')
+    await flush()
+    expect(paid.notifyCardCall).not.toHaveBeenCalled()
+    expect(unpaid.notifyCardCall).not.toHaveBeenCalled()
   })
 
   it('desktop page view: still counted', async () => {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ANALYTICS_CHART_DEFAULT_METRIC, ANALYTICS_CHART_METRICS } from '~/constants/analytics'
+import { chartMetricsFor } from '~/constants/analytics'
 import type { AnalyticsCharts } from '~/types/analytics'
 import type { AnalyticsEventType } from '~/types/enums'
 import { countAxisTop } from '~/utils/chartAxis'
@@ -24,7 +24,11 @@ interface Props {
 
 const props = defineProps<Props>()
 
-const selectedMetric = ref<AnalyticsEventType>(ANALYTICS_CHART_DEFAULT_METRIC)
+const metrics = computed(() => chartMetricsFor(props.charts.contactVisible !== false))
+const selectedMetric = ref<AnalyticsEventType>(metrics.value[0].eventType)
+watch(metrics, (list) => {
+  if (!list.some((metric) => metric.eventType === selectedMetric.value)) selectedMetric.value = list[0].eventType
+})
 
 /** SVG user-space geometry. Fixed viewBox + width:100% = responsive, no JS resize. */
 const GEOMETRY = {
@@ -96,7 +100,7 @@ const baselineY = computed(() => GEOMETRY.padding.top + plot.value.height)
     <header class="analytics-chart__head">
       <div class="analytics-chart__tabs" role="tablist" aria-label="Ցուցանիշ">
         <button
-          v-for="metric in ANALYTICS_CHART_METRICS"
+          v-for="metric in metrics"
           :key="metric.eventType"
           type="button"
           role="tab"

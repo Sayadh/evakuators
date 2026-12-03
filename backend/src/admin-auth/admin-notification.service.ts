@@ -11,6 +11,12 @@ export interface NewRegistrationNotice {
   vehicleModel?: string | null
 }
 
+export interface CardCallNotice {
+  driverName: string
+  companyName: string | null
+  phone: string
+}
+
 export interface NewFreeRouteNotice {
   driverName: string
   companyName: string | null
@@ -65,6 +71,33 @@ export class AdminNotificationService {
           })
           .catch((error) => {
             this.logger.warn(`Failed to notify admin #${admin.id} of new registration: ${String(error)}`)
+          }),
+      ),
+    )
+  }
+
+  /**
+   * A visitor pressed «Զանգահարել» on an unpaid driver's card, so the call is
+   * coming to the platform number — this tells the operator whose card it was.
+   */
+  async notifyCardCall(driver: CardCallNotice): Promise<void> {
+    if (!this.telegram.isConfigured) return
+
+    const admins = await this.adminUserRepository.findAllWithTelegramLinked()
+    if (admins.length === 0) return
+
+    const name = driver.companyName ? `${driver.driverName} (${driver.companyName})` : driver.driverName
+    const text = `📞 Զանգ վարորդի քարտից\n\n${name}\nՀեռ.՝ ${driver.phone}`
+
+    await Promise.all(
+      admins.map((admin) =>
+        this.telegram
+          .sendMessage(admin.telegramChatId as bigint, text, {
+            text: 'Փոխանցել պատվեր',
+            url: `${this.telegram.frontendUrl}/admin/drivers?search=${encodeURIComponent(driver.phone)}`,
+          })
+          .catch((error) => {
+            this.logger.warn(`Failed to notify admin #${admin.id} of a card call: ${String(error)}`)
           }),
       ),
     )

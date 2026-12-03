@@ -64,6 +64,8 @@ export interface AnalyticsCharts {
   range: AnalyticsRange
   /** One point per day in the range, zero-filled — safe to render directly */
   points: AnalyticsChartPoint[]
+  /** False while the card shows the platform number; optional for an API that predates it */
+  contactVisible?: boolean
 }
 
 export interface AnalyticsReview {

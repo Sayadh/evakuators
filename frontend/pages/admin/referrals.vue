@@ -7,7 +7,7 @@ import { extractErrorMessage } from '~/utils/errors'
 import { formatPrice } from '~/utils/formatPrice'
 
 useSeoMetaData({
-  title: `Ուղղորդումներ | ${SITE_NAME}`,
+  title: `Փոխանցված պատվերներ | ${SITE_NAME}`,
   description: 'Ներքին էջ',
   path: '/admin',
   noindex: true,
@@ -104,7 +104,7 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
 
     <template v-else>
       <header class="referrals-page__header">
-        <h1>Ուղղորդումներ</h1>
+        <h1>Փոխանցված պատվերներ</h1>
         <nav class="referrals-page__nav">
           <NuxtLink to="/admin/drivers">Վարորդներ</NuxtLink>
           <NuxtLink to="/admin">← Ադմին վահանակ</NuxtLink>
@@ -133,7 +133,7 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
 
       <p v-if="loadError" class="referrals-page__error" role="alert">{{ loadError }}</p>
       <LoadingSkeleton v-if="loading && !result" variant="text" :count="4" />
-      <EmptyState v-else-if="result && result.items.length === 0" title="Ուղղորդում չկա" icon="truck" />
+      <EmptyState v-else-if="result && result.items.length === 0" title="Փոխանցված պատվեր չկա" icon="truck" />
       <div v-else-if="result" class="referrals-page__list" :class="{ 'referrals-page__list--stale': loading }">
         <ReferralRow v-for="referral in result.items" :key="referral.id" :referral="referral" @changed="load" />
       </div>

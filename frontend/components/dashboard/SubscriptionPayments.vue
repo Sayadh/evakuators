@@ -224,6 +224,10 @@ async function pay(plan: SubscriptionPlan): Promise<void> {
           Վճարելուց հետո ձեր համարը անմիջապես կերևա ձեր քարտում և պրոֆիլում, և զանգերը
           կգան ուղիղ ձեզ։
         </p>
+        <p class="subscription-payments__hidden-text">
+          Մինչ այդ ձեր քարտից եկած զանգերին պատասխանում է մեր ադմինիստրատորը և
+          պատվերն առաջինը առաջարկում է ձեզ։
+        </p>
       </div>
 
       <!-- Said once, above the cards, rather than repeated on every disabled
@@ -536,5 +540,9 @@ async function pay(plan: SubscriptionPlan): Promise<void> {
 
 .subscription-payments__hidden-text {
   margin: 0;
+}
+
+.subscription-payments__hidden-text + .subscription-payments__hidden-text {
+  margin-top: var(--space-2);
 }
 </style>

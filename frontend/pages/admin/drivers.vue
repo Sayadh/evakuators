@@ -24,7 +24,12 @@ const SEARCH_DEBOUNCE_MS = 300
 const apiEnabled = isApiEnabled()
 const adminAuth = useAdminAuthStore()
 
-const filters = reactive<AdminDriverFilterState>({ ...EMPTY_ADMIN_DRIVER_FILTERS })
+const route = useRoute()
+// `?search=` is how the operator's Telegram card-call notice opens this list on one driver.
+const filters = reactive<AdminDriverFilterState>({
+  ...EMPTY_ADMIN_DRIVER_FILTERS,
+  search: typeof route.query.search === 'string' ? route.query.search : '',
+})
 const result = ref<AdminDriversResponse | null>(null)
 const loading = ref(false)
 const loadError = ref('')
@@ -117,7 +122,7 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
       <header class="drivers-page__header">
         <h1>Վարորդներ</h1>
         <nav class="drivers-page__nav">
-          <NuxtLink to="/admin/referrals">Ուղղորդումներ</NuxtLink>
+          <NuxtLink to="/admin/referrals">Փոխանցված պատվերներ</NuxtLink>
           <NuxtLink to="/admin">← Ադմին վահանակ</NuxtLink>
         </nav>
       </header>

@@ -210,14 +210,16 @@ const manageHref = computed(() => `/admin?search=${encodeURIComponent(props.driv
   }
 
   &__refer {
-    height: 30px;
-    padding: 0 var(--space-3);
+    flex-shrink: 0;
+    height: 28px;
+    padding: 0 var(--space-2);
     border: 1px solid var(--color-success);
     border-radius: var(--radius-sm);
     background: var(--color-success-bg);
     color: var(--color-success);
     font-weight: 600;
-    font-size: 0.85rem;
+    font-size: 0.75rem;
+    white-space: nowrap;
     cursor: pointer;
 
     &:hover {
@@ -249,8 +251,9 @@ const manageHref = computed(() => `/admin?search=${encodeURIComponent(props.driv
 
   &__links {
     display: flex;
-    gap: var(--space-3);
+    gap: var(--space-2);
     margin-left: auto;
+    white-space: nowrap;
   }
 }
 </style>

@@ -1770,9 +1770,7 @@ async function logout(): Promise<void> {
 .dashboard-page {
   padding-top: var(--space-6);
   padding-bottom: var(--space-8);
-  /* The edit form reads best in a narrow column, but charts and the six
-     overview cards need room — so the page is wide and the form is capped
-     instead (see .dashboard-form / .dashboard-section--routes below). */
+  /* One column for every section, so the stack reads as one width. */
   max-width: 960px;
 }
 
@@ -1792,7 +1790,6 @@ async function logout(): Promise<void> {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  max-width: 640px;
   margin-top: var(--space-4);
 }
 
@@ -1904,9 +1901,7 @@ details[open] .dashboard-summary::after {
    wrong, it is simply the thing to act on. Tint + border rather than a solid
    fill, matching .dashboard-review--pending below: a full accent block behind
    this much text fails contrast, and the plan cards inside stay white so they
-   still read as the clickable layer.
-   Full width, not the form's 640px column: it sits above the analytics block,
-   and a narrow card followed by a wide one reads as a mistake. */
+   still read as the clickable layer. */
 .dashboard-section--payments {
   margin-bottom: var(--space-4);
   background: rgba(246, 168, 33, 0.1);
@@ -1927,18 +1922,14 @@ details[open] .dashboard-summary::after {
 
 .dashboard-section--routes {
   margin-top: var(--space-4);
-  max-width: 640px;
 
   .dashboard-hint {
     margin-bottom: 0;
   }
 }
 
-/* Same column as the form, the routes block and the location block, so the
-   stack reads as one width rather than four. */
 .dashboard-section--password {
   margin-top: var(--space-4);
-  max-width: 640px;
 }
 
 /* The forced first password change. Narrower than the dashboard it replaces —
@@ -2025,11 +2016,8 @@ details[open] .dashboard-summary::after {
   }
 }
 
-/* Base parking coordinates — same column width as the form and the routes
-   block, so the three read as one stack rather than three widths. */
 .dashboard-section--location {
   margin-top: var(--space-4);
-  max-width: 640px;
 
   .dashboard-hint {
     margin-bottom: 0;

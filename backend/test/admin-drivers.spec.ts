@@ -56,6 +56,12 @@ describe('TowTrucksRepository.findDriversForAdmin', () => {
     expect(calls[1]![0].where.AND).toContainEqual({ subscriptionPayments: { none: paidNow } })
   })
 
+  it('narrows to drivers with wheel skates', async () => {
+    const { repository, findMany } = prismaSpy()
+    await repository.findDriversForAdmin({ wheelSkates: true }, NOW, 10)
+    expect((whereOf(findMany) as { AND: unknown[] }).AND).toContainEqual({ wheelSkates: true })
+  })
+
   it('counts the chips without the contact filter', async () => {
     const { repository, count } = prismaSpy()
     count.mockResolvedValueOnce(20).mockResolvedValueOnce(5)

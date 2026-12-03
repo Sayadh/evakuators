@@ -87,6 +87,7 @@ export class AdminDriversService {
       contact: query.contact,
       works24Hours: query.works24,
       isPartner: query.partner,
+      wheelSkates: query.wheelSkates,
     }
 
     const [rows, counts] = await Promise.all([

@@ -127,6 +127,7 @@ export interface AdminDriverFilters extends TowTruckFilters {
   contact?: 'visible' | 'hidden'
   works24Hours?: boolean
   isPartner?: boolean
+  wheelSkates?: boolean
 }
 
 const ADMIN_DRIVER_SELECT = {
@@ -425,6 +426,7 @@ export class TowTrucksRepository {
     if (filters.vehicleType) and.push({ vehicleType: filters.vehicleType })
     if (filters.works24Hours) and.push({ works24Hours: true })
     if (filters.isPartner) and.push({ isPartner: true })
+    if (filters.wheelSkates) and.push({ wheelSkates: true })
     if (filters.search) {
       and.push({
         OR: [

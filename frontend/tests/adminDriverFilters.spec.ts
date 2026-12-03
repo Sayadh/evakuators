@@ -37,7 +37,21 @@ describe('toAdminDriversQuery', () => {
 
   it('sends the operator filters only when set', () => {
     expect(
-      query({ search: '  Արամ ', vehicleType: 'flatbed', contact: 'hidden', works24: true, partner: true }),
-    ).toEqual({ search: 'Արամ', vehicleType: 'flatbed', contact: 'hidden', works24: 'true', partner: 'true' })
+      query({
+        search: '  Արամ ',
+        vehicleType: 'flatbed',
+        contact: 'hidden',
+        works24: true,
+        partner: true,
+        wheelSkates: true,
+      }),
+    ).toEqual({
+      search: 'Արամ',
+      vehicleType: 'flatbed',
+      contact: 'hidden',
+      works24: 'true',
+      partner: 'true',
+      wheelSkates: 'true',
+    })
   })
 })

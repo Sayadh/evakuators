@@ -16,6 +16,7 @@ export interface AdminDriverFilterState {
   contact: '' | 'visible' | 'hidden'
   works24: boolean
   partner: boolean
+  wheelSkates: boolean
 }
 
 export const EMPTY_ADMIN_DRIVER_FILTERS: AdminDriverFilterState = {
@@ -26,6 +27,7 @@ export const EMPTY_ADMIN_DRIVER_FILTERS: AdminDriverFilterState = {
   contact: '',
   works24: false,
   partner: false,
+  wheelSkates: false,
 }
 
 /** The `GET /admin/drivers` query. A marz is sent with its cities and corridors, as the public listing does — the backend has no geography. */
@@ -52,5 +54,6 @@ export function toAdminDriversQuery(state: AdminDriverFilterState): Record<strin
   if (state.contact) query.contact = state.contact
   if (state.works24) query.works24 = 'true'
   if (state.partner) query.partner = 'true'
+  if (state.wheelSkates) query.wheelSkates = 'true'
   return query
 }

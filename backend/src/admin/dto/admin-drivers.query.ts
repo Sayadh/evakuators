@@ -64,4 +64,9 @@ export class AdminDriversQuery {
   @Transform(flag)
   @IsBoolean()
   partner?: boolean
+
+  @IsOptional()
+  @Transform(flag)
+  @IsBoolean()
+  wheelSkates?: boolean
 }

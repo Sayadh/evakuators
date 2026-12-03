@@ -73,7 +73,7 @@ watch(
   },
 )
 watch(
-  () => [filters.region, filters.place, filters.vehicleType, filters.contact, filters.works24, filters.partner],
+  () => [filters.region, filters.place, filters.vehicleType, filters.contact, filters.works24, filters.partner, filters.wheelSkates],
   () => void load(),
 )
 watch(
@@ -128,6 +128,7 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
         <AppChoiceChips v-model="filters.contact" :options="contactOptions" name="driver-contact" />
         <AppCheckbox v-model="filters.works24" label="24/7" />
         <AppCheckbox v-model="filters.partner" label="Մեր վարորդ" />
+        <AppCheckbox v-model="filters.wheelSkates" label="Անիվային ռոլիկներ" />
         <AppButton variant="ghost" size="sm" @click="resetFilters">Մաքրել ֆիլտրերը</AppButton>
       </section>
 

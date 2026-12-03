@@ -92,14 +92,14 @@ export const ANALYTICS_OVERVIEW_CARDS: AnalyticsCardDefinition[] = [
   },
   {
     id: AnalyticsCard.ReferralsSite,
-    label: 'Ուղղորդումներ կայքից',
+    label: 'Պատվերներ կայքից',
     icon: 'arrow-right',
     source: { kind: 'referrals', source: 'site' },
     hint: 'Պատվերներ, որոնց հաճախորդը զանգել է ձեր քարտից, և մենք դրանք փոխանցել ենք ձեզ',
   },
   {
     id: AnalyticsCard.ReferralsAdmin,
-    label: 'Ուղղորդումներ ադմինից',
+    label: 'Պատվերներ ադմինից',
     icon: 'user',
     source: { kind: 'referrals', source: 'admin' },
     hint: 'Պատվերներ, որոնք ադմինիստրատորը ընտրել և փոխանցել է ձեզ',

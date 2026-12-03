@@ -214,7 +214,7 @@ The driver's overview shows three cards (`frontend/constants/analytics.ts`):
 | Card | Source | Calculation |
 | --- | --- | --- |
 | Դիտումներ | `AnalyticsDailyStat` | `SUM(eventCount)` where `eventType = PAGE_VIEW`, windowed; all-time without the window |
-| Ուղղորդումներ կայքից / ադմինից | `DispatchReferral` | `COUNT` grouped by `source`, windowed and all-time (`ReferralsRepository.countBySource`) — per job, not deduplicated |
+| Պատվերներ կայքից / ադմինից | `DispatchReferral` | `COUNT` grouped by `source`, windowed and all-time (`ReferralsRepository.countBySource`) — per job, not deduplicated |
 
 Contact clicks are still recorded (they drive the contact notices and the
 platform-wide caller count below), they are just not shown as driver cards.

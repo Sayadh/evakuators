@@ -20,6 +20,7 @@ export interface AdminDriver {
   paidUntil?: string
   /** Unpaid referral commission, ֏ */
   commissionDue?: number
+  lastReferralAt?: string
 }
 
 export interface AdminDriversResponse {

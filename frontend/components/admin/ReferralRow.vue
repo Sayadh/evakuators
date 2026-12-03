@@ -2,7 +2,7 @@
 import { referralsRepository } from '~/repositories'
 import type { Referral } from '~/types/referral'
 import { extractErrorMessage } from '~/utils/errors'
-import { formatDateNumeric } from '~/utils/formatters'
+import { formatDateNumeric, formatDateTimeNumeric } from '~/utils/formatters'
 import { formatLocalPhone, getPhoneHref } from '~/utils/formatPhone'
 import { formatPrice } from '~/utils/formatPrice'
 import { parseOrderAmount, referralCommission } from '~/utils/referralCommission'
@@ -59,7 +59,7 @@ function setPaid(value: boolean): void {
       <a :href="getPhoneHref(referral.driverPhone)">{{ formatLocalPhone(referral.driverPhone) }}</a>
     </div>
     <div class="referral-row__meta">
-      {{ formatDateNumeric(referral.createdAt) }} ·
+      {{ formatDateTimeNumeric(referral.createdAt) }} ·
       {{ referral.routeFrom ?? referral.locationName }}<template v-if="referral.routeTo"> → {{ referral.routeTo }}</template>
       <span class="referral-row__source" :class="`referral-row__source--${referral.source.toLowerCase()}`">
         {{ referral.source === 'SITE' ? 'Կայքից' : 'Ադմինից' }}

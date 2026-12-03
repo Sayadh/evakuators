@@ -261,6 +261,11 @@ export function formatDateNumeric(iso: string): string {
   return `${String(day).padStart(2, '0')}.${String(month).padStart(2, '0')}.${year}`
 }
 
+/** ISO datetime → "07.08.2026, 14:32" (Armenia time) */
+export function formatDateTimeNumeric(iso: string): string {
+  return `${formatDateNumeric(iso)}, ${formatClockTime(new Date(iso))}`
+}
+
 /**
  * A moment → "14:32" (Armenia time, 24-hour).
  *

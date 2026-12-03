@@ -4,8 +4,9 @@ import { commissionBasis } from '~/utils/referralCommission'
 import { referralMessage } from '~/utils/referralMessage'
 
 describe('referralMessage', () => {
-  it('spells out the route, the amount and how the commission was worked out', () => {
+  it('spells out the date, the route, the amount and how the commission was worked out', () => {
     const text = referralMessage({
+      createdAt: '2026-12-03T12:35:00.000Z',
       locationName: 'Արաբկիր',
       routeFrom: 'Կոմիտաս 5',
       routeTo: 'Աբովյան',
@@ -14,6 +15,7 @@ describe('referralMessage', () => {
     })
     expect(text.split('\n')).toEqual([
       'Պատվեր Evakuators.am-ից',
+      'Ամսաթիվ՝ 03.12.2026, 16:35',
       'Որտեղից՝ Կոմիտաս 5',
       'Ուր՝ Աբովյան',
       `Գումարը՝ ${formatPrice(20000)}`,

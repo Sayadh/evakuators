@@ -67,6 +67,10 @@ const manageHref = computed(() => `/admin?search=${encodeURIComponent(props.driv
       </a>
     </div>
 
+    <p v-if="driver.lastReferralAt" class="driver-card__line">
+      Վերջին ուղղորդում՝ {{ formatDateNumeric(driver.lastReferralAt) }}
+    </p>
+
     <a v-if="driver.secondaryPhone" :href="getPhoneHref(driver.secondaryPhone)" class="driver-card__secondary">
       2-րդ՝ {{ formatLocalPhone(driver.secondaryPhone) }}
     </a>

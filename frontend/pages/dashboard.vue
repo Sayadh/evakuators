@@ -1211,7 +1211,9 @@ async function logout(): Promise<void> {
         <summary class="dashboard-summary">Վճարումներ</summary>
         <div class="dashboard-details-content">
           <p class="dashboard-hint">
-            Ընտրեք ձեզ հարմար փաթեթը։ Գինը և ժամկետը որոշվում են համակարգի կողմից։
+            Ամսական վճարով ձեր հեռախոսահամարը, WhatsApp-ը և Telegram-ը երևում են կայքում՝
+            ձեր քարտում և պրոֆիլում, և հաճախորդների զանգերը գալիս են ուղիղ ձեզ։ Առանց
+            վճարման ձեր էջը մնում է կայքում, բայց այցելուներին ցույց է տրվում հարթակի համարը։
           </p>
           <SubscriptionPayments
             :status="subscription?.status"

@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common'
-import { DispatchRepository } from '../dispatch/dispatch.repository'
+import { ReferralsRepository } from '../referrals/referrals.repository'
 import { appStatusEnabled, appStatusOf, type AppStatus } from '../tow-trucks/app-status'
 import type { ServiceAreaJson } from '../tow-trucks/tow-truck.types'
 import { TowTrucksRepository, type AdminDriverRow } from '../tow-trucks/tow-trucks.repository'
@@ -85,7 +85,7 @@ export class AdminDriversService {
 
   constructor(
     private readonly towTrucksRepository: TowTrucksRepository,
-    private readonly dispatchRepository: DispatchRepository,
+    private readonly referralsRepository: ReferralsRepository,
   ) {}
 
   async list(query: AdminDriversQuery): Promise<AdminDriversApi> {
@@ -113,12 +113,12 @@ export class AdminDriversService {
     const ids = rows.map((row) => row.id)
     const [statuses, debts, referrals] = await Promise.all([
       this.appStatuses(ids),
-      this.dispatchRepository.unpaidCommissionByTowTruck(ids),
-      this.dispatchRepository.statsFor(ids),
+      this.referralsRepository.unpaidCommissionByTowTruck(ids),
+      this.referralsRepository.statsFor(ids),
     ])
     const items = rows
       .map((row) =>
-        toAdminDriverApi(row, now, statuses.get(row.id), debts.get(row.id), referrals.get(row.id)?.lastDispatchedAt),
+        toAdminDriverApi(row, now, statuses.get(row.id), debts.get(row.id), referrals.get(row.id)?.lastReferralAt),
       )
       .sort(callOrder)
     const matching = query.contact ? counts[query.contact] : counts.all

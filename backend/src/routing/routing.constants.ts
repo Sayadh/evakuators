@@ -1,12 +1,8 @@
 /**
  * The routing provider's own numbers — the daily budget and the call timeout.
  *
- * Their own file, and their own module, because they stopped belonging to one
- * feature the day a second one started routing. `/evakuator` ranks a visitor's
- * candidates by road distance and `/admin/dispatch`'s coordinate search now
- * does the same, and both draw on ONE key with ONE daily allowance — so the
- * count has to be one count. A copy per feature would be two features each
- * believing it had the whole budget.
+ * Their own file because live dispatch draws on the same key: the shares below
+ * have to add up to one quota.
  */
 
 /**
@@ -46,8 +42,8 @@ export const ROUTE_ORS_DAILY_SAFETY_MARGIN = 20
  * throttle, running out of ORS budget is not the visitor's doing.
  */
 /**
- * How the ONE key's daily quota is split (2026-11). The website (`/evakuator`
- * + the admin coordinate search, counted here by `RouteQuotaService`) gets
+ * How the ONE key's daily quota is split. The website (`/evakuator`, counted
+ * here by `RouteQuotaService`) gets
  * 100; live dispatch gets the rest minus the safety margin, counted in the
  * database by `GuardedRouting.dailyRequestBudget` (`RoutingUsageDay`).
  * Two counters, one key — so the shares must add up to at most the quota;

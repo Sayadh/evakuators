@@ -7,12 +7,6 @@ import type {
   SubscriptionPlan,
   SubscriptionPlanCode,
 } from '~/types/subscription'
-import type {
-  DispatchCandidates,
-  DispatchCandidatesByCoordinates,
-  DispatchCandidatesBySearch,
-  DispatchFilter,
-} from '~/types/dispatch'
 import type { RegistrationPayload } from './registration.repository'
 import { useAdminAuthStore } from '~/stores/adminAuth'
 
@@ -751,85 +745,6 @@ export const adminRepository = {
    */
   listSubscriptionPlans(): Promise<{ items: SubscriptionPlan[] }> {
     return apiFetch<{ items: SubscriptionPlan[] }>('/admin/subscription-payments/plans', {
-      headers: authHeader(),
-    })
-  },
-
-  /**
-   * Who to offer a job in this place to — the dispatch screen's only read.
-   *
-   * The place travels as slug + name + type rather than as an id: the location
-   * taxonomy is static TypeScript on both sides, so there is nothing for the
-   * server to resolve an id against, and the name is what gets stored on the
-   * referral so a later rename cannot rewrite history.
-   *
-   * A marz travels with its own towns and corridors for the same reason the
-   * public region listing sends them (`towTruckRepository.getByRegion`): the
-   * backend has no geography, and almost no driver stores a marz — they list
-   * its towns. Without the expansion, asking for Կոտայք returns only the few
-   * who ticked the marz itself. Yerevan needs none: it is handled server-side,
-   * since its "cities" are districts with no shared slug to expand into.
-   */
-  listDispatchCandidates(
-    place: {
-      slug: string
-      name: string
-      type: string
-      /** Set only for a marz — see the note above. Structurally a `DispatchPlace`. */
-      regionCitySlugs?: readonly string[]
-      regionZoneSlugs?: readonly string[]
-    },
-    filter: DispatchFilter = 'all',
-  ): Promise<DispatchCandidates> {
-    return apiFetch<DispatchCandidates>('/admin/dispatch/candidates', {
-      query: {
-        slug: place.slug,
-        name: place.name,
-        type: place.type,
-        filter,
-        ...(place.regionCitySlugs?.length
-          ? { regionCities: place.regionCitySlugs.join(',') }
-          : {}),
-        ...(place.regionZoneSlugs?.length ? { regionZones: place.regionZoneSlugs.join(',') } : {}),
-      },
-      headers: authHeader(),
-    })
-  },
-
-  /**
-   * Candidates for a driver's name, company name or phone — the screen's third
-   * search.
-   *
-   * A dispatch endpoint rather than `listTowTrucks`, which is what this
-   * replaced. That one answers with the admin panel's own shape: no rating, no
-   * referral counts, no call figure, no subscription status — so the third tab
-   * showed a visibly thinner card than the other two for the same driver. One
-   * endpoint family, one card.
-   */
-  listDispatchCandidatesBySearch(search: string): Promise<DispatchCandidatesBySearch> {
-    return apiFetch<DispatchCandidatesBySearch>('/admin/dispatch/candidates-by-driver', {
-      query: { search },
-      headers: authHeader(),
-    })
-  },
-
-  /**
-   * Who is closest to a point the dispatcher typed in or read off a map —
-   * alongside `listDispatchCandidates`'s "search by place".
-   *
-   * POST with the coordinates in the body, not a GET with them in the query
-   * string — same reason as `nearestRepository.findNearest`: a query string
-   * ends up in nginx's `access.log`. See the backend's
-   * `FindDispatchByCoordinatesDto`.
-   */
-  listDispatchCandidatesByCoordinates(
-    latitude: number,
-    longitude: number,
-    filter: DispatchFilter = 'all',
-  ): Promise<DispatchCandidatesByCoordinates> {
-    return apiFetch<DispatchCandidatesByCoordinates>('/admin/dispatch/candidates-by-coordinates', {
-      method: 'POST',
-      body: { latitude, longitude, filter },
       headers: authHeader(),
     })
   },

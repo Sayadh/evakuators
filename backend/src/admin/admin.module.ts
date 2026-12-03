@@ -12,11 +12,11 @@ import { AdminController } from './admin.controller'
 import { AdminService } from './admin.service'
 import { AdminDriversController } from './admin-drivers.controller'
 import { AdminDriversService } from './admin-drivers.service'
-import { DispatchModule } from '../dispatch/dispatch.module'
+import { ReferralsModule } from '../referrals/referrals.module'
 
 @Module({
   imports: [
-    DispatchModule,
+    ReferralsModule,
     RegistrationModule,
     ReviewsModule,
     TowTrucksModule,

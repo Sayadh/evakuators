@@ -1,5 +1,5 @@
 import { armeniaDateTimeLabel } from '../common/armenia-day'
-import type { ReferralWithDriver } from './dispatch.repository'
+import type { ReferralWithDriver } from './referrals.repository'
 
 export const REFERRAL_EXPORT_HEADER = [
   'Ամսաթիվ',

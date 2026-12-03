@@ -1,9 +1,8 @@
 /**
  * The paid top placement — how long it lasts, and whether it is live right now.
  *
- * Pure and database-free for the same reason `dispatch-ranking.ts` is: this is
- * the rule a driver pays for and will argue about, so it has to be readable on
- * its own and testable without a row.
+ * Pure and database-free: this is the rule a driver pays for and will argue
+ * about, so it has to be readable on its own and testable without a row.
  */
 
 /**

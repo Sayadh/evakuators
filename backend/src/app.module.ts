@@ -9,7 +9,7 @@ import { validateEnv } from './config/env.validation'
 import { AdminAuthModule } from './admin-auth/admin-auth.module'
 import { AdminModule } from './admin/admin.module'
 import { AnalyticsModule } from './analytics/analytics.module'
-import { DispatchModule } from './dispatch/dispatch.module'
+import { ReferralsModule } from './referrals/referrals.module'
 import { DriverAuthModule } from './driver-auth/driver-auth.module'
 import { FreeRoutesModule } from './free-routes/free-routes.module'
 import { HealthModule } from './health/health.module'
@@ -69,7 +69,7 @@ import { TowTrucksModule } from './tow-trucks/tow-trucks.module'
     ProfileChangesModule,
     SiteListingModule,
     PrivacyConsentModule,
-    DispatchModule,
+    ReferralsModule,
     SubscriptionsModule,
     IdramModule,
     // Live dispatch (driver app, order console, live nearby search). Every

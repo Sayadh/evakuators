@@ -260,13 +260,7 @@ live search (`LIVE_NEARBY_ENABLED`) gets 0 ORS requests unless
 
 `ROUTE_ORS_DAILY_QUOTA = 500` and `ROUTE_ORS_DAILY_SAFETY_MARGIN = 20`
 
-That budget is **shared**. `/admin/dispatch`'s coordinate search routes its
-candidates too (`docs/api-reference.md` § the dispatch endpoints), against the
-same key and the same counter — one allowance, first come first served. The
-dispatcher's volume is a handful of searches a day beside the visitor
-traffic, and both degrade to straight-line the same way when it is gone; the
-services behind it live in `backend/src/routing/` rather than inside this
-feature for exactly that reason.
+The services behind it live in `backend/src/routing/` because live dispatch draws on the same key (see the split above).
 (`backend/src/nearest/nearest.constants.ts`) now cap the thing that actually
 runs out — total matrix calls made today, counted once, platform-wide — with
 20 calls of headroom against a burst. `RouteQuotaService` tracks this single

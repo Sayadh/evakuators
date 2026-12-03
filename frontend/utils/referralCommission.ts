@@ -1,4 +1,4 @@
-/** Mirrors backend `dispatch/referral-commission.ts` — shown while typing; the backend stores the real figure. */
+/** Mirrors backend `referrals/referral-commission.ts` — shown while typing; the backend stores the real figure. */
 export const COMMISSION_FLAT_AMD = 1000
 export const COMMISSION_FLAT_MAX_ORDER_AMD = 14000
 export const COMMISSION_PERCENT = 8

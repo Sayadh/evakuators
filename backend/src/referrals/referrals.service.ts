@@ -1,8 +1,8 @@
 import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common'
-import type { CreateDispatchReferralDto } from './dto/create-dispatch-referral.dto'
+import type { CreateReferralDto } from './dto/create-referral.dto'
 import type { ListReferralsQuery } from './dto/referral-updates.dto'
-import { DispatchRepository, type ReferralWithDriver } from './dispatch.repository'
-import type { ReferralApi, ReferralsApi } from './dispatch.types'
+import { ReferralsRepository, type ReferralWithDriver } from './referrals.repository'
+import type { ReferralApi, ReferralsApi } from './referrals.types'
 import { toExcelCsv } from '../common/csv'
 import { referralCommission } from './referral-commission'
 import { referralExportRows } from './referral-export.rows'
@@ -31,10 +31,10 @@ export function toReferralApi(referral: ReferralWithDriver): ReferralApi {
 export class ReferralsService {
   private readonly logger = new Logger(ReferralsService.name)
 
-  constructor(private readonly dispatchRepository: DispatchRepository) {}
+  constructor(private readonly referralsRepository: ReferralsRepository) {}
 
-  async record(dto: CreateDispatchReferralDto, adminUserId: number): Promise<ReferralApi> {
-    const created = await this.dispatchRepository
+  async record(dto: CreateReferralDto, adminUserId: number): Promise<ReferralApi> {
+    const created = await this.referralsRepository
       .create({
         ...dto,
         adminUserId,
@@ -47,21 +47,21 @@ export class ReferralsService {
       `Referral #${created.id}: TowTruck #${dto.towTruckId}, ${dto.source}, ${dto.locationName ?? dto.routeFrom}, ` +
         `amount ${dto.orderAmount ?? '-'}, by admin #${adminUserId}`,
     )
-    return toReferralApi((await this.dispatchRepository.findReferral(created.id))!)
+    return toReferralApi((await this.referralsRepository.find(created.id))!)
   }
 
   async list(query: ListReferralsQuery): Promise<ReferralsApi> {
     const filters = { towTruckId: query.towTruckId, search: query.search?.trim() || undefined }
     const [rows, summary] = await Promise.all([
-      this.dispatchRepository.listReferrals({ ...filters, status: query.status }, REFERRALS_LIST_LIMIT),
-      this.dispatchRepository.referralSummary(filters),
+      this.referralsRepository.list({ ...filters, status: query.status }, REFERRALS_LIST_LIMIT),
+      this.referralsRepository.summary(filters),
     ])
     return { items: rows.map(toReferralApi), summary }
   }
 
   /** The filtered referrals as an Excel-ready CSV, oldest first, with a total row */
   async exportCsv(query: ListReferralsQuery): Promise<string> {
-    const rows = await this.dispatchRepository.listReferrals(
+    const rows = await this.referralsRepository.list(
       { status: query.status, towTruckId: query.towTruckId, search: query.search?.trim() || undefined },
       REFERRALS_EXPORT_LIMIT,
     )
@@ -69,17 +69,17 @@ export class ReferralsService {
   }
 
   async setAmount(id: number, orderAmount: number): Promise<ReferralApi> {
-    const updated = await this.dispatchRepository.setReferralAmount(id, orderAmount, referralCommission(orderAmount))
+    const updated = await this.referralsRepository.setAmount(id, orderAmount, referralCommission(orderAmount))
     if (updated) return toReferralApi(updated)
-    throw (await this.dispatchRepository.findReferral(id))
+    throw (await this.referralsRepository.find(id))
       ? new ConflictException('Միջնորդավճարն արդեն վճարված է, գումարը փոխել հնարավոր չէ')
       : new NotFoundException('Ուղղորդումը չի գտնվել')
   }
 
   async setPaid(id: number, paid: boolean): Promise<ReferralApi> {
-    const updated = await this.dispatchRepository.setReferralPaid(id, paid ? new Date() : null)
+    const updated = await this.referralsRepository.setPaid(id, paid ? new Date() : null)
     if (updated) return toReferralApi(updated)
-    throw (await this.dispatchRepository.findReferral(id))
+    throw (await this.referralsRepository.find(id))
       ? new ConflictException('Նախ մուտքագրեք պատվերի գումարը')
       : new NotFoundException('Ուղղորդումը չի գտնվել')
   }

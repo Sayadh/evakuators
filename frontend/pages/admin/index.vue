@@ -1438,7 +1438,6 @@ async function rejectReview(review: AdminReview): Promise<void> {
       <div v-if="adminAuth.isLoggedIn" class="admin-page__header-actions">
         <!-- First, because it is the only one used while a customer is on the
              phone — the other links are desk work that can wait. -->
-        <NuxtLink to="/admin/dispatch" class="admin-page__nav-link">Ուղղորդում</NuxtLink>
         <NuxtLink to="/admin/drivers" class="admin-page__nav-link">Վարորդներ</NuxtLink>
         <NuxtLink to="/admin/referrals" class="admin-page__nav-link">Ուղղորդումներ</NuxtLink>
         <NuxtLink to="/admin/orders" class="admin-page__nav-link">Պատվերներ</NuxtLink>

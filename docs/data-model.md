@@ -425,35 +425,23 @@ re-running it is how you reset a forgotten password. Auth is
 
 ## `DispatchReferral` — one job handed to one driver
 
-Written when the dispatcher presses «Ուղղորդված է» on `/admin/dispatch`. See
-`docs/api-reference.md` § "The dispatch screen" for the flow; the parts that
-are specifically about the data:
+Written when the operator presses «Ուղղորդել» on `/admin/drivers`
+(`backend/src/referrals/`). The table keeps its historical name.
 
-- **A row means "I gave this job to this driver", and nothing more.** It is
-  written AFTER a driver agreed on the phone, not when their number was
-  dialled, so calls nobody answered leave nothing behind. The count has to
-  mean work offered, or it means nothing.
-- **It is deliberately not an order.** No status, no completion, no price, no
-  customer. Those are things the platform does not witness and cannot verify,
-  and columns for them would produce numbers nobody could stand behind.
-- **The place is stored twice — `locationSlug` AND `locationName`** — because
-  the location taxonomy is static TypeScript rather than a table (CLAUDE.md).
-  Keeping the name as it read at the time is what stops a renamed district
-  silently rewriting last year's history.
-- **`adminUserId` comes from the token, never the body.** Who dispatched is a
-  fact about the session, and it is the one field in the feature a caller must
-  not be able to choose.
-- Two indexes, one per question the screen asks: `(towTruckId, createdAt)` for
-  "how many and how recently for this driver", and `(locationSlug, createdAt)`
-  for "which places do the calls come from" — the one that tells an operator
-  where they are short of drivers.
-- `onDelete: Cascade` from `TowTruck`: a deleted truck's referrals are
-  meaningless, and the driver-facing «այս ամիս» count is derived from them.
-
-This table is also what makes the subscription defensible. When a driver asks
-what they are paying for, the answer has to be a number with dates behind it —
-and nothing else in the system records that a call was passed on, because the
-dispatcher rings from their own phone.
+- **A row means "I gave this job to this driver".** Written after the driver
+  agreed on the phone, so calls nobody answered leave nothing behind.
+- **`source`** — `SITE` when the customer called from this driver's card,
+  `ADMIN` when the operator chose the driver.
+- **`orderAmount` and `commission` are written together** (CHECK): the
+  commission is computed when the amount is entered
+  (`referrals/referral-commission.ts`) and kept, so a later rule change does
+  not rewrite history. `commissionPaidAt` can only be set once a commission
+  exists (CHECK).
+- **The place is optional and all-or-nothing** (CHECK): `locationSlug` +
+  `locationName` + `locationType`, filed from the page's place filter. The
+  route the operator typed is in `routeFrom`/`routeTo`.
+- **`adminUserId` comes from the token, never the body.**
+- `onDelete: Cascade` from `TowTruck`.
 
 ## `ProfileChangeRequest` — a driver's edit, before it is live
 

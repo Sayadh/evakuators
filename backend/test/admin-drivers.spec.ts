@@ -147,7 +147,7 @@ describe('AdminDriversService.list', () => {
     const lastReferral = new Date('2026-12-02T09:00:00Z')
     const debts = {
       unpaidCommissionByTowTruck: vi.fn(async () => new Map([[1, 2000]])),
-      statsFor: vi.fn(async () => new Map([[1, { towTruckId: 1, total: 3, lastDispatchedAt: lastReferral }]])),
+      statsFor: vi.fn(async () => new Map([[1, { towTruckId: 1, total: 3, lastReferralAt: lastReferral }]])),
     }
     const service = new AdminDriversService(repository as never, debts as never)
     const result = await service.list({})

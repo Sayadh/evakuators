@@ -45,7 +45,7 @@ import { ROUTE_MATRIX_TIMEOUT_MS } from './routing.constants'
  * Every failure path returns `null` rather than throwing: an unreachable routing
  * service must degrade the page to straight-line distances, never break it. The
  * caller treats `null` as "no road data" and says so on screen (see
- * NearestService, DispatchService and docs/nearest-search.md § Fallback).
+ * NearestService and docs/nearest-search.md § Fallback).
  */
 
 /** Metres and seconds for one destination, positionally aligned with the input */

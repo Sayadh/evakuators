@@ -22,8 +22,8 @@ export interface AdminTowTruckSummary {
   isFeatured: boolean
   /**
    * "Our driver" — a standing relationship with the operator, not a bought
-   * placement. Ranks above everyone except a live placement, in both the
-   * public listing and the dispatch screen. See schema.prisma.
+   * placement. Ranks above everyone except a live placement on the public
+   * listing, and first on /admin/drivers. See schema.prisma.
    */
   isPartner: boolean
   /** ISO datetime — the billing deadline an admin set, if this driver is being billed */

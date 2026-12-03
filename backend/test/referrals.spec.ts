@@ -5,12 +5,12 @@ import { plainToInstance } from 'class-transformer'
 import { validateSync } from 'class-validator'
 import { describe, expect, it, vi } from 'vitest'
 import { AdminJwtGuard } from '../src/admin-auth/admin-jwt.guard'
-import { DispatchRepository } from '../src/dispatch/dispatch.repository'
-import { CreateDispatchReferralDto } from '../src/dispatch/dto/create-dispatch-referral.dto'
-import { referralCommission } from '../src/dispatch/referral-commission'
-import { REFERRAL_EXPORT_HEADER, referralExportRows } from '../src/dispatch/referral-export.rows'
-import { ReferralsController } from '../src/dispatch/referrals.controller'
-import { ReferralsService } from '../src/dispatch/referrals.service'
+import { CreateReferralDto } from '../src/referrals/dto/create-referral.dto'
+import { referralCommission } from '../src/referrals/referral-commission'
+import { REFERRAL_EXPORT_HEADER, referralExportRows } from '../src/referrals/referral-export.rows'
+import { ReferralsController } from '../src/referrals/referrals.controller'
+import { ReferralsRepository } from '../src/referrals/referrals.repository'
+import { ReferralsService } from '../src/referrals/referrals.service'
 
 describe('referralCommission', () => {
   it('is a flat 1 000 ֏ up to and including 14 000 ֏, whatever the amount', () => {
@@ -58,7 +58,7 @@ describe('ReferralsService', () => {
     const create = vi.fn(async () => ({ id: 9 }))
     const service = new ReferralsService({
       create,
-      findReferral: vi.fn(async () => referralRow({ orderAmount: 20000, commission: 1600 })),
+      find: vi.fn(async () => referralRow({ orderAmount: 20000, commission: 1600 })),
     } as never)
 
     const result = await service.record({ ...DTO, orderAmount: 20000 }, 1)
@@ -71,7 +71,7 @@ describe('ReferralsService', () => {
     const create = vi.fn(async () => ({ id: 9 }))
     const service = new ReferralsService({
       create,
-      findReferral: vi.fn(async () => referralRow({ routeFrom: 'Կոմիտաս 5', routeTo: 'Աբովյան' })),
+      find: vi.fn(async () => referralRow({ routeFrom: 'Կոմիտաս 5', routeTo: 'Աբովյան' })),
     } as never)
     const result = await service.record({ ...DTO, routeFrom: 'Կոմիտաս 5', routeTo: 'Աբովյան' }, 1)
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ routeFrom: 'Կոմիտաս 5', routeTo: 'Աբովյան' }))
@@ -80,51 +80,51 @@ describe('ReferralsService', () => {
 
   it('stores no commission while the amount is unknown', async () => {
     const create = vi.fn(async () => ({ id: 9 }))
-    const service = new ReferralsService({ create, findReferral: vi.fn(async () => referralRow()) } as never)
+    const service = new ReferralsService({ create, find: vi.fn(async () => referralRow()) } as never)
     const result = await service.record(DTO, 1)
     expect(create).toHaveBeenCalledWith(expect.not.objectContaining({ commission: expect.anything() }))
     expect(result).not.toHaveProperty('commission')
   })
 
   it('computes the commission when the amount is entered later', async () => {
-    const setReferralAmount = vi.fn(async () => referralRow({ orderAmount: 9000, commission: 1000 }))
-    const service = new ReferralsService({ setReferralAmount } as never)
+    const setAmount = vi.fn(async () => referralRow({ orderAmount: 9000, commission: 1000 }))
+    const service = new ReferralsService({ setAmount } as never)
     await service.setAmount(9, 9000)
-    expect(setReferralAmount).toHaveBeenCalledWith(9, 9000, 1000)
+    expect(setAmount).toHaveBeenCalledWith(9, 9000, 1000)
   })
 
   it('refuses to change the amount once the commission is paid', async () => {
     const service = new ReferralsService({
-      setReferralAmount: vi.fn(async () => null),
-      findReferral: vi.fn(async () => referralRow()),
+      setAmount: vi.fn(async () => null),
+      find: vi.fn(async () => referralRow()),
     } as never)
     await expect(service.setAmount(9, 9000)).rejects.toBeInstanceOf(ConflictException)
   })
 
   it('refuses to mark paid before an amount exists', async () => {
     const service = new ReferralsService({
-      setReferralPaid: vi.fn(async () => null),
-      findReferral: vi.fn(async () => referralRow()),
+      setPaid: vi.fn(async () => null),
+      find: vi.fn(async () => referralRow()),
     } as never)
     await expect(service.setPaid(9, true)).rejects.toBeInstanceOf(ConflictException)
   })
 
   it('answers 404 for an unknown referral', async () => {
     const service = new ReferralsService({
-      setReferralPaid: vi.fn(async () => null),
-      findReferral: vi.fn(async () => null),
+      setPaid: vi.fn(async () => null),
+      find: vi.fn(async () => null),
     } as never)
     await expect(service.setPaid(404, true)).rejects.toBeInstanceOf(NotFoundException)
   })
 })
 
-describe('DispatchRepository — referral writes are guarded in the database', () => {
+describe('ReferralsRepository — writes are guarded in the database', () => {
   it('changes an amount only while unpaid, and marks paid only once a commission exists', async () => {
     const updateMany = vi.fn(async () => ({ count: 0 }))
-    const repository = new DispatchRepository({ dispatchReferral: { updateMany } } as never)
+    const repository = new ReferralsRepository({ dispatchReferral: { updateMany } } as never)
 
-    await repository.setReferralAmount(9, 9000, 1000)
-    await repository.setReferralPaid(9, new Date())
+    await repository.setAmount(9, 9000, 1000)
+    await repository.setPaid(9, new Date())
 
     const calls = updateMany.mock.calls as unknown as [{ where: unknown }][]
     expect(calls[0]![0].where).toEqual({ id: 9, commissionPaidAt: null })
@@ -132,9 +132,9 @@ describe('DispatchRepository — referral writes are guarded in the database', (
   })
 })
 
-describe('CreateDispatchReferralDto', () => {
+describe('CreateReferralDto', () => {
   const errors = (body: Record<string, unknown>) =>
-    validateSync(plainToInstance(CreateDispatchReferralDto, body)).map((error) => error.property)
+    validateSync(plainToInstance(CreateReferralDto, body)).map((error) => error.property)
 
   it('accepts a typed route instead of a place, but never neither', () => {
     const noPlace = { towTruckId: DTO.towTruckId, source: DTO.source }

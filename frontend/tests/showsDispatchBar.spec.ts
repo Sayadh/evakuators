@@ -54,7 +54,7 @@ describe('showsDispatchBar', () => {
   })
 
   it('stays out of the panel and the driver-facing pages', () => {
-    for (const path of ['/admin', '/admin/dispatch', '/dashboard', '/login', '/register']) {
+    for (const path of ['/admin', '/admin/drivers', '/dashboard', '/login', '/register']) {
       expect(showsDispatchBar(path)).toBe(false)
     }
   })

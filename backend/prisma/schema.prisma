@@ -1303,7 +1303,7 @@ model DispatchReferral {
   source ReferralSource @default(ADMIN)
   /// Whole drams, entered when the job is done. Null until then.
   orderAmount Int?
-  /// Computed from `orderAmount` when it is entered (dispatch/referral-commission.ts) and kept, so a later rule change does not rewrite it.
+  /// Computed from `orderAmount` when it is entered (referrals/referral-commission.ts) and kept, so a later rule change does not rewrite it.
   commission Int?
   /// When the driver paid the commission. Null while it is owed.
   commissionPaidAt DateTime?

@@ -46,7 +46,7 @@ export interface AnalyticsRatingCountersApi {
 }
 
 /**
- * Jobs the dispatcher actually passed to this driver.
+ * Jobs the operator referred to this driver (`DispatchReferral`).
  *
  * Deliberately NOT an `AnalyticsEventType`. Everything in `totals` is written
  * through the visitor-event pipeline and deduplicated to once per visitor per
@@ -57,8 +57,7 @@ export interface AnalyticsRatingCountersApi {
  * would silently collapse them, and would also invent a "unique visitors"
  * reading for a number that has no visitors in it.
  *
- * So it is counted straight off `DispatchReferral`, the row the dispatch
- * screen already writes as the authoritative record, exactly as `reviews` and
+ * So it is counted straight off `DispatchReferral`, exactly as `reviews` and
  * `ratings` below are counted off `Review`.
  */
 export interface AnalyticsDispatchCountersApi {

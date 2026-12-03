@@ -5,7 +5,7 @@ import { referralPlace } from '~/utils/adminDriverFilters'
 import * as commission from '~/utils/referralCommission'
 
 const backend = readFileSync(
-  fileURLToPath(new URL('../../backend/src/dispatch/referral-commission.ts', import.meta.url)),
+  fileURLToPath(new URL('../../backend/src/referrals/referral-commission.ts', import.meta.url)),
   'utf8',
 )
 

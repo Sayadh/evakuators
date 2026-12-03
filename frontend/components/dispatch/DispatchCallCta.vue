@@ -14,8 +14,8 @@ const { t } = useI18n()
  * Most people who need a tow truck do not want to compare six listings; they
  * want one number. Until now the site had no answer for them — the whole page
  * is a chooser — so they either picked at random or left. This is the other
- * door: the dispatcher takes the call, and rings the right driver himself from
- * `/admin/dispatch`.
+ * door: the operator takes the call, and rings the right driver himself from
+ * `/admin/drivers`.
  *
  * ## Why one component with variants rather than four buttons
  *
@@ -35,7 +35,7 @@ const { t } = useI18n()
  * heading, and a sticky bar that stays out of the way until the visitor has
  * scrolled past the first few drivers.
  *
- * What keeps that honest is `DispatchReferral`: every call the dispatcher
+ * What keeps that honest is `DispatchReferral`: every call the operator
  * passes on is recorded against a driver, so "we answer the phone for you" is
  * a number a driver can be shown, not a claim.
  *

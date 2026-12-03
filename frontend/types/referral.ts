@@ -25,7 +25,7 @@ export interface ReferralsResponse {
 export interface ReferralPlace {
   slug: string
   name: string
-  type: 'city' | 'district' | 'region' | 'route' | 'coordinates'
+  type: 'city' | 'district' | 'region' | 'route'
 }
 
 export interface NewReferral {

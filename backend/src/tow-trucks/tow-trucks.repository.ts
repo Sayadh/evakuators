@@ -136,7 +136,6 @@ const ADMIN_DRIVER_SELECT = {
   driverName: true,
   companyName: true,
   phone: true,
-  secondaryPhone: true,
   whatsapp: true,
   telegram: true,
   vehicleBrand: true,

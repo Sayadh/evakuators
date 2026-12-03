@@ -13,7 +13,6 @@ export interface AdminDriverApi {
   driverName: string
   companyName?: string
   phone: string
-  secondaryPhone?: string
   whatsapp?: string
   telegram?: string
   vehicle: { brand: string; model?: string; type: string; capacityTons: number; wheelSkates: boolean }
@@ -26,8 +25,6 @@ export interface AdminDriverApi {
   paidUntil?: string
   /** Unpaid referral commission, ֏; absent when nothing is owed */
   commissionDue?: number
-  /** When the operator last referred a job to this driver */
-  lastReferralAt?: string
 }
 
 export interface AdminDriversApi {
@@ -48,7 +45,6 @@ export function toAdminDriverApi(
   now: Date,
   appStatus?: AppStatus,
   commissionDue?: number,
-  lastReferralAt?: Date,
 ): AdminDriverApi {
   const paidUntil = row.subscriptionPayments[0]?.periodEnd
   const running = paidUntil !== null && paidUntil !== undefined && paidUntil > now
@@ -58,7 +54,6 @@ export function toAdminDriverApi(
     driverName: row.driverName,
     ...(row.companyName ? { companyName: row.companyName } : {}),
     phone: row.phone,
-    ...(row.secondaryPhone ? { secondaryPhone: row.secondaryPhone } : {}),
     ...(row.whatsapp ? { whatsapp: row.whatsapp } : {}),
     ...(row.telegram ? { telegram: row.telegram } : {}),
     vehicle: {
@@ -75,7 +70,6 @@ export function toAdminDriverApi(
     ...(appStatus ? { appStatus } : {}),
     ...(running ? { paidUntil: paidUntil.toISOString() } : {}),
     ...(commissionDue ? { commissionDue } : {}),
-    ...(lastReferralAt ? { lastReferralAt: lastReferralAt.toISOString() } : {}),
   }
 }
 
@@ -111,14 +105,13 @@ export class AdminDriversService {
       this.towTrucksRepository.countDriversForAdmin(filters, now),
     ])
     const ids = rows.map((row) => row.id)
-    const [statuses, debts, referrals] = await Promise.all([
+    const [statuses, debts] = await Promise.all([
       this.appStatuses(ids),
       this.referralsRepository.unpaidCommissionByTowTruck(ids),
-      this.referralsRepository.statsFor(ids),
     ])
     const items = rows
       .map((row) =>
-        toAdminDriverApi(row, now, statuses.get(row.id), debts.get(row.id), referrals.get(row.id)?.lastReferralAt),
+        toAdminDriverApi(row, now, statuses.get(row.id), debts.get(row.id)),
       )
       .sort(callOrder)
     const matching = query.contact ? counts[query.contact] : counts.all

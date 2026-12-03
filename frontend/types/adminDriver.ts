@@ -7,7 +7,6 @@ export interface AdminDriver {
   driverName: string
   companyName?: string
   phone: string
-  secondaryPhone?: string
   whatsapp?: string
   telegram?: string
   vehicle: { brand: string; model?: string; type: string; capacityTons: number; wheelSkates: boolean }
@@ -20,7 +19,6 @@ export interface AdminDriver {
   paidUntil?: string
   /** Unpaid referral commission, ֏ */
   commissionDue?: number
-  lastReferralAt?: string
 }
 
 export interface AdminDriversResponse {

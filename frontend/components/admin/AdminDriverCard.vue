@@ -67,14 +67,6 @@ const manageHref = computed(() => `/admin?search=${encodeURIComponent(props.driv
       </a>
     </div>
 
-    <p v-if="driver.lastReferralAt" class="driver-card__line">
-      Վերջին ուղղորդում՝ {{ formatDateNumeric(driver.lastReferralAt) }}
-    </p>
-
-    <a v-if="driver.secondaryPhone" :href="getPhoneHref(driver.secondaryPhone)" class="driver-card__secondary">
-      2-րդ՝ {{ formatLocalPhone(driver.secondaryPhone) }}
-    </a>
-
     <footer class="driver-card__footer">
       <button type="button" class="driver-card__refer" @click="emit('refer')">Ուղղորդել</button>
       <span class="driver-card__links">
@@ -214,11 +206,6 @@ const manageHref = computed(() => `/admin?search=${encodeURIComponent(props.driv
     &:hover {
       background: var(--color-primary-light);
     }
-  }
-
-  &__secondary {
-    color: var(--color-text-secondary);
-    font-size: 0.75rem;
   }
 
   &__refer {

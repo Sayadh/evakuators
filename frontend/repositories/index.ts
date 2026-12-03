@@ -16,6 +16,7 @@ export type {
   SetPrimaryAreaPayload,
 } from './admin.repository'
 export { adminAuthRepository } from './adminAuth.repository'
+export { adminDriversRepository } from './adminDrivers.repository'
 export type { AdminSession } from './adminAuth.repository'
 export {
   adminAnalyticsRepository,

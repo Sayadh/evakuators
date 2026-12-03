@@ -188,7 +188,9 @@ const towTruckTypeFilter = ref<TowTruckTypeFilter>('ALL')
 const towTruckRegionFilter = ref('')
 const towTruckCityFilter = ref('')
 /** Matched server-side against driver name, company name and phone — see AdminRepository.listTowTrucks */
-const towTruckSearch = ref('')
+// `/admin?search=` — where a card on /admin/drivers sends «Կառավարել»
+const initialSearch = useRoute().query.search
+const towTruckSearch = ref(typeof initialSearch === 'string' ? initialSearch : '')
 
 const towTruckRegionOptions = computed(() => buildRegionOptions())
 const towTruckCityOptions = computed(() =>
@@ -1437,6 +1439,7 @@ async function rejectReview(review: AdminReview): Promise<void> {
         <!-- First, because it is the only one used while a customer is on the
              phone — the other links are desk work that can wait. -->
         <NuxtLink to="/admin/dispatch" class="admin-page__nav-link">Ուղղորդում</NuxtLink>
+        <NuxtLink to="/admin/drivers" class="admin-page__nav-link">Վարորդներ</NuxtLink>
         <NuxtLink to="/admin/orders" class="admin-page__nav-link">Պատվերներ</NuxtLink>
         <NuxtLink to="/admin/payments" class="admin-page__nav-link">Վճարումներ</NuxtLink>
         <NuxtLink to="/admin/site-listing" class="admin-page__nav-link">Կայքի հայտեր<template v-if="siteListingPending > 0"> ({{ siteListingPending }})</template></NuxtLink>

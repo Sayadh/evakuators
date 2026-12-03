@@ -10,6 +10,8 @@ import { TelegramModule } from '../telegram/telegram.module'
 import { TowTrucksModule } from '../tow-trucks/tow-trucks.module'
 import { AdminController } from './admin.controller'
 import { AdminService } from './admin.service'
+import { AdminDriversController } from './admin-drivers.controller'
+import { AdminDriversService } from './admin-drivers.service'
 
 @Module({
   imports: [
@@ -31,7 +33,7 @@ import { AdminService } from './admin.service'
     // there is no cycle: SubscriptionsModule knows nothing about AdminModule.
     SubscriptionsModule,
   ],
-  controllers: [AdminController],
-  providers: [AdminService],
+  controllers: [AdminController, AdminDriversController],
+  providers: [AdminService, AdminDriversService],
 })
 export class AdminModule {}

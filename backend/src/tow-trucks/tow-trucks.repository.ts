@@ -121,6 +121,41 @@ export interface AdminTowTruckFilters {
   search?: string
 }
 
+/** `/admin/drivers` — the public coverage filters plus the operator's own ones */
+export interface AdminDriverFilters extends TowTruckFilters {
+  search?: string
+  contact?: 'visible' | 'hidden'
+  works24Hours?: boolean
+  isPartner?: boolean
+}
+
+const ADMIN_DRIVER_SELECT = {
+  id: true,
+  slug: true,
+  driverName: true,
+  companyName: true,
+  phone: true,
+  secondaryPhone: true,
+  whatsapp: true,
+  telegram: true,
+  vehicleBrand: true,
+  vehicleModel: true,
+  vehicleType: true,
+  capacityTons: true,
+  locationName: true,
+  serviceAreas: true,
+  works24Hours: true,
+  isPartner: true,
+  subscriptionPayments: {
+    where: { kind: 'SUBSCRIPTION', status: 'PAID' },
+    orderBy: { periodEnd: 'desc' },
+    take: 1,
+    select: { periodEnd: true },
+  },
+} satisfies Prisma.TowTruckSelect
+
+export type AdminDriverRow = Prisma.TowTruckGetPayload<{ select: typeof ADMIN_DRIVER_SELECT }>
+
 /** All TowTruck database access lives here — services never touch Prisma directly */
 @Injectable()
 export class TowTrucksRepository {
@@ -357,6 +392,53 @@ export class TowTrucksRepository {
     // forcing every caller to null-check a value that cannot actually be null.
     return rows
       .filter((row): row is typeof row & { telegramChatId: bigint } => row.telegramChatId !== null)
+  }
+
+  findDriversForAdmin(filters: AdminDriverFilters, now: Date, limit: number): Promise<AdminDriverRow[]> {
+    return this.prisma.towTruck.findMany({
+      where: this.adminDriverWhere(filters, now),
+      select: ADMIN_DRIVER_SELECT,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: limit,
+    })
+  }
+
+  /** Totals for the filter chips — the same filters with the contact one left out */
+  async countDriversForAdmin(
+    filters: AdminDriverFilters,
+    now: Date,
+  ): Promise<{ all: number; visible: number; hidden: number }> {
+    const base = { ...filters, contact: undefined }
+    const [all, visible] = await Promise.all([
+      this.prisma.towTruck.count({ where: this.adminDriverWhere(base, now) }),
+      this.prisma.towTruck.count({ where: this.adminDriverWhere({ ...base, contact: 'visible' }, now) }),
+    ])
+    return { all, visible, hidden: all - visible }
+  }
+
+  private adminDriverWhere(filters: AdminDriverFilters, now: Date): Prisma.TowTruckWhereInput {
+    const and: Prisma.TowTruckWhereInput[] = [{ isActive: true }]
+
+    const coverage = this.coverageClauses(filters)
+    if (coverage.length > 0) and.push({ OR: coverage })
+    if (filters.vehicleType) and.push({ vehicleType: filters.vehicleType })
+    if (filters.works24Hours) and.push({ works24Hours: true })
+    if (filters.isPartner) and.push({ isPartner: true })
+    if (filters.search) {
+      and.push({
+        OR: [
+          { driverName: { contains: filters.search, mode: 'insensitive' } },
+          { companyName: { contains: filters.search, mode: 'insensitive' } },
+          { phone: { contains: filters.search } },
+        ],
+      })
+    }
+    if (filters.contact) {
+      const paidNow = { kind: 'SUBSCRIPTION', status: 'PAID', periodEnd: { gt: now } } as const
+      and.push({ subscriptionPayments: filters.contact === 'visible' ? { some: paidNow } : { none: paidNow } })
+    }
+
+    return { AND: and }
   }
 
   /**
@@ -1024,6 +1106,62 @@ export class TowTrucksRepository {
 
   private buildWhere(filters: TowTruckFilters): TowTruckWhere {
     const where: TowTruckWhere = { isActive: true }
+    const or = this.coverageClauses(filters)
+
+    if (or.length > 0) where.OR = or
+
+    // Vehicle type NARROWS whatever the geography clause matched — it must never
+    // join `or`. Pushing it in there would turn "trucks in Kotayk that are
+    // manipulators" into "trucks in Kotayk OR manipulators anywhere", i.e. the
+    // whole country, which is the sort of bug that looks like the page merely
+    // returning too much.
+    //
+    // Hence `AND` rather than a second `OR` key: an object cannot carry two, and
+    // Prisma ANDs top-level fields with `OR` exactly as needed here.
+    if (filters.vehicleType === MANIPULATOR_VEHICLE_TYPE) {
+      // Not a plain equality. «Մանիպուլյատոր» is answered two ways — the vehicle
+      // type and the equipment checkbox — and either counts (see
+      // vehicle-types.ts). Writes derive the column now, so new rows agree; rows
+      // written before that do not, and nothing migrated them.
+      where.AND = [
+        { OR: [{ vehicleType: MANIPULATOR_VEHICLE_TYPE }, { manipulator: true }] },
+      ]
+    } else if (filters.vehicleType === HEAVY_DUTY_VEHICLE_TYPE) {
+      // Same union, different question, and note the nesting is identical: this
+      // OR lives INSIDE `AND`, never next to the geography `or` above. «Ծանր
+      // տեխնիկա» is answered by the vehicle type or by the admin-set flag —
+      // a flatbed with a long platform and a manipulator with a big crane both
+      // belong on that page, and neither picked `heavy-duty` as their type.
+      //
+      // Both halves are load-bearing here, more so than in the manipulator
+      // branch: the column deliberately stores ONLY what an admin decided and
+      // is never backfilled from the type (see the migration), so without the
+      // first term every `heavy-duty` truck would vanish from its own page.
+      // Without the second, no admin decision would have any effect at all.
+      where.AND = [
+        { OR: [{ vehicleType: HEAVY_DUTY_VEHICLE_TYPE }, { heavyEquipment: true }] },
+      ]
+    } else if (filters.vehicleType) {
+      where.vehicleType = filters.vehicleType
+    } else {
+      // Nobody named a type, so this is general discovery — a city, a marz,
+      // Yerevan, a corridor, or the sitemap walking the lot. The two
+      // specialist types are landing-page-only and drop out here.
+      //
+      // Deliberately the LAST branch and not a line at the top: naming a type
+      // is what lifts the exclusion, and the three branches above are exactly
+      // the ways to name one. Hoisting it would either delete both landing
+      // pages or need an exception carved back out for them — a rule and its
+      // own exception in the same function, which is how the manipulator
+      // union got its first bug.
+      where.vehicleType = GENERAL_DISCOVERY_VEHICLE_TYPE
+    }
+
+    return where
+  }
+
+  /** Who serves the requested place: based there, or listing it in `serviceAreas`. Shared by the public and admin lists. */
+  private coverageClauses(filters: TowTruckFilters): TowTruckWhere[] {
     const or: TowTruckWhere[] = []
 
     if (filters.citySlug) {
@@ -1095,55 +1233,6 @@ export class TowTrucksRepository {
       )
     }
 
-    if (or.length > 0) where.OR = or
-
-    // Vehicle type NARROWS whatever the geography clause matched — it must never
-    // join `or`. Pushing it in there would turn "trucks in Kotayk that are
-    // manipulators" into "trucks in Kotayk OR manipulators anywhere", i.e. the
-    // whole country, which is the sort of bug that looks like the page merely
-    // returning too much.
-    //
-    // Hence `AND` rather than a second `OR` key: an object cannot carry two, and
-    // Prisma ANDs top-level fields with `OR` exactly as needed here.
-    if (filters.vehicleType === MANIPULATOR_VEHICLE_TYPE) {
-      // Not a plain equality. «Մանիպուլյատոր» is answered two ways — the vehicle
-      // type and the equipment checkbox — and either counts (see
-      // vehicle-types.ts). Writes derive the column now, so new rows agree; rows
-      // written before that do not, and nothing migrated them.
-      where.AND = [
-        { OR: [{ vehicleType: MANIPULATOR_VEHICLE_TYPE }, { manipulator: true }] },
-      ]
-    } else if (filters.vehicleType === HEAVY_DUTY_VEHICLE_TYPE) {
-      // Same union, different question, and note the nesting is identical: this
-      // OR lives INSIDE `AND`, never next to the geography `or` above. «Ծանր
-      // տեխնիկա» is answered by the vehicle type or by the admin-set flag —
-      // a flatbed with a long platform and a manipulator with a big crane both
-      // belong on that page, and neither picked `heavy-duty` as their type.
-      //
-      // Both halves are load-bearing here, more so than in the manipulator
-      // branch: the column deliberately stores ONLY what an admin decided and
-      // is never backfilled from the type (see the migration), so without the
-      // first term every `heavy-duty` truck would vanish from its own page.
-      // Without the second, no admin decision would have any effect at all.
-      where.AND = [
-        { OR: [{ vehicleType: HEAVY_DUTY_VEHICLE_TYPE }, { heavyEquipment: true }] },
-      ]
-    } else if (filters.vehicleType) {
-      where.vehicleType = filters.vehicleType
-    } else {
-      // Nobody named a type, so this is general discovery — a city, a marz,
-      // Yerevan, a corridor, or the sitemap walking the lot. The two
-      // specialist types are landing-page-only and drop out here.
-      //
-      // Deliberately the LAST branch and not a line at the top: naming a type
-      // is what lifts the exclusion, and the three branches above are exactly
-      // the ways to name one. Hoisting it would either delete both landing
-      // pages or need an exception carved back out for them — a rule and its
-      // own exception in the same function, which is how the manipulator
-      // union got its first bug.
-      where.vehicleType = GENERAL_DISCOVERY_VEHICLE_TYPE
-    }
-
-    return where
+    return or
   }
 }

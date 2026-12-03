@@ -1,0 +1,203 @@
+<script setup lang="ts">
+import { SITE_NAME } from '~/constants/site'
+import { VEHICLE_TYPE_OPTIONS } from '~/constants/vehicles'
+import { adminDriversRepository, isApiEnabled } from '~/repositories'
+import { useAdminAuthStore } from '~/stores/adminAuth'
+import type { AdminDriversResponse } from '~/types/adminDriver'
+import {
+  EMPTY_ADMIN_DRIVER_FILTERS,
+  toAdminDriversQuery,
+  type AdminDriverFilterState,
+} from '~/utils/adminDriverFilters'
+import { extractErrorMessage } from '~/utils/errors'
+import { buildCityOptions, buildRegionOptions } from '~/utils/geography'
+
+useSeoMetaData({
+  title: `Վարորդներ | ${SITE_NAME}`,
+  description: 'Ներքին էջ',
+  path: '/admin',
+  noindex: true,
+})
+
+const SEARCH_DEBOUNCE_MS = 300
+
+const apiEnabled = isApiEnabled()
+const adminAuth = useAdminAuthStore()
+
+const filters = reactive<AdminDriverFilterState>({ ...EMPTY_ADMIN_DRIVER_FILTERS })
+const result = ref<AdminDriversResponse | null>(null)
+const loading = ref(false)
+const loadError = ref('')
+
+const regionOptions = buildRegionOptions()
+const placeOptions = computed(() => buildCityOptions(filters.region))
+const contactOptions = computed(() => {
+  const counts = result.value?.counts
+  const suffix = (count?: number) => (count === undefined ? '' : ` · ${count}`)
+  return [
+    { value: '', label: `Բոլորը${suffix(counts?.all)}` },
+    { value: 'visible', label: `Համարը երևում է${suffix(counts?.visible)}` },
+    { value: 'hidden', label: `Համարը թաքցված է${suffix(counts?.hidden)}` },
+  ]
+})
+
+let requestId = 0
+async function load(): Promise<void> {
+  if (!apiEnabled || !adminAuth.isLoggedIn) return
+  const current = ++requestId
+  loading.value = true
+  loadError.value = ''
+  try {
+    const response = await adminDriversRepository.list(toAdminDriversQuery(filters))
+    if (current === requestId) result.value = response
+  } catch (error) {
+    if (current === requestId) loadError.value = extractErrorMessage(error, 'Ցուցակը բեռնել չհաջողվեց։')
+  } finally {
+    if (current === requestId) loading.value = false
+  }
+}
+
+watch(
+  () => filters.region,
+  () => {
+    filters.place = ''
+  },
+)
+
+let searchTimer: ReturnType<typeof setTimeout> | undefined
+watch(
+  () => filters.search,
+  () => {
+    clearTimeout(searchTimer)
+    searchTimer = setTimeout(() => void load(), SEARCH_DEBOUNCE_MS)
+  },
+)
+watch(
+  () => [filters.region, filters.place, filters.vehicleType, filters.contact, filters.works24, filters.partner],
+  () => void load(),
+)
+watch(
+  () => adminAuth.isLoggedIn,
+  (loggedIn) => {
+    if (loggedIn) void load()
+  },
+)
+
+function resetFilters(): void {
+  Object.assign(filters, EMPTY_ADMIN_DRIVER_FILTERS)
+}
+
+onMounted(() => void load())
+onBeforeUnmount(() => clearTimeout(searchTimer))
+</script>
+
+<template>
+  <div class="container drivers-page">
+    <EmptyState
+      v-if="!apiEnabled"
+      title="Backend API-ն միացված չէ"
+      description="NUXT_PUBLIC_API_BASE_URL փոփոխականը դատարկ է։"
+      icon="info"
+    />
+    <EmptyState
+      v-else-if="!adminAuth.isLoggedIn"
+      title="Մուտք գործեք"
+      description="Այս էջը հասանելի է միայն ադմինիստրատորին։ Բացեք ադմին վահանակը և մուտք գործեք։"
+      icon="info"
+    />
+
+    <template v-else>
+      <header class="drivers-page__header">
+        <h1>Վարորդներ</h1>
+        <NuxtLink to="/admin">← Ադմին վահանակ</NuxtLink>
+      </header>
+
+      <section class="drivers-page__filters">
+        <AppInput v-model="filters.search" placeholder="Անուն կամ հեռախոս" class="drivers-page__search" />
+        <AppSelect v-model="filters.region" :options="regionOptions" placeholder="Ամբողջ Հայաստանը" />
+        <AppSelect
+          v-model="filters.place"
+          :options="placeOptions"
+          :placeholder="filters.region ? 'Ամբողջ տարածքը' : 'Նախ ընտրեք մարզը'"
+          :disabled="!filters.region"
+        />
+        <AppSelect v-model="filters.vehicleType" :options="VEHICLE_TYPE_OPTIONS" placeholder="Բոլոր տեսակները" />
+      </section>
+
+      <section class="drivers-page__toggles">
+        <AppChoiceChips v-model="filters.contact" :options="contactOptions" name="driver-contact" />
+        <AppCheckbox v-model="filters.works24" label="24/7" />
+        <AppCheckbox v-model="filters.partner" label="Մեր վարորդ" />
+        <AppButton variant="ghost" size="sm" @click="resetFilters">Մաքրել ֆիլտրերը</AppButton>
+      </section>
+
+      <p v-if="loadError" class="drivers-page__error" role="alert">{{ loadError }}</p>
+      <LoadingSkeleton v-if="loading && !result" variant="text" :count="4" />
+      <EmptyState
+        v-else-if="result && result.items.length === 0"
+        title="Այս ֆիլտրերով վարորդ չկա"
+        icon="truck"
+      />
+      <template v-else-if="result">
+        <p v-if="result.truncated" class="drivers-page__hint">
+          Ցույց է տրված առաջին {{ result.items.length }}-ը. նեղացրեք ֆիլտրերը։
+        </p>
+        <div class="drivers-page__grid" :class="{ 'drivers-page__grid--stale': loading }">
+          <AdminDriverCard v-for="driver in result.items" :key="driver.id" :driver="driver" />
+        </div>
+      </template>
+    </template>
+  </div>
+</template>
+
+<style scoped lang="scss">
+.drivers-page {
+  padding-block: var(--space-6);
+
+  &__header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+
+    h1 {
+      margin: 0;
+    }
+  }
+
+  &__filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+  }
+
+  &__toggles {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+  }
+
+  &__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: var(--space-3);
+    transition: opacity 0.15s;
+
+    &--stale {
+      opacity: 0.6;
+    }
+  }
+
+  &__hint {
+    color: var(--color-text-secondary);
+  }
+
+  &__error {
+    color: var(--color-danger);
+  }
+}
+</style>

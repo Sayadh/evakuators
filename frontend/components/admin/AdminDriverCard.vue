@@ -70,10 +70,18 @@ const manageHref = computed(() => `/admin?search=${encodeURIComponent(props.driv
 
     <footer class="driver-card__footer">
       <button type="button" class="driver-card__refer" @click="emit('refer')">Փոխանցել պատվեր</button>
-      <span class="driver-card__links">
-        <NuxtLink :to="`/tow-trucks/${driver.slug}`" target="_blank">Պրոֆիլ</NuxtLink>
-        <NuxtLink :to="manageHref">Կառավարել</NuxtLink>
-      </span>
+      <NuxtLink
+        :to="`/tow-trucks/${driver.slug}`"
+        target="_blank"
+        class="driver-card__link"
+        title="Պրոֆիլ"
+        aria-label="Պրոֆիլ"
+      >
+        <AppIcon name="user" :size="15" />
+      </NuxtLink>
+      <NuxtLink :to="manageHref" class="driver-card__link" title="Կառավարել" aria-label="Կառավարել">
+        <AppIcon name="menu" :size="15" />
+      </NuxtLink>
     </footer>
   </article>
 </template>
@@ -210,15 +218,16 @@ const manageHref = computed(() => `/admin?search=${encodeURIComponent(props.driv
   }
 
   &__refer {
-    flex-shrink: 0;
-    height: 28px;
+    flex: 1;
+    min-width: 0;
+    height: 32px;
     padding: 0 var(--space-2);
     border: 1px solid var(--color-success);
     border-radius: var(--radius-sm);
     background: var(--color-success-bg);
     color: var(--color-success);
     font-weight: 600;
-    font-size: 0.75rem;
+    font-size: 0.8rem;
     white-space: nowrap;
     cursor: pointer;
 
@@ -240,20 +249,24 @@ const manageHref = computed(() => `/admin?search=${encodeURIComponent(props.driv
 
   &__footer {
     display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    font-size: 0.75rem;
-
-    a {
-      color: var(--color-text-secondary);
-    }
+    gap: 6px;
   }
 
-  &__links {
-    display: flex;
-    gap: var(--space-2);
-    margin-left: auto;
-    white-space: nowrap;
+  &__link {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 32px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    color: var(--color-text-secondary);
+
+    &:hover {
+      border-color: var(--color-primary);
+      color: var(--color-primary);
+    }
   }
 }
 </style>

@@ -116,16 +116,11 @@ export const ANALYTICS_OVERVIEW_CARDS: AnalyticsCardDefinition[] = [
  * question of this page: did anybody ring me. Views are how many people looked
  * and did not, which is worth knowing second and is a worse number to be shown
  * first, because it is always the bigger one.
- *
- * No Email line, for the same reason there is no Email card — see
- * ANALYTICS_OVERVIEW_CARDS above. On a chart it would be worse than on a card:
- * a flat line at zero across the whole window reads as a measured result.
+
  */
 export const ANALYTICS_CHART_METRICS: { eventType: AnalyticsEventType; label: string }[] = [
   { eventType: AnalyticsEventType.PhoneClick, label: 'Զանգեր' },
   { eventType: AnalyticsEventType.PageView, label: 'Դիտումներ' },
-  { eventType: AnalyticsEventType.WhatsAppClick, label: 'WhatsApp' },
-  { eventType: AnalyticsEventType.TelegramClick, label: 'Telegram' },
 ]
 
 /**

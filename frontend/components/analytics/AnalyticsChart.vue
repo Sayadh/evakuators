@@ -2,6 +2,7 @@
 import { ANALYTICS_CHART_DEFAULT_METRIC, ANALYTICS_CHART_METRICS } from '~/constants/analytics'
 import type { AnalyticsCharts } from '~/types/analytics'
 import type { AnalyticsEventType } from '~/types/enums'
+import { countAxisTop } from '~/utils/chartAxis'
 import { formatCount, formatDateKeyLong, formatDateKeyShort } from '~/utils/formatters'
 
 /**
@@ -46,16 +47,12 @@ const series = computed(() =>
 
 const total = computed(() => series.value.reduce((sum, point) => sum + point.value, 0))
 
-/**
- * Y axis top. Never 0 — an all-zero series must still render a baseline and a
- * "0" gridline rather than dividing by zero and producing NaN bar heights.
- */
-const maxValue = computed(() => Math.max(1, ...series.value.map((point) => point.value)))
+const maxValue = computed(() => countAxisTop(Math.max(0, ...series.value.map((point) => point.value))))
 
-/** Three reference lines: 0, half, max. More would be noise at this size. */
+/** Three reference lines: 0, half, top. More would be noise at this size. */
 const gridLines = computed(() =>
   [0, 0.5, 1].map((ratio) => ({
-    value: Math.round(maxValue.value * ratio),
+    value: maxValue.value * ratio,
     y: GEOMETRY.padding.top + plot.value.height * (1 - ratio),
   })),
 )

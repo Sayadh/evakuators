@@ -236,6 +236,11 @@ Without that, a 30-day chart with traffic on 4 days would render as a 4-point
 line and read as continuous activity. The frontend chart never has to reason
 about gaps.
 
+The chart offers two series, «Զանգեր» and «Դիտումներ». Its y axis is
+`countAxisTop` (`frontend/utils/chartAxis.ts`): the top is twice a 1/2/5 × 10ⁿ
+step, so the three gridline labels are always distinct integers — rounding
+`max × 0.5` used to print «0, 1, 1» on an empty or one-call chart.
+
 ## Side effect: driver contact notices
 
 A counted `PHONE_CLICK` / `WHATSAPP_CLICK` also fires a Telegram message to the

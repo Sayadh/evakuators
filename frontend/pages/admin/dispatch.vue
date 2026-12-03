@@ -462,13 +462,13 @@ const confirmLocation = computed<{ slug: string; name: string; type: string } | 
   }
 })
 
-const confirmSource = ref<ReferralSource | ''>('')
+const confirmSource = ref<ReferralSource>('ADMIN')
 const confirmAmount = ref('')
 const confirmRouteFrom = ref('')
 const confirmRouteTo = ref('')
 const confirmSaved = ref<Referral | null>(null)
 const confirmTermsValid = computed(
-  () => confirmSource.value !== '' && (!confirmAmount.value.trim() || parseOrderAmount(confirmAmount.value) !== null),
+  () => !confirmAmount.value.trim() || parseOrderAmount(confirmAmount.value) !== null,
 )
 
 function askReferred(
@@ -481,7 +481,7 @@ function askReferred(
   // silently.
   confirmQuery.value = ''
   confirmPlace.value = null
-  confirmSource.value = ''
+  confirmSource.value = 'ADMIN'
   confirmAmount.value = ''
   confirmRouteFrom.value = ''
   confirmRouteTo.value = ''
@@ -504,7 +504,7 @@ async function markReferred(
       locationSlug: place.slug,
       locationName: place.name,
       locationType: place.type,
-      source: confirmSource.value as ReferralSource,
+      source: confirmSource.value,
       ...(orderAmount ? { orderAmount } : {}),
       ...(confirmRouteFrom.value.trim() ? { routeFrom: confirmRouteFrom.value.trim() } : {}),
       ...(confirmRouteTo.value.trim() ? { routeTo: confirmRouteTo.value.trim() } : {}),

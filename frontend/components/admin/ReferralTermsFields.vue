@@ -4,7 +4,7 @@ import { formatPrice } from '~/utils/formatPrice'
 import { parseOrderAmount, referralCommission } from '~/utils/referralCommission'
 
 /** Where the job came from and what it was worth — shared by every referral dialog */
-const source = defineModel<ReferralSource | ''>('source', { required: true })
+const source = defineModel<ReferralSource>('source', { required: true })
 const amount = defineModel<string>('amount', { required: true })
 const routeFrom = defineModel<string>('routeFrom', { required: true })
 const routeTo = defineModel<string>('routeTo', { required: true })

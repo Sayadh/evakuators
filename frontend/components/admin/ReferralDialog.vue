@@ -16,7 +16,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{ close: [recorded: boolean] }>()
 
-const source = ref<ReferralSource | ''>('')
+const source = ref<ReferralSource>('ADMIN')
 const amount = ref('')
 const routeFrom = ref('')
 const routeTo = ref('')
@@ -27,7 +27,6 @@ const error = ref('')
 const canSave = computed(
   () =>
     routeFrom.value.trim() !== '' &&
-    source.value !== '' &&
     (!amount.value.trim() || parseOrderAmount(amount.value) !== null),
 )
 
@@ -35,7 +34,7 @@ watch(
   () => props.driver,
   (driver) => {
     if (!driver) return
-    source.value = ''
+    source.value = 'ADMIN'
     amount.value = ''
     routeFrom.value = ''
     routeTo.value = ''
@@ -45,7 +44,7 @@ watch(
 )
 
 async function save(): Promise<void> {
-  if (!props.driver || !canSave.value || source.value === '' || saving.value) return
+  if (!props.driver || !canSave.value || saving.value) return
   saving.value = true
   error.value = ''
   try {

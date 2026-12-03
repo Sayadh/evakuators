@@ -373,6 +373,8 @@ export class DispatchRepository {
     source: ReferralSource
     orderAmount?: number
     commission?: number
+    routeFrom?: string
+    routeTo?: string
   }): Promise<DispatchReferral> {
     return this.prisma.dispatchReferral.create({ data })
   }

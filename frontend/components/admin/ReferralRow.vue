@@ -6,6 +6,7 @@ import { formatDateNumeric } from '~/utils/formatters'
 import { formatLocalPhone, getPhoneHref } from '~/utils/formatPhone'
 import { formatPrice } from '~/utils/formatPrice'
 import { parseOrderAmount, referralCommission } from '~/utils/referralCommission'
+import { referralMessage } from '~/utils/referralMessage'
 
 const props = defineProps<{ referral: Referral }>()
 const emit = defineEmits<{ changed: [] }>()
@@ -38,6 +39,14 @@ function saveAmount(): void {
   if (value) void run(() => referralsRepository.setAmount(props.referral.id, value))
 }
 
+const copied = ref(false)
+
+async function copyMessage(): Promise<void> {
+  await navigator.clipboard.writeText(referralMessage(props.referral))
+  copied.value = true
+  setTimeout(() => (copied.value = false), 2000)
+}
+
 function setPaid(value: boolean): void {
   void run(() => referralsRepository.setPaid(props.referral.id, value))
 }
@@ -50,7 +59,8 @@ function setPaid(value: boolean): void {
       <a :href="getPhoneHref(referral.driverPhone)">{{ formatLocalPhone(referral.driverPhone) }}</a>
     </div>
     <div class="referral-row__meta">
-      {{ formatDateNumeric(referral.createdAt) }} · {{ referral.locationName }}
+      {{ formatDateNumeric(referral.createdAt) }} ·
+      {{ referral.routeFrom ?? referral.locationName }}<template v-if="referral.routeTo"> → {{ referral.routeTo }}</template>
       <span class="referral-row__source" :class="`referral-row__source--${referral.source.toLowerCase()}`">
         {{ referral.source === 'SITE' ? 'Կայքից' : 'Ադմինից' }}
       </span>
@@ -91,6 +101,9 @@ function setPaid(value: boolean): void {
         @click="setPaid(true)"
       >
         Նշել վճարված
+      </button>
+      <button type="button" class="referral-row__link" @click="copyMessage">
+        {{ copied ? 'Պատճենված է ✓' : 'Տեքստ' }}
       </button>
     </div>
 

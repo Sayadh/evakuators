@@ -6,6 +6,8 @@ import { parseOrderAmount, referralCommission } from '~/utils/referralCommission
 /** Where the job came from and what it was worth — shared by every referral dialog */
 const source = defineModel<ReferralSource | ''>('source', { required: true })
 const amount = defineModel<string>('amount', { required: true })
+const routeFrom = defineModel<string>('routeFrom', { required: true })
+const routeTo = defineModel<string>('routeTo', { required: true })
 
 const SOURCE_OPTIONS = [
   { value: 'SITE', label: 'Կայքից' },
@@ -24,6 +26,10 @@ const amountError = computed(() =>
       <p class="referral-terms__label">Որտեղի՞ց է պատվերը</p>
       <AppChoiceChips v-model="source" :options="SOURCE_OPTIONS" name="referral-source" />
       <p class="referral-terms__hint">Կայքից՝ եթե հաճախորդը զանգել է այս վարորդի քարտից։</p>
+    </div>
+    <div class="referral-terms__route">
+      <AppInput v-model="routeFrom" label="Որտեղից" placeholder="Հասցե կամ վայր" />
+      <AppInput v-model="routeTo" label="Ուր" placeholder="Հասցե կամ վայր" />
     </div>
     <AppInput
       v-model="amount"
@@ -53,6 +59,12 @@ const amountError = computed(() =>
     margin: var(--space-1) 0 0;
     color: var(--color-text-secondary);
     font-size: 0.85rem;
+  }
+
+  &__route {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-2);
   }
 
   &__commission {

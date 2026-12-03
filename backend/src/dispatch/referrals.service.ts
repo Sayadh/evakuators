@@ -14,6 +14,8 @@ export function toReferralApi(referral: ReferralWithDriver): ReferralApi {
     driverName: referral.towTruck.companyName ?? referral.towTruck.driverName,
     driverPhone: referral.towTruck.phone,
     locationName: referral.locationName,
+    ...(referral.routeFrom ? { routeFrom: referral.routeFrom } : {}),
+    ...(referral.routeTo ? { routeTo: referral.routeTo } : {}),
     source: referral.source,
     ...(referral.orderAmount !== null ? { orderAmount: referral.orderAmount } : {}),
     ...(referral.commission !== null ? { commission: referral.commission } : {}),

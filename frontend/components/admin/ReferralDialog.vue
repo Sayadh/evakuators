@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { referralsRepository } from '~/repositories'
 import type { AdminDriver } from '~/types/adminDriver'
-import type { ReferralSource } from '~/types/referral'
+import type { Referral, ReferralSource } from '~/types/referral'
 import { referralPlace } from '~/utils/adminDriverFilters'
 import { extractErrorMessage } from '~/utils/errors'
 import { buildCityOptions, buildRegionOptions } from '~/utils/geography'
 import { parseOrderAmount } from '~/utils/referralCommission'
+import { referralMessage } from '~/utils/referralMessage'
 
 const props = defineProps<{
   driver: AdminDriver | null
@@ -14,12 +15,15 @@ const props = defineProps<{
   initialPlace: string
 }>()
 
-const emit = defineEmits<{ close: []; recorded: [] }>()
+const emit = defineEmits<{ close: [recorded: boolean] }>()
 
 const region = ref('')
 const place = ref('')
 const source = ref<ReferralSource | ''>('')
 const amount = ref('')
+const routeFrom = ref('')
+const routeTo = ref('')
+const saved = ref<Referral | null>(null)
 const saving = ref(false)
 const error = ref('')
 
@@ -38,6 +42,9 @@ watch(
     place.value = props.initialPlace
     source.value = ''
     amount.value = ''
+    routeFrom.value = ''
+    routeTo.value = ''
+    saved.value = null
     error.value = ''
   },
 )
@@ -52,15 +59,16 @@ async function save(): Promise<void> {
   error.value = ''
   try {
     const orderAmount = parseOrderAmount(amount.value)
-    await referralsRepository.record({
+    saved.value = await referralsRepository.record({
       towTruckId: props.driver.id,
       locationSlug: location.value.slug,
       locationName: location.value.name,
       locationType: location.value.type,
       source: source.value,
       ...(orderAmount ? { orderAmount } : {}),
+      ...(routeFrom.value.trim() ? { routeFrom: routeFrom.value.trim() } : {}),
+      ...(routeTo.value.trim() ? { routeTo: routeTo.value.trim() } : {}),
     })
-    emit('recorded')
   } catch (cause) {
     error.value = extractErrorMessage(cause, 'Գրանցել չհաջողվեց։')
   } finally {
@@ -70,8 +78,19 @@ async function save(): Promise<void> {
 </script>
 
 <template>
-  <AppModal :model-value="driver !== null" title="Ուղղորդել" @update:model-value="emit('close')">
-    <div v-if="driver" class="referral-dialog">
+  <AppModal
+    :model-value="driver !== null"
+    :title="saved ? 'Ուղղորդումը գրանցված է' : 'Ուղղորդել'"
+    @update:model-value="emit('close', saved !== null)"
+  >
+    <ReferralMessage
+      v-if="driver && saved"
+      :text="referralMessage(saved)"
+      :phone="driver.phone"
+      :whatsapp="driver.whatsapp"
+      :telegram="driver.telegram"
+    />
+    <div v-else-if="driver" class="referral-dialog">
       <p class="referral-dialog__driver">
         <strong>{{ driver.companyName ?? driver.driverName }}</strong> · {{ driver.phone }}
       </p>
@@ -91,7 +110,12 @@ async function save(): Promise<void> {
           :disabled="!region"
         />
       </div>
-      <ReferralTermsFields v-model:source="source" v-model:amount="amount" />
+      <ReferralTermsFields
+        v-model:source="source"
+        v-model:amount="amount"
+        v-model:route-from="routeFrom"
+        v-model:route-to="routeTo"
+      />
       <p v-if="error" class="referral-dialog__error" role="alert">{{ error }}</p>
       <AppButton variant="success" block :disabled="!canSave || saving" @click="save">
         {{ saving ? 'Պահպանվում է…' : 'Գրանցել ուղղորդումը' }}

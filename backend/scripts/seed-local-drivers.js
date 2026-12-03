@@ -1,6 +1,6 @@
 /**
  * 20 sample drivers for local development: 5 with a running paid subscription,
- * 15 without, spread over Yerevan and every marz. Re-running resets them;
+ * 15 without, spread over Yerevan and every marz. Re-running recreates them;
  * `--remove` deletes them. Local databases only (assert-safe-environment.js).
  *
  *   npm run seed:local-drivers
@@ -10,7 +10,7 @@ require('dotenv/config')
 const { PrismaClient } = require('@prisma/client')
 const { assertSafeDatabase } = require('./assert-safe-environment')
 
-const PHONE_PREFIX = '+3749950'
+const PHONE_PREFIX = '+37499500'
 const DAY_MS = 24 * 60 * 60 * 1000
 const PAID_DAYS_LEFT = 25
 
@@ -93,13 +93,12 @@ async function remove(prisma) {
 }
 
 async function seed(prisma) {
+  await remove(prisma)
   const now = Date.now()
   for (let index = 0; index < PLACES.length; index++) {
     const data = driverData(index)
     const paid = PLACES[index][6]
-    const truck = await prisma.towTruck.upsert({ where: { phone: data.phone }, create: data, update: data })
-
-    await prisma.subscriptionPayment.deleteMany({ where: { towTruckId: truck.id } })
+    const truck = await prisma.towTruck.create({ data })
     if (paid) {
       const periodEnd = new Date(now + PAID_DAYS_LEFT * DAY_MS)
       await prisma.subscriptionPayment.create({

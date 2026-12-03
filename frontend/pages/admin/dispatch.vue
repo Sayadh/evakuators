@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { adminRepository, isApiEnabled, referralsRepository } from '~/repositories'
-import type { ReferralSource } from '~/types/referral'
+import type { Referral, ReferralSource } from '~/types/referral'
 import { useAdminAuthStore } from '~/stores/adminAuth'
 import type {
   DispatchCandidate,
@@ -19,6 +19,7 @@ import {
 } from '~/utils/dispatchPlaces'
 import { extractErrorMessage } from '~/utils/errors'
 import { parseOrderAmount } from '~/utils/referralCommission'
+import { referralMessage } from '~/utils/referralMessage'
 
 /**
  * The dispatcher's screen: somebody is on the phone saying where they are, and
@@ -463,6 +464,9 @@ const confirmLocation = computed<{ slug: string; name: string; type: string } | 
 
 const confirmSource = ref<ReferralSource | ''>('')
 const confirmAmount = ref('')
+const confirmRouteFrom = ref('')
+const confirmRouteTo = ref('')
+const confirmSaved = ref<Referral | null>(null)
 const confirmTermsValid = computed(
   () => confirmSource.value !== '' && (!confirmAmount.value.trim() || parseOrderAmount(confirmAmount.value) !== null),
 )
@@ -479,6 +483,9 @@ function askReferred(
   confirmPlace.value = null
   confirmSource.value = ''
   confirmAmount.value = ''
+  confirmRouteFrom.value = ''
+  confirmRouteTo.value = ''
+  confirmSaved.value = null
   confirmTarget.value = candidate
 }
 
@@ -492,16 +499,17 @@ async function markReferred(
   referError.value = ''
   try {
     const orderAmount = parseOrderAmount(confirmAmount.value)
-    await referralsRepository.record({
+    confirmSaved.value = await referralsRepository.record({
       towTruckId: candidate.id,
       locationSlug: place.slug,
       locationName: place.name,
       locationType: place.type,
       source: confirmSource.value as ReferralSource,
       ...(orderAmount ? { orderAmount } : {}),
+      ...(confirmRouteFrom.value.trim() ? { routeFrom: confirmRouteFrom.value.trim() } : {}),
+      ...(confirmRouteTo.value.trim() ? { routeTo: confirmRouteTo.value.trim() } : {}),
     })
     referredIds.value = new Set([...referredIds.value, candidate.id])
-    confirmTarget.value = null
   } catch (error) {
     // The dialog stays open on failure — closing it would leave the operator
     // looking at an unchanged row with an error message somewhere above it,
@@ -771,10 +779,15 @@ useSeoMetaData({
          near-identical rows on a phone. -->
     <AppModal
       :model-value="confirmTarget !== null"
-      title="Հաստատել ուղղորդումը"
+      :title="confirmSaved ? 'Ուղղորդումը գրանցված է' : 'Հաստատել ուղղորդումը'"
       @update:model-value="confirmTarget = null"
     >
-      <div v-if="confirmTarget" class="dispatch__confirm">
+      <ReferralMessage
+        v-if="confirmTarget && confirmSaved"
+        :text="referralMessage(confirmSaved)"
+        :phone="confirmTarget.phone"
+      />
+      <div v-else-if="confirmTarget" class="dispatch__confirm">
         <p>
           <strong>{{ confirmTarget.driverName }}</strong> — {{ confirmTarget.phone }}
         </p>
@@ -830,7 +843,12 @@ useSeoMetaData({
           >
             Փոխել տեղանքը
           </button>
-          <ReferralTermsFields v-model:source="confirmSource" v-model:amount="confirmAmount" />
+          <ReferralTermsFields
+            v-model:source="confirmSource"
+            v-model:amount="confirmAmount"
+            v-model:route-from="confirmRouteFrom"
+            v-model:route-to="confirmRouteTo"
+          />
           <p v-if="referError" class="dispatch__error" role="alert">{{ referError }}</p>
           <AppButton
             variant="success"

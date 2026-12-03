@@ -37,6 +37,8 @@ const referralRow = (overrides: Record<string, unknown> = {}) => ({
   orderAmount: null,
   commission: null,
   commissionPaidAt: null,
+  routeFrom: null,
+  routeTo: null,
   createdAt: new Date('2026-12-03T10:00:00Z'),
   towTruck: { driverName: 'Արամ', companyName: null, phone: '+37491000001' },
   ...overrides,
@@ -62,6 +64,17 @@ describe('ReferralsService', () => {
 
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ orderAmount: 20000, commission: 1600, adminUserId: 1 }))
     expect(result).toMatchObject({ source: 'SITE', orderAmount: 20000, commission: 1600 })
+  })
+
+  it('keeps the route the operator typed', async () => {
+    const create = vi.fn(async () => ({ id: 9 }))
+    const service = new ReferralsService({
+      create,
+      findReferral: vi.fn(async () => referralRow({ routeFrom: 'Կոմիտաս 5', routeTo: 'Աբովյան' })),
+    } as never)
+    const result = await service.record({ ...DTO, routeFrom: 'Կոմիտաս 5', routeTo: 'Աբովյան' }, 1)
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ routeFrom: 'Կոմիտաս 5', routeTo: 'Աբովյան' }))
+    expect(result).toMatchObject({ routeFrom: 'Կոմիտաս 5', routeTo: 'Աբովյան' })
   })
 
   it('stores no commission while the amount is unknown', async () => {

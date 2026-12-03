@@ -1306,6 +1306,9 @@ model DispatchReferral {
   commission Int?
   /// When the driver paid the commission. Null while it is owed.
   commissionPaidAt DateTime?
+  /// Pickup and destination as the operator typed them — free text, for the message sent to the driver.
+  routeFrom String?
+  routeTo   String?
 
   createdAt DateTime @default(now())
 

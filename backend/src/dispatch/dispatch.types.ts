@@ -126,6 +126,8 @@ export interface ReferralApi {
   driverName: string
   driverPhone: string
   locationName: string
+  routeFrom?: string
+  routeTo?: string
   source: 'SITE' | 'ADMIN'
   orderAmount?: number
   commission?: number

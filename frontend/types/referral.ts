@@ -8,6 +8,8 @@ export interface Referral {
   driverName: string
   driverPhone: string
   locationName: string
+  routeFrom?: string
+  routeTo?: string
   source: ReferralSource
   orderAmount?: number
   commission?: number
@@ -33,4 +35,6 @@ export interface NewReferral {
   locationType: ReferralPlace['type']
   source: ReferralSource
   orderAmount?: number
+  routeFrom?: string
+  routeTo?: string
 }

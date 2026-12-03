@@ -65,13 +65,14 @@ const manageHref = computed(() => `/admin?search=${encodeURIComponent(props.driv
       <a v-if="driver.telegram" :href="getTelegramUrl(driver.telegram)" class="driver-card__icon" aria-label="Telegram">
         <AppIcon name="telegram" :size="16" />
       </a>
-      <button type="button" class="driver-card__refer" @click="emit('refer')">Ուղղորդել</button>
     </div>
 
+    <a v-if="driver.secondaryPhone" :href="getPhoneHref(driver.secondaryPhone)" class="driver-card__secondary">
+      2-րդ՝ {{ formatLocalPhone(driver.secondaryPhone) }}
+    </a>
+
     <footer class="driver-card__footer">
-      <a v-if="driver.secondaryPhone" :href="getPhoneHref(driver.secondaryPhone)">
-        2-րդ՝ {{ formatLocalPhone(driver.secondaryPhone) }}
-      </a>
+      <button type="button" class="driver-card__refer" @click="emit('refer')">Ուղղորդել</button>
       <span class="driver-card__links">
         <NuxtLink :to="`/tow-trucks/${driver.slug}`" target="_blank">Պրոֆիլ</NuxtLink>
         <NuxtLink :to="manageHref">Կառավարել</NuxtLink>
@@ -211,8 +212,13 @@ const manageHref = computed(() => `/admin?search=${encodeURIComponent(props.driv
     }
   }
 
+  &__secondary {
+    color: var(--color-text-secondary);
+    font-size: 0.75rem;
+  }
+
   &__refer {
-    height: 38px;
+    height: 30px;
     padding: 0 var(--space-3);
     border: 1px solid var(--color-success);
     border-radius: var(--radius-sm);
@@ -240,6 +246,7 @@ const manageHref = computed(() => `/admin?search=${encodeURIComponent(props.driv
 
   &__footer {
     display: flex;
+    align-items: center;
     gap: var(--space-2);
     font-size: 0.75rem;
 

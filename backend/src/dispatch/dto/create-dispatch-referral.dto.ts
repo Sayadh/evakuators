@@ -68,4 +68,14 @@ export class CreateDispatchReferralDto {
   @IsPositive()
   @Max(REFERRAL_MAX_ORDER_AMD)
   orderAmount?: number
+
+  @IsOptional()
+  @IsString()
+  @Length(1, 200)
+  routeFrom?: string
+
+  @IsOptional()
+  @IsString()
+  @Length(1, 200)
+  routeTo?: string
 }

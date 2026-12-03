@@ -99,10 +99,9 @@ describe('dispatch page, confirming a referral', () => {
     expect(source()).toContain('հետ չի վերցվում')
   })
 
-  it('keeps the dialog open when the write fails', () => {
-    // `confirmTarget` is cleared on success only — inside the try, after the
-    // request resolves.
-    expect(source()).toMatch(/confirmTarget\.value = null\s*\n\s*\} catch/)
+  it('keeps the dialog open after the write: the message on success, the error on failure', () => {
+    expect(source()).toMatch(/try \{[\s\S]*?confirmSaved\.value = await referralsRepository\.record/)
+    expect(source()).not.toMatch(/confirmTarget\.value = null\s*\n\s*\} catch/)
   })
 
   it('shows the failure inside the dialog, not the list’s own error', () => {

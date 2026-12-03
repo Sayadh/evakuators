@@ -85,9 +85,9 @@ watch(
 
 const referTarget = ref<AdminDriver | null>(null)
 
-function onReferred(): void {
+function closeReferral(recorded: boolean): void {
   referTarget.value = null
-  void load()
+  if (recorded) void load()
 }
 
 function resetFilters(): void {
@@ -168,8 +168,7 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
       :driver="referTarget"
       :initial-region="filters.region"
       :initial-place="filters.place"
-      @close="referTarget = null"
-      @recorded="onReferred"
+      @close="closeReferral"
     />
   </div>
 </template>

@@ -10,6 +10,11 @@ export function referralCommission(orderAmount: number): number {
   return Math.round(percent / COMMISSION_ROUND_AMD) * COMMISSION_ROUND_AMD
 }
 
+/** How the commission is worked out, for the driver: «8%» above the flat range, «ֆիքսված» within it */
+export function commissionBasis(orderAmount: number): string {
+  return orderAmount <= COMMISSION_FLAT_MAX_ORDER_AMD ? 'ֆիքսված' : `${COMMISSION_PERCENT}%`
+}
+
 /** A typed amount as whole drams, or null when it is empty or not a positive whole number */
 export function parseOrderAmount(input: string): number | null {
   const digits = input.replace(/[\s,]/g, '')

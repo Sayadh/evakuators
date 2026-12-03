@@ -35,10 +35,10 @@ export interface AdminDriversApi {
   truncated: boolean
 }
 
-/** Free in the app first, then paying drivers, then the rest; newest first within each */
+/** «Մեր վարորդ» first; within each half free in the app, then paying, then the rest; newest first within each */
 export function callOrder(a: AdminDriverApi, b: AdminDriverApi): number {
   const rank = (driver: AdminDriverApi): number => (driver.appStatus === 'FREE' ? 0 : driver.paidUntil ? 1 : 2)
-  return rank(a) - rank(b)
+  return Number(b.isPartner) - Number(a.isPartner) || rank(a) - rank(b)
 }
 
 export function toAdminDriverApi(

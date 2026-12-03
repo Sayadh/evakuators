@@ -113,6 +113,17 @@ describe('toAdminDriverApi', () => {
 })
 
 describe('callOrder', () => {
+  it('puts «Մեր վարորդ» before everyone else, whatever their status', () => {
+    const driver = (id: number, extra: Partial<AdminDriverApi>) => ({ id, isPartner: false, ...extra }) as AdminDriverApi
+    const sorted = [
+      driver(1, { appStatus: 'FREE' }),
+      driver(2, { isPartner: true }),
+      driver(3, { paidUntil: 'x' }),
+      driver(4, { isPartner: true, appStatus: 'FREE' }),
+    ].sort(callOrder)
+    expect(sorted.map((item) => item.id)).toEqual([4, 2, 1, 3])
+  })
+
   it('puts drivers free in the app first, then paying ones, then the rest — stable inside each', () => {
     const driver = (id: number, extra: Partial<AdminDriverApi>) => ({ id, ...extra }) as AdminDriverApi
     const sorted = [

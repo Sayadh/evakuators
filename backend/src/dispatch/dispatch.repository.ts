@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common'
 import { AnalyticsEventType, Prisma } from '@prisma/client'
-import type { DispatchReferral } from '@prisma/client'
+import type { DispatchReferral, ReferralSource } from '@prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import { SPECIALIST_VEHICLE_TYPES } from '../tow-trucks/vehicle-types'
 import { YEREVAN_REGION_SLUG } from '../tow-trucks/service-area-limits'
@@ -73,6 +73,34 @@ const CANDIDATE_SELECT = {
 
 /** Just enough of a truck to rank it and dial it */
 export type DispatchCandidateRow = Prisma.TowTruckGetPayload<{ select: typeof CANDIDATE_SELECT }>
+
+export interface ReferralFilters {
+  status?: 'no-amount' | 'unpaid' | 'paid'
+  towTruckId?: number
+  search?: string
+}
+
+export type ReferralWithDriver = Prisma.DispatchReferralGetPayload<{
+  include: { towTruck: { select: { driverName: true; companyName: true; phone: true } } }
+}>
+
+function referralWhere(filters: ReferralFilters): Prisma.DispatchReferralWhereInput {
+  const where: Prisma.DispatchReferralWhereInput = {}
+  if (filters.status === 'no-amount') where.orderAmount = null
+  if (filters.status === 'unpaid') Object.assign(where, { commission: { not: null }, commissionPaidAt: null })
+  if (filters.status === 'paid') where.commissionPaidAt = { not: null }
+  if (filters.towTruckId) where.towTruckId = filters.towTruckId
+  if (filters.search) {
+    where.towTruck = {
+      OR: [
+        { driverName: { contains: filters.search, mode: 'insensitive' } },
+        { companyName: { contains: filters.search, mode: 'insensitive' } },
+        { phone: { contains: filters.search } },
+      ],
+    }
+  }
+  return where
+}
 
 @Injectable()
 export class DispatchRepository {
@@ -342,8 +370,70 @@ export class DispatchRepository {
     locationName: string
     locationType: string
     adminUserId: number
+    source: ReferralSource
+    orderAmount?: number
+    commission?: number
   }): Promise<DispatchReferral> {
     return this.prisma.dispatchReferral.create({ data })
+  }
+
+  listReferrals(filters: ReferralFilters, limit: number): Promise<ReferralWithDriver[]> {
+    return this.prisma.dispatchReferral.findMany({
+      where: referralWhere(filters),
+      include: { towTruck: { select: { driverName: true, companyName: true, phone: true } } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: limit,
+    })
+  }
+
+  async referralSummary(
+    filters: Omit<ReferralFilters, 'status'>,
+  ): Promise<{ noAmount: number; unpaidCount: number; unpaidTotal: number }> {
+    const [noAmount, unpaid] = await Promise.all([
+      this.prisma.dispatchReferral.count({ where: referralWhere({ ...filters, status: 'no-amount' }) }),
+      this.prisma.dispatchReferral.aggregate({
+        where: referralWhere({ ...filters, status: 'unpaid' }),
+        _count: { _all: true },
+        _sum: { commission: true },
+      }),
+    ])
+    return { noAmount, unpaidCount: unpaid._count._all, unpaidTotal: unpaid._sum.commission ?? 0 }
+  }
+
+  /** Refused (null) once the commission is paid — a paid amount is history */
+  async setReferralAmount(id: number, orderAmount: number, commission: number): Promise<ReferralWithDriver | null> {
+    const { count } = await this.prisma.dispatchReferral.updateMany({
+      where: { id, commissionPaidAt: null },
+      data: { orderAmount, commission },
+    })
+    return count === 0 ? null : this.findReferral(id)
+  }
+
+  /** Refused (null) while no commission is set */
+  async setReferralPaid(id: number, paidAt: Date | null): Promise<ReferralWithDriver | null> {
+    const { count } = await this.prisma.dispatchReferral.updateMany({
+      where: { id, commission: { not: null } },
+      data: { commissionPaidAt: paidAt },
+    })
+    return count === 0 ? null : this.findReferral(id)
+  }
+
+  findReferral(id: number): Promise<ReferralWithDriver | null> {
+    return this.prisma.dispatchReferral.findUnique({
+      where: { id },
+      include: { towTruck: { select: { driverName: true, companyName: true, phone: true } } },
+    })
+  }
+
+  /** Unpaid commission per driver, for the drivers list */
+  async unpaidCommissionByTowTruck(towTruckIds: number[]): Promise<Map<number, number>> {
+    if (towTruckIds.length === 0) return new Map()
+    const rows = await this.prisma.dispatchReferral.groupBy({
+      by: ['towTruckId'],
+      where: { towTruckId: { in: towTruckIds }, commission: { not: null }, commissionPaidAt: null },
+      _sum: { commission: true },
+    })
+    return new Map(rows.map((row) => [row.towTruckId, row._sum.commission ?? 0]))
   }
 
   /** The driver's own count, for their dashboard — "12 jobs this month" */

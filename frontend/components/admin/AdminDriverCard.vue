@@ -2,9 +2,11 @@
 import { vehicleTypeShortLabel } from '~/constants/vehicles'
 import type { AdminDriver } from '~/types/adminDriver'
 import { formatDateNumeric } from '~/utils/formatters'
+import { formatPrice } from '~/utils/formatPrice'
 import { formatLocalPhone, getPhoneHref, getTelegramUrl, getWhatsAppUrl } from '~/utils/formatPhone'
 
 const props = defineProps<{ driver: AdminDriver }>()
+const emit = defineEmits<{ refer: [] }>()
 
 const vehicleLine = computed(() => {
   const { brand, model, type, capacityTons } = props.driver.vehicle
@@ -47,6 +49,9 @@ const manageHref = computed(() => `/admin?search=${encodeURIComponent(props.driv
       <span v-if="driver.works24Hours" class="driver-card__tag">24/7</span>
       <span v-if="driver.vehicle.wheelSkates" class="driver-card__tag">Անիվային ռոլիկներ</span>
       <span v-if="driver.isPartner" class="driver-card__tag driver-card__tag--partner">Մեր վարորդ</span>
+      <span v-if="driver.commissionDue" class="driver-card__tag driver-card__tag--debt">
+        Պարտք՝ {{ formatPrice(driver.commissionDue) }}
+      </span>
     </div>
 
     <div class="driver-card__actions">
@@ -60,6 +65,7 @@ const manageHref = computed(() => `/admin?search=${encodeURIComponent(props.driv
       <a v-if="driver.telegram" :href="getTelegramUrl(driver.telegram)" class="driver-card__icon" aria-label="Telegram">
         <AppIcon name="telegram" :size="16" />
       </a>
+      <button type="button" class="driver-card__refer" @click="emit('refer')">Ուղղորդել</button>
     </div>
 
     <footer class="driver-card__footer">
@@ -167,6 +173,11 @@ const manageHref = computed(() => `/admin?search=${encodeURIComponent(props.driv
       background: var(--color-primary);
       color: var(--color-surface);
     }
+
+    &--debt {
+      background: var(--color-danger-bg);
+      color: var(--color-danger);
+    }
   }
 
   &__actions {
@@ -197,6 +208,23 @@ const manageHref = computed(() => `/admin?search=${encodeURIComponent(props.driv
 
     &:hover {
       background: var(--color-primary-light);
+    }
+  }
+
+  &__refer {
+    height: 38px;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--color-success);
+    border-radius: var(--radius-sm);
+    background: var(--color-success-bg);
+    color: var(--color-success);
+    font-weight: 600;
+    font-size: 0.85rem;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--color-success);
+      color: var(--color-surface);
     }
   }
 

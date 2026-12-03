@@ -76,7 +76,6 @@ describe('dispatch controller access', () => {
       'listCandidates',
       'listCandidatesByCoordinates',
       'listCandidatesBySearch',
-      'record',
     ])
   })
 })

@@ -1,4 +1,6 @@
-import { IsIn, IsInt, IsPositive, IsString, Length } from 'class-validator'
+import { ReferralSource } from '@prisma/client'
+import { IsEnum, IsIn, IsInt, IsOptional, IsPositive, IsString, Length, Max } from 'class-validator'
+import { REFERRAL_MAX_ORDER_AMD } from '../referral-commission'
 import type { DispatchLocationType } from '../dispatch-ranking'
 
 export const DISPATCH_LOCATION_TYPES: readonly DispatchLocationType[] = [
@@ -57,4 +59,13 @@ export class CreateDispatchReferralDto {
 
   @IsIn(DISPATCH_REFERRAL_LOCATION_TYPES, { message: 'Անհայտ տեղանքի տեսակ' })
   locationType!: DispatchReferralLocationType
+
+  @IsEnum(ReferralSource, { message: 'Նշեք՝ կայքից է, թե ադմինից' })
+  source!: ReferralSource
+
+  @IsOptional()
+  @IsInt()
+  @IsPositive()
+  @Max(REFERRAL_MAX_ORDER_AMD)
+  orderAmount?: number
 }

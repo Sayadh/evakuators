@@ -835,25 +835,6 @@ export const adminRepository = {
   },
 
   /**
-   * «Ուղղորդված է» — this driver took the job.
-   *
-   * Pressed after the driver agreed on the phone, never on «Զանգել»: the count
-   * this feeds has to mean work offered, not numbers dialled.
-   */
-  recordDispatchReferral(input: {
-    towTruckId: number
-    locationSlug: string
-    locationName: string
-    locationType: string
-  }): Promise<{ id: number }> {
-    return apiFetch<{ id: number }>('/admin/dispatch/referrals', {
-      method: 'POST',
-      body: input,
-      headers: authHeader(),
-    })
-  },
-
-  /**
    * Payments that completed and no admin has ticked off yet — see
    * `/admin/payments`.
    *

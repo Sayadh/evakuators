@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common'
+import { DispatchRepository } from '../dispatch/dispatch.repository'
 import { appStatusEnabled, appStatusOf, type AppStatus } from '../tow-trucks/app-status'
 import type { ServiceAreaJson } from '../tow-trucks/tow-truck.types'
 import { TowTrucksRepository, type AdminDriverRow } from '../tow-trucks/tow-trucks.repository'
@@ -23,6 +24,8 @@ export interface AdminDriverApi {
   appStatus?: AppStatus
   /** Present only while a paid subscription runs — i.e. the site shows this driver's own phone */
   paidUntil?: string
+  /** Unpaid referral commission, ֏; absent when nothing is owed */
+  commissionDue?: number
 }
 
 export interface AdminDriversApi {
@@ -38,7 +41,12 @@ export function callOrder(a: AdminDriverApi, b: AdminDriverApi): number {
   return rank(a) - rank(b)
 }
 
-export function toAdminDriverApi(row: AdminDriverRow, now: Date, appStatus?: AppStatus): AdminDriverApi {
+export function toAdminDriverApi(
+  row: AdminDriverRow,
+  now: Date,
+  appStatus?: AppStatus,
+  commissionDue?: number,
+): AdminDriverApi {
   const paidUntil = row.subscriptionPayments[0]?.periodEnd
   const running = paidUntil !== null && paidUntil !== undefined && paidUntil > now
   return {
@@ -63,6 +71,7 @@ export function toAdminDriverApi(row: AdminDriverRow, now: Date, appStatus?: App
     isPartner: row.isPartner,
     ...(appStatus ? { appStatus } : {}),
     ...(running ? { paidUntil: paidUntil.toISOString() } : {}),
+    ...(commissionDue ? { commissionDue } : {}),
   }
 }
 
@@ -70,7 +79,10 @@ export function toAdminDriverApi(row: AdminDriverRow, now: Date, appStatus?: App
 export class AdminDriversService {
   private readonly logger = new Logger(AdminDriversService.name)
 
-  constructor(private readonly towTrucksRepository: TowTrucksRepository) {}
+  constructor(
+    private readonly towTrucksRepository: TowTrucksRepository,
+    private readonly dispatchRepository: DispatchRepository,
+  ) {}
 
   async list(query: AdminDriversQuery): Promise<AdminDriversApi> {
     const now = new Date()
@@ -94,8 +106,14 @@ export class AdminDriversService {
       this.towTrucksRepository.findDriversForAdmin(filters, now, ADMIN_DRIVERS_LIMIT),
       this.towTrucksRepository.countDriversForAdmin(filters, now),
     ])
-    const statuses = await this.appStatuses(rows.map((row) => row.id))
-    const items = rows.map((row) => toAdminDriverApi(row, now, statuses.get(row.id))).sort(callOrder)
+    const ids = rows.map((row) => row.id)
+    const [statuses, debts] = await Promise.all([
+      this.appStatuses(ids),
+      this.dispatchRepository.unpaidCommissionByTowTruck(ids),
+    ])
+    const items = rows
+      .map((row) => toAdminDriverApi(row, now, statuses.get(row.id), debts.get(row.id)))
+      .sort(callOrder)
     const matching = query.contact ? counts[query.contact] : counts.all
 
     return { items, counts, truncated: matching > items.length }

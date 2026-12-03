@@ -133,8 +133,11 @@ describe('AdminDriversService.list', () => {
       countDriversForAdmin: vi.fn(async () => ({ all: 400, visible: 1, hidden: 399 })),
       findAppPresence: vi.fn(async () => []),
     }
-    const service = new AdminDriversService(repository as never)
-    expect((await service.list({})).truncated).toBe(true)
+    const debts = { unpaidCommissionByTowTruck: vi.fn(async () => new Map([[1, 2000]])) }
+    const service = new AdminDriversService(repository as never, debts as never)
+    const result = await service.list({})
+    expect(result.truncated).toBe(true)
+    expect(result.items[0]!.commissionDue).toBe(2000)
     expect((await service.list({ contact: 'visible' })).truncated).toBe(false)
   })
 })

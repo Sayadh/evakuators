@@ -6,6 +6,8 @@ import { SubscriptionsModule } from '../subscriptions/subscriptions.module'
 import { DispatchController } from './dispatch.controller'
 import { DispatchRepository } from './dispatch.repository'
 import { DispatchService } from './dispatch.service'
+import { ReferralsController } from './referrals.controller'
+import { ReferralsService } from './referrals.service'
 
 // AdminAuthModule for AdminJwtGuard; ReviewsModule for the rating column and
 // SubscriptionsModule for the payment badge — both already export exactly the
@@ -17,8 +19,8 @@ import { DispatchService } from './dispatch.service'
 // whole reason that module exists rather than two copies of the counter.
 @Module({
   imports: [AdminAuthModule, ReviewsModule, SubscriptionsModule, RoutingModule],
-  controllers: [DispatchController],
-  providers: [DispatchService, DispatchRepository],
+  controllers: [DispatchController, ReferralsController],
+  providers: [DispatchService, DispatchRepository, ReferralsService],
   // The driver's own "jobs sent to you this month" reads through this.
   exports: [DispatchRepository],
 })

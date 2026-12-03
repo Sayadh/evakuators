@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { adminRepository, isApiEnabled } from '~/repositories'
+import { adminRepository, isApiEnabled, referralsRepository } from '~/repositories'
+import type { ReferralSource } from '~/types/referral'
 import { useAdminAuthStore } from '~/stores/adminAuth'
 import type {
   DispatchCandidate,
@@ -17,6 +18,7 @@ import {
   type DispatchPlace,
 } from '~/utils/dispatchPlaces'
 import { extractErrorMessage } from '~/utils/errors'
+import { parseOrderAmount } from '~/utils/referralCommission'
 
 /**
  * The dispatcher's screen: somebody is on the phone saying where they are, and
@@ -459,6 +461,12 @@ const confirmLocation = computed<{ slug: string; name: string; type: string } | 
   }
 })
 
+const confirmSource = ref<ReferralSource | ''>('')
+const confirmAmount = ref('')
+const confirmTermsValid = computed(
+  () => confirmSource.value !== '' && (!confirmAmount.value.trim() || parseOrderAmount(confirmAmount.value) !== null),
+)
+
 function askReferred(
   candidate: DispatchCandidate | DispatchCandidateByDistance | DispatchCandidateBasic,
 ): void {
@@ -469,6 +477,8 @@ function askReferred(
   // silently.
   confirmQuery.value = ''
   confirmPlace.value = null
+  confirmSource.value = ''
+  confirmAmount.value = ''
   confirmTarget.value = candidate
 }
 
@@ -476,16 +486,19 @@ async function markReferred(
   candidate: DispatchCandidate | DispatchCandidateByDistance | DispatchCandidateBasic,
 ): Promise<void> {
   const place = confirmLocation.value
-  if (!place || referringId.value !== null) return
+  if (!place || !confirmTermsValid.value || referringId.value !== null) return
 
   referringId.value = candidate.id
   referError.value = ''
   try {
-    await adminRepository.recordDispatchReferral({
+    const orderAmount = parseOrderAmount(confirmAmount.value)
+    await referralsRepository.record({
       towTruckId: candidate.id,
       locationSlug: place.slug,
       locationName: place.name,
       locationType: place.type,
+      source: confirmSource.value as ReferralSource,
+      ...(orderAmount ? { orderAmount } : {}),
     })
     referredIds.value = new Set([...referredIds.value, candidate.id])
     confirmTarget.value = null
@@ -817,11 +830,12 @@ useSeoMetaData({
           >
             Փոխել տեղանքը
           </button>
+          <ReferralTermsFields v-model:source="confirmSource" v-model:amount="confirmAmount" />
           <p v-if="referError" class="dispatch__error" role="alert">{{ referError }}</p>
           <AppButton
             variant="success"
             block
-            :disabled="referringId === confirmTarget.id"
+            :disabled="referringId === confirmTarget.id || !confirmTermsValid"
             @click="markReferred(confirmTarget)"
           >
             {{ referringId === confirmTarget.id ? 'Պահպանվում է…' : 'Այո, վերցրել է' }}

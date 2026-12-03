@@ -1,4 +1,4 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common'
+import { Injectable } from '@nestjs/common'
 import { assertWithinArmenia } from '../common/coordinates'
 import { ReviewsRepository } from '../reviews/reviews.repository'
 import { RouteMatrixService, type RouteMatrixEntry } from '../routing/route-matrix.service'
@@ -27,7 +27,6 @@ import type {
   DispatchCandidatesApi,
   DispatchCandidatesBySearchApi,
   DispatchCandidatesByCoordinatesApi,
-  DispatchReferralApi,
 } from './dispatch.types'
 
 /** First instant of the current calendar month, for the "this month" count */
@@ -79,8 +78,6 @@ interface CandidateLookups {
  */
 @Injectable()
 export class DispatchService {
-  private readonly logger = new Logger(DispatchService.name)
-
   constructor(
     private readonly dispatchRepository: DispatchRepository,
     private readonly reviewsRepository: ReviewsRepository,
@@ -348,40 +345,6 @@ export class DispatchService {
       dispatchesThisMonth: lookups.monthCounts.get(truck.id) ?? 0,
       dispatchesTotal: stats?.total ?? 0,
       lastDispatchedAt: stats?.lastDispatchedAt.toISOString(),
-    }
-  }
-
-  /**
-   * Records that a job was handed over.
-   *
-   * Written on «Ուղղորդված է», which the operator presses AFTER a driver
-   * agreed on the phone — not on «Զանգել». Calls nobody answered leave nothing
-   * here, so the count means work offered rather than numbers dialled. See
-   * `DispatchReferral` in schema.prisma.
-   */
-  async recordReferral(
-    input: { towTruckId: number; locationSlug: string; locationName: string; locationType: string },
-    adminUserId: number,
-  ): Promise<DispatchReferralApi> {
-    const referral = await this.dispatchRepository
-      .create({ ...input, adminUserId })
-      .catch(() => null)
-
-    if (!referral) {
-      throw new NotFoundException(`Էվակուատոր #${input.towTruckId}-ը չի գտնվել`)
-    }
-
-    this.logger.log(
-      `Dispatch referral #${referral.id}: TowTruck #${input.towTruckId} for ${input.locationName} ` +
-        `by admin #${adminUserId}`,
-    )
-
-    return {
-      id: referral.id,
-      towTruckId: referral.towTruckId,
-      driverName: '',
-      locationName: referral.locationName,
-      createdAt: referral.createdAt.toISOString(),
     }
   }
 }

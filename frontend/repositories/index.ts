@@ -17,6 +17,7 @@ export type {
 } from './admin.repository'
 export { adminAuthRepository } from './adminAuth.repository'
 export { adminDriversRepository } from './adminDrivers.repository'
+export { referralsRepository } from './referrals.repository'
 export type { AdminSession } from './adminAuth.repository'
 export {
   adminAnalyticsRepository,

@@ -18,6 +18,8 @@ export interface AdminDriver {
   appStatus?: AppStatus
   /** Present only while the site shows the driver's own phone */
   paidUntil?: string
+  /** Unpaid referral commission, ֏ */
+  commissionDue?: number
 }
 
 export interface AdminDriversResponse {

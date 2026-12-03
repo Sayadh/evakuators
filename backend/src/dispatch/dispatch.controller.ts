@@ -1,15 +1,13 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, Query, Req, UseGuards } from '@nestjs/common'
+import { Body, Controller, Get, HttpCode, HttpStatus, Post, Query, UseGuards } from '@nestjs/common'
 import { AdminJwtGuard } from '../admin-auth/admin-jwt.guard'
-import type { AuthenticatedAdminRequest } from '../admin-auth/admin-jwt.guard'
 import { DISPATCH_FILTERS, type DispatchFilter, type DispatchLocationType } from './dispatch-ranking'
 import { DispatchService } from './dispatch.service'
-import { DISPATCH_LOCATION_TYPES, CreateDispatchReferralDto } from './dto/create-dispatch-referral.dto'
+import { DISPATCH_LOCATION_TYPES } from './dto/create-dispatch-referral.dto'
 import { FindDispatchByCoordinatesDto } from './dto/find-dispatch-by-coordinates.dto'
 import type {
   DispatchCandidatesApi,
   DispatchCandidatesByCoordinatesApi,
   DispatchCandidatesBySearchApi,
-  DispatchReferralApi,
 } from './dispatch.types'
 
 /**
@@ -91,22 +89,6 @@ export class DispatchController {
     @Body() dto: FindDispatchByCoordinatesDto,
   ): Promise<DispatchCandidatesByCoordinatesApi> {
     return this.dispatch.listCandidatesByCoordinates(dto.latitude, dto.longitude, dto.filter ?? 'all')
-  }
-
-  /**
-   * «Ուղղորդված է» — the job was given to this driver.
-   *
-   * The admin's own id comes from the token (`AdminJwtGuard` puts it on the
-   * request), never from the body: who dispatched is a fact about the session,
-   * and the one field in this whole feature that a caller must not be able to
-   * choose.
-   */
-  @Post('referrals')
-  record(
-    @Body() dto: CreateDispatchReferralDto,
-    @Req() request: AuthenticatedAdminRequest,
-  ): Promise<DispatchReferralApi> {
-    return this.dispatch.recordReferral(dto, request.adminUserId as number)
   }
 }
 

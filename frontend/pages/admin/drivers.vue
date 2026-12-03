@@ -3,7 +3,7 @@ import { SITE_NAME } from '~/constants/site'
 import { VEHICLE_TYPE_OPTIONS } from '~/constants/vehicles'
 import { adminDriversRepository, isApiEnabled } from '~/repositories'
 import { useAdminAuthStore } from '~/stores/adminAuth'
-import type { AdminDriversResponse } from '~/types/adminDriver'
+import type { AdminDriver, AdminDriversResponse } from '~/types/adminDriver'
 import {
   EMPTY_ADMIN_DRIVER_FILTERS,
   toAdminDriversQuery,
@@ -83,6 +83,13 @@ watch(
   },
 )
 
+const referTarget = ref<AdminDriver | null>(null)
+
+function onReferred(): void {
+  referTarget.value = null
+  void load()
+}
+
 function resetFilters(): void {
   Object.assign(filters, EMPTY_ADMIN_DRIVER_FILTERS)
 }
@@ -109,7 +116,10 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
     <template v-else>
       <header class="drivers-page__header">
         <h1>Վարորդներ</h1>
-        <NuxtLink to="/admin">← Ադմին վահանակ</NuxtLink>
+        <nav class="drivers-page__nav">
+          <NuxtLink to="/admin/referrals">Ուղղորդումներ</NuxtLink>
+          <NuxtLink to="/admin">← Ադմին վահանակ</NuxtLink>
+        </nav>
       </header>
 
       <section class="drivers-page__filters">
@@ -144,10 +154,23 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
           Ցույց է տրված առաջին {{ result.items.length }}-ը. նեղացրեք ֆիլտրերը։
         </p>
         <div class="drivers-page__grid" :class="{ 'drivers-page__grid--stale': loading }">
-          <AdminDriverCard v-for="driver in result.items" :key="driver.id" :driver="driver" />
+          <AdminDriverCard
+            v-for="driver in result.items"
+            :key="driver.id"
+            :driver="driver"
+            @refer="referTarget = driver"
+          />
         </div>
       </template>
     </template>
+
+    <ReferralDialog
+      :driver="referTarget"
+      :initial-region="filters.region"
+      :initial-place="filters.place"
+      @close="referTarget = null"
+      @recorded="onReferred"
+    />
   </div>
 </template>
 
@@ -165,6 +188,11 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
     h1 {
       margin: 0;
     }
+  }
+
+  &__nav {
+    display: flex;
+    gap: var(--space-4);
   }
 
   &__filters {

@@ -1271,6 +1271,11 @@ model SubscriptionPayment {
 /// This is also what makes the subscription defensible — "12 jobs this month,
 /// last one 6 days ago" is an answer to "what am I paying for"; a recollection
 /// is not.
+enum ReferralSource {
+  SITE
+  ADMIN
+}
+
 model DispatchReferral {
   id         Int      @id @default(autoincrement())
   towTruckId Int
@@ -1293,10 +1298,21 @@ model DispatchReferral {
   /// able to answer the day there are two.
   adminUserId Int
 
+  /// SITE: the customer called from this driver's card on the site. ADMIN: the operator chose the driver.
+  source ReferralSource @default(ADMIN)
+  /// Whole drams, entered when the job is done. Null until then.
+  orderAmount Int?
+  /// Computed from `orderAmount` when it is entered (dispatch/referral-commission.ts) and kept, so a later rule change does not rewrite it.
+  commission Int?
+  /// When the driver paid the commission. Null while it is owed.
+  commissionPaidAt DateTime?
+
   createdAt DateTime @default(now())
 
   /// The dispatch screen's own query: per driver, how many and how recently.
   @@index([towTruckId, createdAt])
+  /// Unpaid commission per driver.
+  @@index([towTruckId, commissionPaidAt])
   /// "Which places do the calls come from" — where more drivers are needed.
   @@index([locationSlug, createdAt])
 }

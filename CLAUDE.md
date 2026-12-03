@@ -231,6 +231,9 @@ assume one is unused:
   answer discarded at the moment a profile goes live.
   `frontend/tests/registrationFormParity.spec.ts` fails if either page stops
   using the shared component, state or validator.
+- The referral commission rule: `backend/src/dispatch/referral-commission.ts`
+  ↔ `frontend/utils/referralCommission.ts` (preview only; the backend stores the
+  figure). Checked by `frontend/tests/referralCommission.spec.ts`.
 - `PLATFORM_CONTACT_PHONE` (`backend/src/tow-trucks/contact-visibility.ts`)
   ↔ `CONTACT_PHONE` (`frontend/constants/site.ts`). Checked by
   `backend/test/contact-visibility.spec.ts`.

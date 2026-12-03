@@ -1,0 +1,206 @@
+<script setup lang="ts">
+import { referralsRepository } from '~/repositories'
+import type { Referral } from '~/types/referral'
+import { extractErrorMessage } from '~/utils/errors'
+import { formatDateNumeric } from '~/utils/formatters'
+import { formatLocalPhone, getPhoneHref } from '~/utils/formatPhone'
+import { formatPrice } from '~/utils/formatPrice'
+import { parseOrderAmount, referralCommission } from '~/utils/referralCommission'
+
+const props = defineProps<{ referral: Referral }>()
+const emit = defineEmits<{ changed: [] }>()
+
+const editing = ref(props.referral.orderAmount === undefined)
+const amount = ref(props.referral.orderAmount?.toString() ?? '')
+const busy = ref(false)
+const error = ref('')
+
+const parsedAmount = computed(() => parseOrderAmount(amount.value))
+const paid = computed(() => props.referral.commissionPaidAt !== undefined)
+
+async function run(action: () => Promise<Referral>): Promise<void> {
+  if (busy.value) return
+  busy.value = true
+  error.value = ''
+  try {
+    const updated = await action()
+    editing.value = updated.orderAmount === undefined
+    emit('changed')
+  } catch (cause) {
+    error.value = extractErrorMessage(cause, 'Չհաջողվեց։')
+  } finally {
+    busy.value = false
+  }
+}
+
+function saveAmount(): void {
+  const value = parsedAmount.value
+  if (value) void run(() => referralsRepository.setAmount(props.referral.id, value))
+}
+
+function setPaid(value: boolean): void {
+  void run(() => referralsRepository.setPaid(props.referral.id, value))
+}
+</script>
+
+<template>
+  <article class="referral-row" :class="{ 'referral-row--paid': paid }">
+    <div class="referral-row__who">
+      <strong>{{ referral.driverName }}</strong>
+      <a :href="getPhoneHref(referral.driverPhone)">{{ formatLocalPhone(referral.driverPhone) }}</a>
+    </div>
+    <div class="referral-row__meta">
+      {{ formatDateNumeric(referral.createdAt) }} · {{ referral.locationName }}
+      <span class="referral-row__source" :class="`referral-row__source--${referral.source.toLowerCase()}`">
+        {{ referral.source === 'SITE' ? 'Կայքից' : 'Ադմինից' }}
+      </span>
+    </div>
+
+    <div class="referral-row__money">
+      <template v-if="editing">
+        <input
+          v-model="amount"
+          class="referral-row__input"
+          type="number"
+          inputmode="numeric"
+          placeholder="Գումար, ֏"
+          @keyup.enter="saveAmount"
+        >
+        <span v-if="parsedAmount" class="referral-row__muted">→ {{ formatPrice(referralCommission(parsedAmount)) }}</span>
+        <button type="button" class="referral-row__btn" :disabled="!parsedAmount || busy" @click="saveAmount">
+          Պահպանել
+        </button>
+      </template>
+      <template v-else>
+        <span>{{ formatPrice(referral.orderAmount!) }}</span>
+        <span class="referral-row__commission">միջնորդավճար՝ {{ formatPrice(referral.commission!) }}</span>
+        <button v-if="!paid" type="button" class="referral-row__link" @click="editing = true">Փոխել</button>
+      </template>
+    </div>
+
+    <div class="referral-row__paid">
+      <template v-if="paid">
+        <span class="referral-row__paid-label">✓ Վճարված {{ formatDateNumeric(referral.commissionPaidAt!) }}</span>
+        <button type="button" class="referral-row__link" :disabled="busy" @click="setPaid(false)">Չեղարկել</button>
+      </template>
+      <button
+        v-else-if="referral.commission !== undefined"
+        type="button"
+        class="referral-row__btn referral-row__btn--pay"
+        :disabled="busy"
+        @click="setPaid(true)"
+      >
+        Նշել վճարված
+      </button>
+    </div>
+
+    <p v-if="error" class="referral-row__error" role="alert">{{ error }}</p>
+  </article>
+</template>
+
+<style scoped lang="scss">
+.referral-row {
+  display: grid;
+  grid-template-columns: minmax(160px, 1.2fr) minmax(160px, 1.5fr) minmax(220px, 2fr) minmax(140px, 1fr);
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-danger);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-size: 0.875rem;
+
+  &--paid {
+    border-left-color: var(--color-success);
+  }
+
+  @media (max-width: 900px) {
+    grid-template-columns: 1fr;
+  }
+
+  &__who {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  &__meta,
+  &__muted {
+    color: var(--color-text-secondary);
+  }
+
+  &__source {
+    margin-left: 4px;
+    padding: 1px 6px;
+    border-radius: var(--radius-full);
+    background: var(--color-bg);
+    font-size: 0.75rem;
+
+    &--site {
+      background: var(--color-success-bg);
+      color: var(--color-success);
+    }
+  }
+
+  &__money,
+  &__paid {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  &__input {
+    width: 110px;
+    height: 32px;
+    padding: 0 var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+  }
+
+  &__commission {
+    font-weight: 600;
+  }
+
+  &__btn {
+    height: 32px;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--color-primary);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    color: var(--color-primary);
+    font-weight: 600;
+    cursor: pointer;
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+
+    &--pay {
+      border-color: var(--color-success);
+      background: var(--color-success);
+      color: var(--color-surface);
+    }
+  }
+
+  &__link {
+    border: none;
+    background: none;
+    color: var(--color-text-secondary);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  &__paid-label {
+    color: var(--color-success);
+  }
+
+  &__error {
+    grid-column: 1 / -1;
+    margin: 0;
+    color: var(--color-danger);
+  }
+}
+</style>

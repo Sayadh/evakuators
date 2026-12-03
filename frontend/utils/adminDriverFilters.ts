@@ -1,7 +1,10 @@
 import { LocationType } from '~/types/enums'
+import type { ReferralPlace } from '~/types/referral'
 import {
+  cityOrDistrictLabel,
   getRegionCitySlugs,
   getRegionServiceZoneSlugs,
+  regionLabel,
   resolveAreaType,
   YEREVAN_REGION_SLUG,
 } from '~/utils/geography'
@@ -56,4 +59,13 @@ export function toAdminDriversQuery(state: AdminDriverFilterState): Record<strin
   if (state.partner) query.partner = 'true'
   if (state.wheelSkates) query.wheelSkates = 'true'
   return query
+}
+
+/** The place a referral is filed against, from a region and an optional place inside it; null until a region is chosen */
+export function referralPlace(region: string, place: string): ReferralPlace | null {
+  if (!region) return null
+  if (!place) return { slug: region, name: regionLabel(region), type: 'region' }
+  const kind = resolveAreaType(place)
+  const type = kind === LocationType.District ? 'district' : kind === LocationType.Route ? 'route' : 'city'
+  return { slug: place, name: cityOrDistrictLabel(place), type }
 }

@@ -183,8 +183,8 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
 
   &__grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-    gap: var(--space-3);
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: var(--space-2);
     transition: opacity 0.15s;
 
     &--stale {

@@ -60,3 +60,9 @@ export function getTelegramPhoneUrl(phone: string): string {
 export function formatPhone(phone: string): string {
   return phone.trim()
 }
+
+/** "+37491000001" → "091 00 00 01"; anything else is returned unchanged */
+export function formatLocalPhone(phone: string): string {
+  const match = /^\+374(\d{2})(\d{2})(\d{2})(\d{2})$/.exec(normalizePhone(phone))
+  return match ? `0${match[1]} ${match[2]} ${match[3]} ${match[4]}` : phone.trim()
+}

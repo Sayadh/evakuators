@@ -22,14 +22,14 @@ const amountError = computed(() =>
 
 <template>
   <div class="referral-terms">
+    <div class="referral-terms__route">
+      <AppInput v-model="routeFrom" label="Որտեղից" placeholder="Հասցե կամ վայր" />
+      <AppInput v-model="routeTo" label="Ուր" placeholder="Հասցե կամ վայր" />
+    </div>
     <div>
       <p class="referral-terms__label">Որտեղի՞ց է պատվերը</p>
       <AppChoiceChips v-model="source" :options="SOURCE_OPTIONS" name="referral-source" />
       <p class="referral-terms__hint">Կայքից՝ եթե հաճախորդը զանգել է այս վարորդի քարտից։</p>
-    </div>
-    <div class="referral-terms__route">
-      <AppInput v-model="routeFrom" label="Որտեղից" placeholder="Հասցե կամ վայր" />
-      <AppInput v-model="routeTo" label="Ուր" placeholder="Հասցե կամ վայր" />
     </div>
     <AppInput
       v-model="amount"

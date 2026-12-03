@@ -30,6 +30,10 @@ describe('referralMessage', () => {
   })
 })
 
+it('leaves out «Որտեղից» when neither a route nor a place is known', () => {
+  expect(referralMessage({ routeTo: 'Աբովյան' })).not.toContain('Որտեղից')
+})
+
 describe('commissionBasis', () => {
   it('calls the flat range fixed and names the percent above it', () => {
     expect(commissionBasis(9000)).toBe('ֆիքսված')

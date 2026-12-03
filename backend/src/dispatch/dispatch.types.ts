@@ -125,7 +125,7 @@ export interface ReferralApi {
   towTruckId: number
   driverName: string
   driverPhone: string
-  locationName: string
+  locationName?: string
   routeFrom?: string
   routeTo?: string
   source: 'SITE' | 'ADMIN'

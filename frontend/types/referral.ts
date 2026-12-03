@@ -7,7 +7,7 @@ export interface Referral {
   towTruckId: number
   driverName: string
   driverPhone: string
-  locationName: string
+  locationName?: string
   routeFrom?: string
   routeTo?: string
   source: ReferralSource
@@ -30,9 +30,9 @@ export interface ReferralPlace {
 
 export interface NewReferral {
   towTruckId: number
-  locationSlug: string
-  locationName: string
-  locationType: ReferralPlace['type']
+  locationSlug?: string
+  locationName?: string
+  locationType?: ReferralPlace['type']
   source: ReferralSource
   orderAmount?: number
   routeFrom?: string

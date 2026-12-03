@@ -135,6 +135,16 @@ describe('CreateDispatchReferralDto', () => {
   const errors = (body: Record<string, unknown>) =>
     validateSync(plainToInstance(CreateDispatchReferralDto, body)).map((error) => error.property)
 
+  it('accepts a typed route instead of a place, but never neither', () => {
+    const noPlace = { towTruckId: DTO.towTruckId, source: DTO.source }
+    expect(errors({ ...noPlace, routeFrom: 'Կոմիտաս 5' })).toEqual([])
+    expect(errors(noPlace)).toContain('locationSlug')
+  })
+
+  it('takes the place whole or not at all', () => {
+    expect(errors({ ...DTO, locationName: undefined })).toContain('locationName')
+  })
+
   it('requires the source', () => {
     expect(errors({ ...DTO, source: undefined })).toContain('source')
   })

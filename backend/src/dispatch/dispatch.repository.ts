@@ -366,9 +366,9 @@ export class DispatchRepository {
 
   create(data: {
     towTruckId: number
-    locationSlug: string
-    locationName: string
-    locationType: string
+    locationSlug?: string
+    locationName?: string
+    locationType?: string
     adminUserId: number
     source: ReferralSource
     orderAmount?: number

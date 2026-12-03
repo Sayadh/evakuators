@@ -4,21 +4,18 @@ import type { AdminDriver } from '~/types/adminDriver'
 import type { Referral, ReferralSource } from '~/types/referral'
 import { referralPlace } from '~/utils/adminDriverFilters'
 import { extractErrorMessage } from '~/utils/errors'
-import { buildCityOptions, buildRegionOptions } from '~/utils/geography'
 import { parseOrderAmount } from '~/utils/referralCommission'
 import { referralMessage } from '~/utils/referralMessage'
 
 const props = defineProps<{
   driver: AdminDriver | null
-  /** The page's own filters — usually where the customer is */
+  /** The page's filters — filed as the referral's place when one is chosen */
   initialRegion: string
   initialPlace: string
 }>()
 
 const emit = defineEmits<{ close: [recorded: boolean] }>()
 
-const region = ref('')
-const place = ref('')
 const source = ref<ReferralSource | ''>('')
 const amount = ref('')
 const routeFrom = ref('')
@@ -27,19 +24,17 @@ const saved = ref<Referral | null>(null)
 const saving = ref(false)
 const error = ref('')
 
-const regionOptions = buildRegionOptions()
-const placeOptions = computed(() => buildCityOptions(region.value))
-const location = computed(() => referralPlace(region.value, place.value))
 const canSave = computed(
-  () => location.value !== null && source.value !== '' && (!amount.value.trim() || parseOrderAmount(amount.value) !== null),
+  () =>
+    routeFrom.value.trim() !== '' &&
+    source.value !== '' &&
+    (!amount.value.trim() || parseOrderAmount(amount.value) !== null),
 )
 
 watch(
   () => props.driver,
   (driver) => {
     if (!driver) return
-    region.value = props.initialRegion
-    place.value = props.initialPlace
     source.value = ''
     amount.value = ''
     routeFrom.value = ''
@@ -48,26 +43,21 @@ watch(
     error.value = ''
   },
 )
-function selectRegion(value: string): void {
-  region.value = value
-  place.value = ''
-}
 
 async function save(): Promise<void> {
-  if (!props.driver || !location.value || source.value === '' || saving.value) return
+  if (!props.driver || !canSave.value || source.value === '' || saving.value) return
   saving.value = true
   error.value = ''
   try {
+    const place = referralPlace(props.initialRegion, props.initialPlace)
     const orderAmount = parseOrderAmount(amount.value)
     saved.value = await referralsRepository.record({
       towTruckId: props.driver.id,
-      locationSlug: location.value.slug,
-      locationName: location.value.name,
-      locationType: location.value.type,
+      ...(place ? { locationSlug: place.slug, locationName: place.name, locationType: place.type } : {}),
       source: source.value,
-      ...(orderAmount ? { orderAmount } : {}),
-      ...(routeFrom.value.trim() ? { routeFrom: routeFrom.value.trim() } : {}),
+      routeFrom: routeFrom.value.trim(),
       ...(routeTo.value.trim() ? { routeTo: routeTo.value.trim() } : {}),
+      ...(orderAmount ? { orderAmount } : {}),
     })
   } catch (cause) {
     error.value = extractErrorMessage(cause, 'Գրանցել չհաջողվեց։')
@@ -94,22 +84,6 @@ async function save(): Promise<void> {
       <p class="referral-dialog__driver">
         <strong>{{ driver.companyName ?? driver.driverName }}</strong> · {{ driver.phone }}
       </p>
-      <div class="referral-dialog__place">
-        <AppSelect
-          :model-value="region"
-          :options="regionOptions"
-          label="Որտեղ է հաճախորդը"
-          placeholder="Ընտրեք մարզը"
-          @update:model-value="selectRegion"
-        />
-        <AppSelect
-          v-model="place"
-          :options="placeOptions"
-          label="Քաղաք կամ թաղամաս"
-          :placeholder="region ? 'Ամբողջ տարածքը' : 'Նախ ընտրեք մարզը'"
-          :disabled="!region"
-        />
-      </div>
       <ReferralTermsFields
         v-model:source="source"
         v-model:amount="amount"
@@ -132,12 +106,6 @@ async function save(): Promise<void> {
 
   &__driver {
     margin: 0;
-  }
-
-  &__place {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--space-2);
   }
 
   &__error {

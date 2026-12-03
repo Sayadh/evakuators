@@ -12,7 +12,9 @@ type MessageInput = Pick<Referral, 'locationName' | 'routeFrom' | 'routeTo' | 'o
 
 /** The text the operator sends the driver after a referral */
 export function referralMessage(referral: MessageInput): string {
-  const lines = [`Պատվեր ${SITE_NAME}-ից`, `Որտեղից՝ ${referral.routeFrom ?? referral.locationName}`]
+  const lines = [`Պատվեր ${SITE_NAME}-ից`]
+  const from = referral.routeFrom ?? referral.locationName
+  if (from) lines.push(`Որտեղից՝ ${from}`)
   if (referral.routeTo) lines.push(`Ուր՝ ${referral.routeTo}`)
 
   if (referral.orderAmount !== undefined && referral.commission !== undefined) {

@@ -1,5 +1,5 @@
 import { ReferralSource } from '@prisma/client'
-import { IsEnum, IsIn, IsInt, IsOptional, IsPositive, IsString, Length, Max } from 'class-validator'
+import { IsEnum, IsIn, IsInt, IsOptional, IsPositive, IsString, Length, Max, ValidateIf } from 'class-validator'
 import { REFERRAL_MAX_ORDER_AMD } from '../referral-commission'
 import type { DispatchLocationType } from '../dispatch-ranking'
 
@@ -49,16 +49,20 @@ export class CreateDispatchReferralDto {
   @IsPositive()
   towTruckId!: number
 
+  /** The place is all-or-nothing: give the three together, or none and a `routeFrom` */
+  @ValidateIf((dto: CreateDispatchReferralDto) => dto.locationSlug !== undefined || dto.routeFrom === undefined)
   @IsString()
   @Length(1, 100)
-  locationSlug!: string
+  locationSlug?: string
 
+  @ValidateIf((dto: CreateDispatchReferralDto) => dto.locationSlug !== undefined)
   @IsString()
   @Length(1, 200)
-  locationName!: string
+  locationName?: string
 
+  @ValidateIf((dto: CreateDispatchReferralDto) => dto.locationSlug !== undefined)
   @IsIn(DISPATCH_REFERRAL_LOCATION_TYPES, { message: 'Անհայտ տեղանքի տեսակ' })
-  locationType!: DispatchReferralLocationType
+  locationType?: DispatchReferralLocationType
 
   @IsEnum(ReferralSource, { message: 'Նշեք՝ կայքից է, թե ադմինից' })
   source!: ReferralSource

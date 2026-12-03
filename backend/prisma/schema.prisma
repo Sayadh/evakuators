@@ -1287,12 +1287,13 @@ model DispatchReferral {
   /// table (see docs/taxonomies.md): a renamed district must not silently
   /// rewrite last year's history, and a slug that is later retired must still
   /// read back as something a person recognises.
-  locationSlug String
-  locationName String
+  /// Null for a referral filed with only a typed route (all three together).
+  locationSlug String?
+  locationName String?
   /// `city` | `district` | `region` | `route`, or `coordinates` for a referral
   /// logged from the coordinate-search screen — a plain string for the same
   /// reason `planCode` is one: a taxonomy that lives outside the database.
-  locationType String
+  locationType String?
 
   /// Which admin dispatched it. One operator today; a question worth being
   /// able to answer the day there are two.

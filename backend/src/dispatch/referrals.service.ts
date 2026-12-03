@@ -13,7 +13,7 @@ export function toReferralApi(referral: ReferralWithDriver): ReferralApi {
     towTruckId: referral.towTruckId,
     driverName: referral.towTruck.companyName ?? referral.towTruck.driverName,
     driverPhone: referral.towTruck.phone,
-    locationName: referral.locationName,
+    ...(referral.locationName ? { locationName: referral.locationName } : {}),
     ...(referral.routeFrom ? { routeFrom: referral.routeFrom } : {}),
     ...(referral.routeTo ? { routeTo: referral.routeTo } : {}),
     source: referral.source,
@@ -41,7 +41,7 @@ export class ReferralsService {
     if (!created) throw new NotFoundException(`Էվակուատոր #${dto.towTruckId}-ը չի գտնվել`)
 
     this.logger.log(
-      `Referral #${created.id}: TowTruck #${dto.towTruckId}, ${dto.source}, ${dto.locationName}, ` +
+      `Referral #${created.id}: TowTruck #${dto.towTruckId}, ${dto.source}, ${dto.locationName ?? dto.routeFrom}, ` +
         `amount ${dto.orderAmount ?? '-'}, by admin #${adminUserId}`,
     )
     return toReferralApi((await this.dispatchRepository.findReferral(created.id))!)

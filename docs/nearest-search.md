@@ -432,6 +432,27 @@ release changes the schema.
 `ROUTE_MATRIX_API_KEY` is optional. Without it the page works and shows
 straight-line distances with no times.
 
+## Admin nearest-drivers search
+
+`/admin/nearest` → `POST /admin/nearest-drivers` (`live-dispatch/nest/admin-nearest.ts`,
+`AdminJwtGuard`, `no-store`). The operator pastes a customer's coordinates and
+gets up to `ADMIN_NEAREST_LIMIT` (15) drivers as the same cards as
+`/admin/drivers`, with «Փոխանցել պատվեր».
+
+- **Positions.** Base parkings come from `NearestRepository.findNearestCandidates`;
+  available app drivers with a usable GPS fix come from `PostgisLiveQuery` (the
+  public live search's query, so the availability rule is one copy). A live
+  position replaces that driver's base (`mergePositions`). If the live tables
+  cannot be read, everyone is measured from their base.
+- **Who.** The public rules minus the masking: active, not manipulator or
+  heavy-duty, unpaid drivers included (the admin sees real numbers).
+- **Distance.** One ORS matrix call for the 15, from the same global daily
+  budget as the public search (`RouteQuotaService`); ranked by drive time, then
+  straight line (`rankNearest`). Without ORS the list is straight-line and says so.
+- Lives in live-dispatch because it reads the app's tables; `AdminModule`
+  exports `AdminDriversService` for the cards. Nothing outside live-dispatch
+  imports it.
+
 ## What is deliberately not here
 
 - **No embedded map.** An interactive picker needs the Google Maps JavaScript

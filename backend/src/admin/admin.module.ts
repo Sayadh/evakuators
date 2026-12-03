@@ -37,5 +37,7 @@ import { ReferralsModule } from '../referrals/referrals.module'
   ],
   controllers: [AdminController, AdminDriversController],
   providers: [AdminService, AdminDriversService],
+  // For the nearest-drivers search in live-dispatch, which needs app positions this module cannot read.
+  exports: [AdminDriversService],
 })
 export class AdminModule {}

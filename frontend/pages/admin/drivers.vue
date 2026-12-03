@@ -122,6 +122,7 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
       <header class="drivers-page__header">
         <h1>Վարորդներ</h1>
         <nav class="drivers-page__nav">
+          <NuxtLink to="/admin/nearest">Մոտակա վարորդներ</NuxtLink>
           <NuxtLink to="/admin/referrals">Փոխանցված պատվերներ</NuxtLink>
           <NuxtLink to="/admin">← Ադմին վահանակ</NuxtLink>
         </nav>

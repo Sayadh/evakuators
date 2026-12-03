@@ -119,6 +119,17 @@ export class AdminDriversService {
     return { items, counts, truncated: matching > items.length }
   }
 
+  /** The same cards for a known set of drivers, keyed by id — the nearest-drivers search ranks them itself */
+  async byIds(ids: number[]): Promise<Map<number, AdminDriverApi>> {
+    const now = new Date()
+    const [rows, statuses, debts] = await Promise.all([
+      this.towTrucksRepository.findDriversForAdminByIds(ids),
+      this.appStatuses(ids),
+      this.referralsRepository.unpaidCommissionByTowTruck(ids),
+    ])
+    return new Map(rows.map((row) => [row.id, toAdminDriverApi(row, now, statuses.get(row.id), debts.get(row.id))]))
+  }
+
   /** Never fails the list: without live dispatch the cards simply carry no status */
   private async appStatuses(ids: number[]): Promise<Map<number, AppStatus>> {
     if (ids.length === 0 || !appStatusEnabled()) return new Map()

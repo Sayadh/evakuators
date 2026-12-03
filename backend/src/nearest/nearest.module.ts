@@ -19,10 +19,9 @@ import { NearestService } from './nearest.service'
   imports: [TowTrucksModule, RoutingModule],
   controllers: [NearestController],
   providers: [NearestService, NearestRepository, NearestCacheService],
-  // Exported for the live-dispatch public search, which shows these
-  // base-parking results as its clearly-labelled FALLBACK section. The
-  // dependency stays one-directional: this module imports nothing from
-  // live-dispatch.
-  exports: [NearestService],
+  // Exported for live-dispatch: the public search shows these base-parking
+  // results as its FALLBACK section, and the admin nearest-drivers search reads
+  // the raw candidates. This module imports nothing from live-dispatch.
+  exports: [NearestService, NearestRepository],
 })
 export class NearestModule {}

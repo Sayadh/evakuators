@@ -1394,6 +1394,7 @@ async function rejectReview(review: AdminReview): Promise<void> {
         <!-- First, because it is the only one used while a customer is on the
              phone — the other links are desk work that can wait. -->
         <NuxtLink to="/admin/drivers" class="admin-page__nav-link">Վարորդներ</NuxtLink>
+        <NuxtLink to="/admin/nearest" class="admin-page__nav-link">Մոտակա վարորդներ</NuxtLink>
         <NuxtLink to="/admin/referrals" class="admin-page__nav-link">Փոխանցված պատվերներ</NuxtLink>
         <NuxtLink to="/admin/orders" class="admin-page__nav-link">Պատվերներ</NuxtLink>
         <NuxtLink to="/admin/payments" class="admin-page__nav-link">Վճարումներ</NuxtLink>

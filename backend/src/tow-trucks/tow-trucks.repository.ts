@@ -404,6 +404,11 @@ export class TowTrucksRepository {
     })
   }
 
+  findDriversForAdminByIds(ids: number[]): Promise<AdminDriverRow[]> {
+    if (ids.length === 0) return Promise.resolve([])
+    return this.prisma.towTruck.findMany({ where: { id: { in: ids } }, select: ADMIN_DRIVER_SELECT })
+  }
+
   /** Totals for the filter chips — the same filters with the contact one left out */
   async countDriversForAdmin(
     filters: AdminDriverFilters,

@@ -36,6 +36,9 @@ import { DriverAppSiteProfileGuard } from './site-profile.guard'
 import { WalletPayLinks, WalletPaymentsRegistrar } from './wallet-payments'
 import { IdramModule } from '../../idram/idram.module'
 import { SiteListingModule } from '../../site-listing/site-listing.module'
+import { AdminModule } from '../../admin/admin.module'
+import { RoutingModule } from '../../routing/routing.module'
+import { AdminNearestController, AdminNearestService } from './admin-nearest'
 
 @Injectable()
 export class NearbyLiveProvider {
@@ -191,14 +194,18 @@ const OPS_WATCH_EVERY_MS = 60_000
     IdramModule,
     // "I want to be on the website too" from the app's profile (2026-11-12)
     SiteListingModule,
+    // The admin nearest-drivers search: the call-list cards and the shared ORS budget
+    AdminModule,
+    RoutingModule,
   ],
-  controllers: [DriverAppController, OpsDispatchController, NearbyLiveController],
+  controllers: [DriverAppController, OpsDispatchController, NearbyLiveController, AdminNearestController],
   providers: [
     LiveDispatchRuntimeHolder,
     DriverAppGuard,
     DriverAppSiteProfileGuard,
     OpsGuard,
     NearbyLiveProvider,
+    AdminNearestService,
     RealtimeGatewayHost,
     OpsWatchHost,
     WalletPaymentsRegistrar,

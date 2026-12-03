@@ -36,6 +36,7 @@ const manageHref = computed(() => `/admin?search=${encodeURIComponent(props.driv
       </span>
     </header>
 
+    <slot />
     <p class="driver-card__line">{{ vehicleLine }}</p>
 
     <p class="driver-card__line driver-card__place">

@@ -1,6 +1,7 @@
 import { ReferralSource } from '@prisma/client'
 import { IsEnum, IsIn, IsInt, IsOptional, IsPositive, IsString, Length, Max, ValidateIf } from 'class-validator'
-import { REFERRAL_MAX_ORDER_AMD } from '../referral-commission'
+
+export const REFERRAL_MAX_ORDER_AMD = 10_000_000
 
 export const REFERRAL_LOCATION_TYPES = ['city', 'district', 'region', 'route'] as const
 export type ReferralLocationType = (typeof REFERRAL_LOCATION_TYPES)[number]

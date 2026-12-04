@@ -6,24 +6,26 @@ import { validateSync } from 'class-validator'
 import { describe, expect, it, vi } from 'vitest'
 import { AdminJwtGuard } from '../src/admin-auth/admin-jwt.guard'
 import { CreateReferralDto } from '../src/referrals/dto/create-referral.dto'
-import { referralCommission } from '../src/referrals/referral-commission'
+import { commissionFor, DEFAULT_COMMISSION_RULE } from '../src/commission/commission-rule'
 import { REFERRAL_EXPORT_HEADER, referralExportRows } from '../src/referrals/referral-export.rows'
 import { ReferralsController } from '../src/referrals/referrals.controller'
 import { ReferralsRepository } from '../src/referrals/referrals.repository'
 import { ReferralsService } from '../src/referrals/referrals.service'
 
-describe('referralCommission', () => {
+describe('the shared commission rule', () => {
+  const fee = (amount: number) => commissionFor(amount, DEFAULT_COMMISSION_RULE)
+
   it('is a flat 1 000 ֏ up to and including 14 000 ֏, whatever the amount', () => {
-    expect(referralCommission(3000)).toBe(1000)
-    expect(referralCommission(5000)).toBe(1000)
-    expect(referralCommission(14000)).toBe(1000)
+    expect(fee(3000)).toBe(1000)
+    expect(fee(5000)).toBe(1000)
+    expect(fee(14000)).toBe(1000)
   })
 
-  it('is 8% of the whole amount above 14 000 ֏, rounded to 100 ֏', () => {
-    expect(referralCommission(15500)).toBe(1200) // 1 240
-    expect(referralCommission(16000)).toBe(1300) // 1 280
-    expect(referralCommission(25000)).toBe(2000)
-    expect(referralCommission(100000)).toBe(8000)
+  it('is 8% of the whole amount above 14 000 ֏, rounded to 100 ֏, with no cap', () => {
+    expect(fee(15500)).toBe(1200) // 1 240
+    expect(fee(16000)).toBe(1300) // 1 280
+    expect(fee(25000)).toBe(2000)
+    expect(fee(100000)).toBe(8000)
   })
 })
 
@@ -53,13 +55,15 @@ const DTO = {
   source: 'SITE',
 } as const
 
+const COMMISSION = { rule: async () => DEFAULT_COMMISSION_RULE } as never
+
 describe('ReferralsService', () => {
   it('stores the commission with the amount when the amount is known up front', async () => {
     const create = vi.fn(async () => ({ id: 9 }))
     const service = new ReferralsService({
       create,
       find: vi.fn(async () => referralRow({ orderAmount: 20000, commission: 1600 })),
-    } as never)
+    } as never, COMMISSION)
 
     const result = await service.record({ ...DTO, orderAmount: 20000 }, 1)
 
@@ -72,7 +76,7 @@ describe('ReferralsService', () => {
     const service = new ReferralsService({
       create,
       find: vi.fn(async () => referralRow({ routeFrom: 'Կոմիտաս 5', routeTo: 'Աբովյան' })),
-    } as never)
+    } as never, COMMISSION)
     const result = await service.record({ ...DTO, routeFrom: 'Կոմիտաս 5', routeTo: 'Աբովյան' }, 1)
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ routeFrom: 'Կոմիտաս 5', routeTo: 'Աբովյան' }))
     expect(result).toMatchObject({ routeFrom: 'Կոմիտաս 5', routeTo: 'Աբովյան' })
@@ -80,7 +84,7 @@ describe('ReferralsService', () => {
 
   it('stores no commission while the amount is unknown', async () => {
     const create = vi.fn(async () => ({ id: 9 }))
-    const service = new ReferralsService({ create, find: vi.fn(async () => referralRow()) } as never)
+    const service = new ReferralsService({ create, find: vi.fn(async () => referralRow()) } as never, COMMISSION)
     const result = await service.record(DTO, 1)
     expect(create).toHaveBeenCalledWith(expect.not.objectContaining({ commission: expect.anything() }))
     expect(result).not.toHaveProperty('commission')
@@ -88,7 +92,7 @@ describe('ReferralsService', () => {
 
   it('computes the commission when the amount is entered later', async () => {
     const setAmount = vi.fn(async () => referralRow({ orderAmount: 9000, commission: 1000 }))
-    const service = new ReferralsService({ setAmount } as never)
+    const service = new ReferralsService({ setAmount } as never, COMMISSION)
     await service.setAmount(9, 9000)
     expect(setAmount).toHaveBeenCalledWith(9, 9000, 1000)
   })
@@ -97,7 +101,7 @@ describe('ReferralsService', () => {
     const service = new ReferralsService({
       setAmount: vi.fn(async () => null),
       find: vi.fn(async () => referralRow()),
-    } as never)
+    } as never, COMMISSION)
     await expect(service.setAmount(9, 9000)).rejects.toBeInstanceOf(ConflictException)
   })
 
@@ -105,15 +109,21 @@ describe('ReferralsService', () => {
     const service = new ReferralsService({
       setPaid: vi.fn(async () => null),
       find: vi.fn(async () => referralRow()),
-    } as never)
+    } as never, COMMISSION)
     await expect(service.setPaid(9, true)).rejects.toBeInstanceOf(ConflictException)
+  })
+
+  it('quotes the commission with its percent only in the percent band', async () => {
+    const service = new ReferralsService({} as never, COMMISSION)
+    expect(await service.quote(9000)).toEqual({ commission: 1000 })
+    expect(await service.quote(20000)).toEqual({ commission: 1600, commissionPercent: 8 })
   })
 
   it('answers 404 for an unknown referral', async () => {
     const service = new ReferralsService({
       setPaid: vi.fn(async () => null),
       find: vi.fn(async () => null),
-    } as never)
+    } as never, COMMISSION)
     await expect(service.setPaid(404, true)).rejects.toBeInstanceOf(NotFoundException)
   })
 })

@@ -434,7 +434,7 @@ Written when the operator presses «Ուղղորդել» on `/admin/drivers`
   `ADMIN` when the operator chose the driver.
 - **`orderAmount` and `commission` are written together** (CHECK): the
   commission is computed when the amount is entered
-  (`referrals/referral-commission.ts`) and kept, so a later rule change does
+  (the shared rule, `commission/commission-rule.ts`) and kept, so a later rule change does
   not rewrite history. `commissionPaidAt` can only be set once a commission
   exists (CHECK).
 - **The place is optional and all-or-nothing** (CHECK): `locationSlug` +

@@ -1,10 +1,8 @@
 import type {
-  DeactivationReason,
   PaymentKind,
   PromotionScope,
   SubscriptionPaymentStatus,
 } from '@prisma/client'
-import type { PaymentStatus } from './subscription-status'
 import type { SubscriptionPlanCode } from './subscription-plans'
 
 /** One plan as the driver's dashboard receives it — `id` is the plan code, see subscription-plans.ts */
@@ -90,55 +88,16 @@ export interface AdminPendingPaymentApi {
 /** What «Հաստատել» answers with — the row it ticked off, either kind */
 export type AdminReviewedPaymentApi = Omit<AdminPendingPaymentApi, 'driver'>
 
-/**
- * Where the signed-in driver's own subscription stands — what the dashboard
- * decides its gate from.
- *
- * Read on every dashboard load rather than carried in the login response like
- * `mustChangePassword`: a session outlives a subscription, so a copy taken at
- * login is stale by definition. Same reasoning, and same shape of fix, as
- * `GET /my/tow-truck/privacy-consent` being the authoritative answer over
- * `DriverSession.requiresPrivacyConsent`.
- */
+/** `GET /my/subscription-payments/status` — what the dashboard's payments block needs */
 export interface MySubscriptionStatusApi {
-  status: PaymentStatus
-  /** ISO datetime — how far this driver is covered. Undefined = never confirmed. */
-  paidUntil?: string
-  /** Whole days until `paidUntil`, floored, never negative. 0 once it has passed. */
-  daysLeft: number
-  /**
-   * True when the dashboard must show nothing but the payment block — see
-   * `isLockedOut`. Always false while `paymentsEnabled` is false.
-   */
-  locked: boolean
-  /**
-   * Whether this deployment can take payments at all, and therefore whether
-   * the driver is shown a payment block and held to a paywall.
-   *
-   * False means no merchant credentials are set (`IDRAM_REC_ACCOUNT` /
-   * `IDRAM_SECRET_KEY` blank). The subscription API, the provider callback and
-   * the admin queue are all live in that state — what is off is everything the
-   * DRIVER would see, because asking someone to pay through a gateway that
-   * cannot be reached is worse than asking nothing. Carried to the browser
-   * rather than baked into the frontend build so that switching it on is an
-   * env change plus a restart, not a redeploy of both apps.
-   */
-  paymentsEnabled: boolean
   /** Whether the site shows the driver's own phone — a PAID period running now */
   contactVisible: boolean
-  /**
-   * Whether this driver is still listed on the site, and why not.
-   *
-   * Carried here rather than read from `GET /my/tow-truck`, which refuses a
-   * deactivated driver outright (`MyTowTruckService.getMine`) — that refusal
-   * is the security boundary and stays exactly as it is, so the dashboard
-   * needs somewhere else to learn WHY it cannot load a profile.
-   *
-   * Only `UNPAID` is ever seen here: any other deactivation is refused at
-   * login, so that driver never holds a token to ask with.
-   */
-  isActive: boolean
-  deactivationReason?: DeactivationReason
+  /** ISO datetime — end of the paid period. Undefined = never paid. */
+  paidUntil?: string
+  /** Whole days until `paidUntil`, floored, never negative */
+  daysLeft: number
+  /** Whether this deployment can take payments (Idram credentials set) */
+  paymentsEnabled: boolean
 }
 
 /**

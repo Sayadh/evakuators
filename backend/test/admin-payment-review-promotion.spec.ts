@@ -91,7 +91,6 @@ describe('«Հաստատել» on a placement', () => {
     const service = new AdminSubscriptionsService(
       { findById: vi.fn(async () => row), markReviewed } as unknown as SubscriptionsRepository,
       {} as unknown as TowTrucksRepository,
-      { afterPayment: async () => {} } as never,
     )
     return { service, markReviewed }
   }

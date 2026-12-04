@@ -7,7 +7,7 @@ import {
   validateServiceAreaSelection,
   type CoverageMode,
 } from '~/constants/serviceAreaLimits'
-import { CONTACT_PHONE, SITE_NAME } from '~/constants/site'
+import { SITE_NAME } from '~/constants/site'
 import {
   asksDoubleDeck,
   asksTowHitch,
@@ -37,9 +37,9 @@ import type { TowTruck } from '~/types/towTruck'
 import { formatCoordinates, type Coordinates } from '~/utils/coordinates'
 import type { MySubscriptionStatus } from '~/types/subscription'
 import { extractErrorMessage } from '~/utils/errors'
-import { formatDateLong, formatDateNumeric } from '~/utils/formatters'
+import { formatDateNumeric } from '~/utils/formatters'
 import { formatProfileValue, profileFieldLabel } from '~/utils/profileChangeLabels'
-import { armenianPhoneInputValue, getPhoneHref } from '~/utils/formatPhone'
+import { armenianPhoneInputValue } from '~/utils/formatPhone'
 import {
   findCityLocation,
   findServiceZoneLocation,
@@ -527,70 +527,13 @@ function fillFormFromTruck(data: TowTruck): void {
   })
 }
 
-/**
- * The subscription gate.
- *
- * Two states this page reacts to, both decided by the backend rather than by
- * comparing dates here — `SubscriptionActiveGuard` enforces the same rule on
- * the API, and a second copy of it in the browser is how the two end up
- * disagreeing about whether a driver may edit their profile.
- *
- * - `locked` replaces the entire dashboard with the payment block. Structural,
- *   like the password gate above it: there is nothing behind it to tab into.
- * - `due-soon` shows the reminder dialog below, and leaves everything usable.
- *
- * A driver who has never been billed is neither (see `isLockedOut` on the
- * backend), so nothing here changes for them.
- */
+/** The payments block's status. Null when the read failed: the block is then simply not shown. */
 const subscription = ref<MySubscriptionStatus | null>(null)
-const paymentReminderOpen = ref(false)
-
-/**
- * One dialog, three moments — each a different thing to say, and the last one
- * is a different thing to say it ABOUT: by then the profile is already off the
- * site, so a warning about what will happen would be describing the past.
- */
-type PaymentMoment = 'due-soon' | 'overdue' | 'deactivated'
-
-const paymentMoment = computed<PaymentMoment | null>(() => {
-  const status = subscription.value
-  if (!status) return null
-  // Deactivation is not a billing moment: an admin took this page off the site
-  // and the driver is told so whether or not a gateway exists to pay through.
-  if (!status.isActive) return 'deactivated'
-  // The two money moments say "pay", so neither is said while there is nothing
-  // to pay with — `locked` is already false in that state, `due-soon` is not.
-  if (!status.paymentsEnabled) return null
-  if (status.locked) return 'overdue'
-  return status.status === 'due-soon' ? 'due-soon' : null
-})
-
-const PAYMENT_MOMENT_TITLE: Record<PaymentMoment, string> = {
-  'due-soon': 'Վճարման ժամկետը մոտենում է',
-  overdue: 'Վճարման ժամկետը սպառվել է',
-  deactivated: 'Ձեր էջն ապաակտիվացված է',
-}
 
 async function loadSubscription(): Promise<void> {
   try {
     subscription.value = await mySubscriptionsRepository.getStatus()
-    // Every visit, in both states, not once-and-remembered: before the lapse
-    // this is the last thing standing between a driver and a locked dashboard,
-    // and after it, it is the only place the consequence is spelled out. A
-    // dismissal they made four days ago is not a reason to stop telling them.
-    //
-    // Never at the same time as the consent dialog, though. Both teleport to
-    // `body` at the same z-index, so the mandatory one covers this one
-    // completely — its «Հասկացա» unreachable — and closing the consent dialog
-    // then resets the shared `body.overflow` while this one is still open,
-    // leaving the page scrolling behind a fixed overlay. Consent is mandatory
-    // and comes first; this is shown on the next load, which for a driver in
-    // either payment state is minutes away.
-    paymentReminderOpen.value = paymentMoment.value !== null && !requiresConsent.value
   } catch {
-    // Never surfaced, and deliberately fails OPEN: if this read breaks, the
-    // dashboard behaves exactly as it did before any of this existed rather
-    // than locking a paid-up driver out over a failed request.
     subscription.value = null
   }
 }
@@ -599,25 +542,9 @@ async function load(): Promise<void> {
   loading.value = true
   loadError.value = ''
   try {
-    // `allSettled`, not `all`, and that is not a style choice.
-    //
-    // `getMine()` is refused with 403 for a DEACTIVATED driver by design
-    // (`MyTowTruckService.getMine`). `Promise.all` rejects the moment it does,
-    // WITHOUT waiting for the status read — so `loading` would go false with
-    // `subscription` still null, the gate below (which needs it) could not
-    // render, and the error branch would win. That is exactly the failure the
-    // branch ordering was changed to fix, reintroduced one line earlier.
-    //
-    // Both settle here, so by the time anything renders the gate has its
-    // answer. `loadSubscription` never rejects — it has its own catch — so
-    // only the profile's rejection is re-thrown.
-    const [profile] = await Promise.allSettled([
-      myTowTruckRepository.getMine(),
-      loadSubscription(),
-    ])
-    if (profile.status === 'rejected') throw profile.reason
-    truck.value = profile.value
-    fillFormFromTruck(profile.value)
+    const [profile] = await Promise.all([myTowTruckRepository.getMine(), loadSubscription()])
+    truck.value = profile
+    fillFormFromTruck(profile)
   } catch (error) {
     loadError.value = extractErrorMessage(error, 'Պրոֆիլը բեռնել չհաջողվեց։ Կրկին մուտք գործեք։')
   } finally {
@@ -1104,65 +1031,6 @@ async function logout(): Promise<void> {
 
     <LoadingSkeleton v-else-if="loading" variant="text" :count="5" />
 
-    <!-- The whole dashboard, replaced by the one thing a driver whose
-         subscription lapsed can still do. Rendered INSTEAD of the page rather
-         than over it — same reasoning as the password gate above: there is
-         nothing behind to tab into and no dialog to dismiss. The API refuses
-         the same driver's writes (SubscriptionActiveGuard), so this is the
-         visible half of a real lock, not a suggestion.
-
-         BEFORE `loadError`, and that order is load-bearing rather than
-         stylistic. A DEACTIVATED driver's `GET /my/tow-truck` is refused with
-         403 by design (`MyTowTruckService.getMine` — that refusal is the
-         security boundary and stays), so `load()` always ends in `loadError`
-         for exactly the driver this gate exists for. With the error branch
-         first, they were shown «Պրոֆիլը բեռնել չհաջողվեց» and nothing else —
-         no explanation, and no way to pay their way back on. A failed profile
-         read is not news to someone we have already been told is locked out;
-         `getMyStatus` answered, and its answer is the whole page for them. -->
-    <section v-else-if="subscription?.locked" class="dashboard-payment-gate">
-      <template v-if="paymentMoment === 'deactivated'">
-        <h2>Ձեր էջն ապաակտիվացված է</h2>
-        <!-- Two different people arrive here. Someone whose subscription has
-             actually run out can pay their way back on, and is told so. But an
-             admin can deactivate a driver whose coverage is still running —
-             and telling THEM "pay and the page comes back" is a dead end:
-             `createPayment` answers 409 while they are covered, so the plan
-             cards below would be disabled with «Ձեր բաժանորդագրությունն ակտիվ
-             է» printed above them. Nothing they could do would help. For them
-             the phone number is the whole answer. -->
-        <p v-if="subscription.status === 'paid'">
-          Ձեր բաժանորդագրությունն ակտիվ է<template v-if="subscription.paidUntil">
-            մինչև <strong>{{ formatDateLong(subscription.paidUntil) }}</strong></template>,
-          սակայն էջը հանված է կայքից։ Խնդրում ենք կապ հաստատել մեզ հետ։
-        </p>
-        <p v-else>Վճարումը կատարելուց հետո էջը կվերականգնվի։</p>
-      </template>
-      <template v-else>
-        <h2>Ձեր բաժանորդագրության ժամկետը սպառվել է</h2>
-        <p>
-          Էջի կառավարումը կրկին կբացվի վճարումը հաստատվելուց հետո։ Ձեր պրոֆիլը կայքում
-          դեռ մնում է տեղում։
-        </p>
-      </template>
-      <p class="dashboard-payment-gate__contact">
-        Հարցերի դեպքում՝
-        <a :href="getPhoneHref(CONTACT_PHONE)">{{ CONTACT_PHONE }}</a>
-      </p>
-      <!-- Hidden in the two cases where a plan card could only refuse: no
-           gateway configured, and a driver who is already covered (deactivated
-           for something a payment does not answer — see above). The phone
-           number is the whole answer in both. -->
-      <SubscriptionPayments
-        v-if="subscription.paymentsEnabled && subscription.status !== 'paid'"
-        :status="subscription.status"
-        :paid-until="subscription.paidUntil"
-        :contact-visible="subscription.contactVisible"
-      />
-    </section>
-
-    <!-- Reached only by a driver who is NOT locked, so the profile failing to
-         load really is the unexpected thing it says it is. -->
     <p v-else-if="loadError" class="dashboard-error">{{ loadError }}</p>
 
     <template v-else-if="truck">
@@ -1214,10 +1082,8 @@ async function logout(): Promise<void> {
            has no other entry point in the app. Still collapsed like every
            other section — the plans render when it is opened.
 
-           Hidden entirely until the backend has a payment gateway
-           (`paymentsEnabled`): before then every plan card leads to a Վճարել
-           that cannot go anywhere, which is worse than showing nothing. The
-           same flag is what keeps the paywall and the reminder dialog off. -->
+           Hidden until the backend has a payment gateway (`paymentsEnabled`):
+           a Վճարել that cannot go anywhere is worse than showing nothing. -->
       <!-- Opens by itself while the driver's number is hidden. -->
       <details
         v-if="subscription?.paymentsEnabled"
@@ -1232,9 +1098,8 @@ async function logout(): Promise<void> {
             վճարման ձեր էջը մնում է կայքում, բայց այցելուներին ցույց է տրվում հարթակի համարը։
           </p>
           <SubscriptionPayments
-            :status="subscription?.status"
-            :paid-until="subscription?.paidUntil"
-            :contact-visible="subscription?.contactVisible"
+            :paid-until="subscription.paidUntil"
+            :contact-visible="subscription.contactVisible"
           />
         </div>
       </details>
@@ -1718,61 +1583,6 @@ async function logout(): Promise<void> {
          showing. `mandatory`, unlike the registration page's copy: cancelling
          here signs the driver out, so a stray backdrop click must not be able
          to trigger it. -->
-    <!-- Outside the `v-if` chain, like the consent dialog below: it belongs to
-         whichever branch is showing. Dismissible, unlike that one — the
-         subscription has not lapsed yet, and a driver in this window is still
-         free to work. -->
-    <AppModal v-model="paymentReminderOpen" :title="paymentMoment ? PAYMENT_MOMENT_TITLE[paymentMoment] : ''">
-      <div class="dashboard-payment-reminder">
-        <!-- The number first, before the explanation: whatever the message
-             says, "who do I call about this" is the question a driver reading
-             it actually has. -->
-        <p class="dashboard-payment-reminder__contact">
-          <AppIcon name="phone" :size="16" />
-          <a :href="getPhoneHref(CONTACT_PHONE)">{{ CONTACT_PHONE }}</a>
-        </p>
-
-        <template v-if="paymentMoment === 'deactivated'">
-          <p>
-            Դուք չեք կատարել վճարումը, և Ձեր էջն ապաակտիվացվել է կայքից։
-          </p>
-          <p>Խնդրում ենք կատարել վճարումը՝ էջը վերականգնելու համար։</p>
-        </template>
-
-        <template v-else-if="paymentMoment === 'overdue'">
-          <p v-if="subscription?.paidUntil">
-            Ձեր վճարման օրը՝ <strong>{{ formatDateLong(subscription.paidUntil) }}</strong> — արդեն
-            անցել է։
-          </p>
-          <p>Խնդրում ենք վճարել։ Հակառակ դեպքում Ձեր պրոֆիլը կհանվի կայքից։</p>
-        </template>
-
-        <template v-else>
-          <p v-if="subscription?.paidUntil">
-            Ձեր վճարման օրը՝ <strong>{{ formatDateLong(subscription.paidUntil) }}</strong>։
-            <!-- `daysLeft` is floored, so the last day of a subscription reads
-                 as 0 while there are still hours on it. «Մնացել է 0 օր»
-                 contradicts itself — either the time is up or it is not — so
-                 the final day says so in words instead of counting to zero. -->
-            <template v-if="subscription.daysLeft > 0">
-              Մնացել է {{ subscription.daysLeft }} օր։
-            </template>
-            <template v-else>Այսօր վերջին օրն է։</template>
-          </p>
-          <p>
-            Խնդրում ենք վճարել մինչև այդ օրը։ Հակառակ դեպքում Ձեր էջի կառավարումը կկասեցվի,
-            և կկարողանաք միայն վճարել։
-          </p>
-        </template>
-
-        <!-- Dismissible in every state, including the locked ones: what is
-             behind it is already nothing but the payment block, so trapping a
-             driver in a dialog would stop them reaching the very thing it is
-             telling them to do. -->
-        <AppButton block @click="paymentReminderOpen = false">Հասկացա</AppButton>
-      </div>
-    </AppModal>
-
     <PrivacyConsentDialog
       v-model="requiresConsent"
       mandatory
@@ -1965,44 +1775,6 @@ details[open] .dashboard-summary::after {
   h2 {
     margin: 0 0 var(--space-4);
     font-size: 1.2rem;
-  }
-}
-
-/* The lock a lapsed or deactivated driver meets instead of the dashboard.
- *
- * Same card as the two gates above it, deliberately: all three replace the page
- * with one short explanation, and a driver who hits two of them in a row should
- * not feel like they changed apps. Wider than 480px because this one can carry
- * the payment block, which needs room for two plan cards side by side. */
-.dashboard-payment-gate {
-  max-width: 640px;
-  margin-top: var(--space-5);
-  padding: var(--space-6);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-sm);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-
-  h2 {
-    margin: 0;
-    font-size: 1.2rem;
-  }
-
-  p {
-    margin: 0;
-    color: var(--color-text-secondary);
-    line-height: 1.6;
-  }
-
-  &__contact {
-    font-weight: 600;
-
-    a {
-      color: var(--color-primary);
-    }
   }
 }
 

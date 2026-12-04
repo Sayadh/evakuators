@@ -83,25 +83,6 @@ enum FreeRouteStatus {
   FINISHED
 }
 
-/// Why an admin took a driver off the site.
-///
-/// Two values and not free text, because this is not a note an admin writes to
-/// themselves — it decides what the DRIVER is then shown and whether they can
-/// get back in at all (see DriverAuthService.login):
-/// - UNPAID is recoverable by the driver alone. They can still sign in, and
-///   their dashboard becomes the payment block plus an explanation.
-/// - OTHER is not. Sign-in is refused outright with the contact number, since
-///   whatever the reason was, only a person can undo it.
-///
-/// Null means the driver is active, or was deactivated before this column
-/// existed — both read as "no reason recorded", and login treats an
-/// unexplained deactivation as OTHER: refusing is the safe direction when we
-/// cannot tell whether someone was banned.
-enum DeactivationReason {
-  UNPAID
-  OTHER
-}
-
 /// Where a driver's subscription payment stands.
 ///
 /// Only PENDING is reachable today: pressing «Վճարել» records the driver's
@@ -386,12 +367,8 @@ model TowTruck {
   priceNightSurchargePercent Int?
   priceExtraLoading          Int?
 
+  /// False = taken off the site by an admin: the driver can no longer sign in to the website
   isActive           Boolean             @default(true)
-  /// Set when `isActive` goes false, cleared when it goes back true — so it is
-  /// only ever readable for a driver who is actually deactivated right now,
-  /// and a reactivated driver carries no stale explanation. See
-  /// AdminService.setTowTruckActive and DeactivationReason.
-  deactivationReason DeactivationReason?
   /// Hidden from the site because the driver signed up in the app and has not
   /// been published yet (see SiteListingRequest) — NOT an admin deactivation.
   appOnly            Boolean             @default(false)

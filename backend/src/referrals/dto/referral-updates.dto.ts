@@ -1,6 +1,6 @@
 import { Transform } from 'class-transformer'
 import { IsBoolean, IsIn, IsInt, IsOptional, IsPositive, IsString, Max, MaxLength } from 'class-validator'
-import { REFERRAL_MAX_ORDER_AMD } from '../referral-commission'
+import { REFERRAL_MAX_ORDER_AMD } from './create-referral.dto'
 
 export const REFERRAL_STATUSES = ['no-amount', 'unpaid', 'paid'] as const
 export type ReferralStatus = (typeof REFERRAL_STATUSES)[number]
@@ -27,6 +27,14 @@ export class SetReferralAmountDto {
   @IsPositive()
   @Max(REFERRAL_MAX_ORDER_AMD)
   orderAmount!: number
+}
+
+export class CommissionQuoteQuery {
+  @Transform(({ value }: { value: string }): number => Number(value))
+  @IsInt()
+  @IsPositive()
+  @Max(REFERRAL_MAX_ORDER_AMD)
+  amount!: number
 }
 
 export class SetReferralPaidDto {

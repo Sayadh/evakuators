@@ -37,7 +37,7 @@ const LABELS: Record<string, string> = {
   routingDailyElementBudget: 'Routing-ի օրական element-ների բյուջե',
   walletBillingEnabled: 'Վարորդի հաշվից միջնորդավճար (1 = միացված, 0 = անջատված)',
   walletFeeFreeMaxPriceAmd: 'Անվճար պատվեր՝ մինչև այս գինը ներառյալ (֏, 0 = չկա)',
-  walletFeeBaseAmd: 'Միջնորդավճար՝ հիմնական (֏)',
+  walletFeeBaseAmd: 'Միջնորդավճար՝ հիմնական (֏) — նույն կանոնը՝ հավելվածի և կայքից փոխանցված պատվերների համար',
   walletReferralSharePercent: 'Փոխանցված պատվեր․ փոխանցող վարորդի բաժինը միջնորդավճարից (%, մնացածը՝ մեզ)',
   walletFeeBaseMaxPriceAmd: 'Հիմնական միջնորդավճարը՝ մինչև այս գինը (֏)',
   walletFeePercent: 'Դրանից վեր՝ ամբողջ գնի այսքան տոկոս (%)',

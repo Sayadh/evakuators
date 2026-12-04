@@ -27,7 +27,7 @@ import { SettingsRepository } from './platform/settings.repository'
 import type { SqlDatabase } from './platform/sql'
 import { createRoutingProvider, FakeRoutingProvider } from './routing/providers'
 import { GuardedRouting, type RoutingProvider } from './routing/routing-provider'
-import { ROUTE_ORS_DISPATCH_DAILY_SHARE } from '../routing/routing.constants'
+import { dispatchDailyShare } from '../routing/routing.constants'
 
 import { loadAlertForText, opsAlertText, TelegramOpsChannel, type OpsChannel } from './notify/ops-telegram'
 import { PreOrdersRepository } from './pre-orders/pre-orders'
@@ -94,7 +94,7 @@ export function readLiveDispatchConfig(env: NodeJS.ProcessEnv): LiveDispatchConf
     routingDailyRequests: env.DISPATCH_ROUTING_DAILY_REQUESTS
       ? Number(env.DISPATCH_ROUTING_DAILY_REQUESTS)
       : (env.DISPATCH_ROUTING_PROVIDER ?? 'fake') === 'ors'
-        ? ROUTE_ORS_DISPATCH_DAILY_SHARE
+        ? dispatchDailyShare(env)
         : null,
     pushProvider,
     fcmServiceAccount,

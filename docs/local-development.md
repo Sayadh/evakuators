@@ -253,13 +253,12 @@ is public):
 ```bash
 IDRAM_REC_ACCOUNT="<test IdramID>"
 IDRAM_SECRET_KEY="<test secret>"
-SUBSCRIPTIONS_PILOT_TOW_TRUCK_IDS="all"   # local DB has only test drivers
 ```
 
 Both credentials blank is the "gateway off" state — the endpoints stay live and
 answer `REFUSED`, and the driver's dashboard shows no payment block. That is
-correct behaviour, not a broken setup (see `subscription-rollout.ts` and
-`idram-config.ts`), so set them before expecting to see anything.
+correct behaviour, not a broken setup (see `idram-config.ts`), so set them
+before expecting to see anything.
 
 Then drivers to test with — one per state, in one command:
 
@@ -272,20 +271,18 @@ see § "Test drivers on staging" below for why that is not a formality.
 
 | Phone | State |
 | --- | --- |
-| `+37491000001` | `unpaid` — never billed. Must stay fully usable; this is the deploy-day case |
-| `+37491000002` | `due-soon` — 3 days left, the reminder dialog fires on every visit |
-| `+37491000003` | `overdue` — lapsed, dashboard replaced by the payment block, writes refused with 402 |
-| `+37491000004` | `paid` — 25 days left, «Վճարել» disabled (see § "Paying twice") |
-| `+37491000005` | `off-unpaid` — deactivated for non-payment; can sign in, sees the payment block |
-| `+37491000006` | `off-other` — deactivated for any other reason; sign-in refused, login shows the contact number |
+| `+37491000001` | `unpaid` — never paid; the platform number is on their card |
+| `+37491000002` | `paid` — 25 days left; their own number is on their card |
+| `+37491000003` | `expired` — paid once, the period ended; reads like `unpaid` |
+| `+37491000004` | `off` — deactivated; sign-in refused, login shows the contact number |
 
 Re-run it any time to reset: it **replaces** each driver's payment rows and
-rewrites `isActive`/`deactivationReason`, so a local database goes back to a
-known starting point without a `migrate reset` and without re-creating the
-admin user. A single driver can also be moved to one state:
+rewrites `isActive`, so a local database goes back to a known starting point
+without a `migrate reset` and without re-creating the admin user. A single
+driver can also be moved to one state:
 
 ```bash
-node scripts/create-test-driver.js +37491000001 'test-password' overdue
+node scripts/create-test-driver.js +37491000001 'test-password' expired
 ```
 
 ### The flow
@@ -339,18 +336,6 @@ second one is supposed to be `REFUSED`.
 Watch the backend log while doing this: every refusal is logged at `warn` or
 above on purpose, because a silent refusal is a driver whose money vanished
 with nothing to explain it.
-
-### Testing the paywall itself
-
-`create-test-driver.js`'s states are the fastest way in: `overdue` replaces the
-dashboard with the payment block and makes profile writes answer 402,
-`due-soon` fires the reminder dialog on every visit, and `unpaid` must stay
-fully usable — that last one is the deploy-day case, and a regression there
-would take the real fleet offline.
-
-To check the rollout switch rather than the states, set
-`SUBSCRIPTIONS_PILOT_TOW_TRUCK_IDS` to a single truck id and confirm that an
-`overdue` driver *not* in the list keeps working while one in it is locked.
 
 ## Local vs production data — never a live connection, by design
 

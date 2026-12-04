@@ -86,7 +86,6 @@ function driverData(index) {
     priceCityCallout: 6000 + (index % 5) * 500,
     pricePerKm: 300 + (index % 4) * 50,
     isActive: true,
-    deactivationReason: null,
   }
 }
 

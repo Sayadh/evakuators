@@ -141,10 +141,10 @@ export class AdminNearestService {
     }
   }
 
-  /** One matrix call from the shared ORS budget; null means straight lines only */
+  /** One matrix call from the admin share of the ORS key; null means straight lines only */
   private async roads(latitude: number, longitude: number, positions: DriverPosition[]): Promise<(RouteMatrixEntry | null)[] | null> {
-    if (!this.quota.hasRemaining()) return null
-    this.quota.consume()
+    if (!this.quota.hasRemaining('admin')) return null
+    this.quota.consume('admin')
     return this.routeMatrix.matrix(
       { latitude, longitude },
       positions.map((position) => ({ latitude: position.latitude, longitude: position.longitude })),

@@ -34,26 +34,30 @@ export const ROUTE_ORS_DAILY_QUOTA = 500
 export const ROUTE_ORS_DAILY_SAFETY_MARGIN = 20
 
 /**
- * The number of matrix calls this app will actually make in one Armenia day
- * before degrading. Past this, both callers skip the ORS call entirely
- * and serve straight-line distances — the same `routed: false` outcome the
- * page already renders when a call fails, so a visitor is degraded, never
- * refused. There is deliberately no 429 for this: unlike the per-minute
- * throttle, running out of ORS budget is not the visitor's doing.
+ * How the ONE key's daily quota is split: visitors' `/evakuator` searches get
+ * 50, the admin side gets the rest minus the margin. The admin share covers
+ * the /admin/nearest search and, when it routes through ORS, automatic order
+ * dispatch — which takes a fixed slice of it (`dispatchDailyShare`).
+ * Visitors and the admin search are counted by `RouteQuotaService`; dispatch
+ * in the database by `GuardedRouting.dailyRequestBudget`. The shares add up
+ * to at most the quota — `test/route-quota.spec.ts` asserts it.
  */
-/**
- * How the ONE key's daily quota is split. The website (`/evakuator`, counted
- * here by `RouteQuotaService`) gets
- * 100; live dispatch gets the rest minus the safety margin, counted in the
- * database by `GuardedRouting.dailyRequestBudget` (`RoutingUsageDay`).
- * Two counters, one key — so the shares must add up to at most the quota;
- * `test/route-quota.spec.ts` asserts it. Change the split here, nowhere else.
- */
-export const ROUTE_ORS_SITE_DAILY_SHARE = 100
-export const ROUTE_ORS_DISPATCH_DAILY_SHARE = ROUTE_ORS_DAILY_QUOTA - ROUTE_ORS_SITE_DAILY_SHARE - ROUTE_ORS_DAILY_SAFETY_MARGIN
+export const ROUTE_ORS_SITE_DAILY_SHARE = 50
+export const ROUTE_ORS_ADMIN_DAILY_SHARE = ROUTE_ORS_DAILY_QUOTA - ROUTE_ORS_SITE_DAILY_SHARE - ROUTE_ORS_DAILY_SAFETY_MARGIN
+/** Dispatch's slice of the admin share when `DISPATCH_ROUTING_PROVIDER=ors` and no explicit budget is set */
+export const ROUTE_ORS_DISPATCH_DAILY_SHARE = 200
 
-/** The website's own daily matrix-call limit — its share of the key */
-export const ROUTE_ORS_DAILY_CALL_LIMIT = ROUTE_ORS_SITE_DAILY_SHARE
+/** ORS requests per day automatic dispatch may make — 0 when it routes through another provider */
+export function dispatchDailyShare(env: NodeJS.ProcessEnv = process.env): number {
+  if ((env.DISPATCH_ROUTING_PROVIDER ?? 'fake') !== 'ors') return 0
+  const explicit = Number(env.DISPATCH_ROUTING_DAILY_REQUESTS)
+  return env.DISPATCH_ROUTING_DAILY_REQUESTS && Number.isFinite(explicit) ? explicit : ROUTE_ORS_DISPATCH_DAILY_SHARE
+}
+
+/** What is left of the admin share for the /admin/nearest search */
+export function adminSearchDailyShare(env: NodeJS.ProcessEnv = process.env): number {
+  return Math.max(0, ROUTE_ORS_ADMIN_DAILY_SHARE - dispatchDailyShare(env))
+}
 
 /** Timeout for the matrix call — past this the straight-line fallback is better than waiting */
 export const ROUTE_MATRIX_TIMEOUT_MS = 4000

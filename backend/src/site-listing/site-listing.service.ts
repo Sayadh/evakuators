@@ -278,7 +278,7 @@ export class SiteListingService {
       if (!truck) throw new NotFoundException('Էվակուատորը չի գտնվել')
       if (truck.isActive) return
       if (!truck.appOnly) throw new ConflictException('Այս էջն ապաակտիվացված է ադմինիստրատորի կողմից․ ակտիվացրեք այն ադմին վահանակից')
-      await tx.towTruck.update({ where: { id: towTruckId }, data: { isActive: true, appOnly: false, deactivationReason: null } })
+      await tx.towTruck.update({ where: { id: towTruckId }, data: { isActive: true, appOnly: false } })
       await tx.siteListingRequest.updateMany({
         where: { towTruckId, status: SiteListingStatus.PENDING },
         data: { status: SiteListingStatus.APPROVED, reviewedAt: new Date(), reviewedByUserId: adminUserId },
@@ -303,7 +303,7 @@ export class SiteListingService {
       })
       await tx.towTruck.update({
         where: { id: request.towTruckId },
-        data: { isActive: true, appOnly: false, deactivationReason: null },
+        data: { isActive: true, appOnly: false },
       })
     })
     this.logger.log(`Site listing request #${id} approved by admin #${adminUserId}`)

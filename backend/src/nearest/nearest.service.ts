@@ -118,8 +118,8 @@ export class NearestService {
     //                           (see RouteQuotaService for why that is one
     //                           global count and not a per-visitor one).
     let matrix: (RouteMatrixEntry | null)[] | null = null
-    if (allowRouting && this.quota.hasRemaining()) {
-      this.quota.consume()
+    if (allowRouting && this.quota.hasRemaining('site')) {
+      this.quota.consume('site')
       matrix = await this.routeMatrix.matrix(
         { latitude, longitude },
         routable.map((candidate) => ({ latitude: candidate.latitude, longitude: candidate.longitude })),

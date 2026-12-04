@@ -262,7 +262,7 @@ export class AdminController {
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: SetTowTruckActiveDto,
   ): Promise<{ id: number; isActive: boolean }> {
-    return this.adminService.setTowTruckActive(id, dto.isActive, dto.reason)
+    return this.adminService.setTowTruckActive(id, dto.isActive)
   }
 
   /**

@@ -5,7 +5,7 @@ import { extractErrorMessage } from '~/utils/errors'
 import { formatDateNumeric, formatDateTimeNumeric } from '~/utils/formatters'
 import { formatLocalPhone, getPhoneHref } from '~/utils/formatPhone'
 import { formatPrice } from '~/utils/formatPrice'
-import { parseOrderAmount, referralCommission } from '~/utils/referralCommission'
+import { parseOrderAmount } from '~/utils/referralCommission'
 import { referralMessage } from '~/utils/referralMessage'
 
 const props = defineProps<{ referral: Referral }>()
@@ -18,6 +18,8 @@ const error = ref('')
 
 const parsedAmount = computed(() => parseOrderAmount(amount.value))
 const paid = computed(() => props.referral.commissionPaidAt !== undefined)
+const quote = useCommissionQuote(parsedAmount)
+const rule = useCommissionRule()
 
 async function run(action: () => Promise<Referral>): Promise<void> {
   if (busy.value) return
@@ -42,7 +44,7 @@ function saveAmount(): void {
 const copied = ref(false)
 
 async function copyMessage(): Promise<void> {
-  await navigator.clipboard.writeText(referralMessage(props.referral))
+  await navigator.clipboard.writeText(referralMessage(props.referral, rule.value))
   copied.value = true
   setTimeout(() => (copied.value = false), 2000)
 }
@@ -76,7 +78,7 @@ function setPaid(value: boolean): void {
           placeholder="Գումար, ֏"
           @keyup.enter="saveAmount"
         >
-        <span v-if="parsedAmount" class="referral-row__muted">→ {{ formatPrice(referralCommission(parsedAmount)) }}</span>
+        <span v-if="quote" class="referral-row__muted">→ {{ formatPrice(quote.commission) }}</span>
         <button type="button" class="referral-row__btn" :disabled="!parsedAmount || busy" @click="saveAmount">
           Պահպանել
         </button>

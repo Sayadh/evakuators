@@ -4,7 +4,6 @@ import { adminRepository, isApiEnabled, type AdminPayment, type PaymentStatus } 
 import { useAdminAuthStore } from '~/stores/adminAuth'
 import type {
   AdminPendingPayment,
-  DeactivationReason,
   SubscriptionPlan,
   SubscriptionPlanCode,
 } from '~/types/subscription'
@@ -25,10 +24,8 @@ import { formatPrice } from '~/utils/formatPrice'
  * ## Who is on it
  *
  * Active drivers while the list is being browsed; everyone once something is
- * typed into the search box. A deactivated driver is off the site and nobody
- * is billing them, so their row is noise among the overdue ones — but an
- * admin searching a name has one person in mind, and that person is often
- * exactly the driver deactivated mid-billing-dispute. The split lives in
+ * typed into the search box — an admin searching a name has one person in
+ * mind, deactivated or not. The split lives in
  * `TowTrucksRepository.findAllForPayments`, keyed off `search` itself, so
  * this page sends no extra flag and cannot forget to.
  *
@@ -170,32 +167,21 @@ async function confirmReview(): Promise<void> {
 }
 
 const STATUS_LABEL: Record<PaymentStatus, string> = {
-  unpaid: 'Չվճարված',
   paid: 'Վճարված է',
-  'due-soon': 'Ժամկետը մոտենում է',
-  overdue: 'Ժամկետանց է',
+  unpaid: 'Չի վճարել',
 }
 
-const STATUS_BADGE_VARIANT: Record<PaymentStatus, 'success' | 'neutral' | 'accent' | 'danger'> = {
-  unpaid: 'neutral',
+const STATUS_BADGE_VARIANT: Record<PaymentStatus, 'success' | 'neutral'> = {
   paid: 'success',
-  'due-soon': 'accent',
-  overdue: 'danger',
+  unpaid: 'neutral',
 }
 
 type PaymentStatusFilter = PaymentStatus | 'ALL'
 
-/**
- * Most-urgent-first, same ordering `sortPaymentsByUrgency` already gives the
- * list itself — so picking a status from this select reads as "narrow down
- * to the group I'm already scanning for," not an arbitrary reshuffle.
- */
 const STATUS_FILTER_OPTIONS: { value: PaymentStatusFilter; label: string }[] = [
   { value: 'ALL', label: 'Բոլոր կարգավիճակները' },
-  { value: 'overdue', label: STATUS_LABEL.overdue },
-  { value: 'due-soon', label: STATUS_LABEL['due-soon'] },
-  { value: 'unpaid', label: STATUS_LABEL.unpaid },
   { value: 'paid', label: STATUS_LABEL.paid },
+  { value: 'unpaid', label: STATUS_LABEL.unpaid },
 ]
 
 const statusFilter = ref<PaymentStatusFilter>('ALL')
@@ -204,7 +190,7 @@ const statusFilter = ref<PaymentStatusFilter>('ALL')
  * Client-side, unlike the name/phone search above — `status` is already a
  * value the backend computed once (`derivePaymentStatus`) and sent down on
  * every row, so filtering on it here needs no round trip and, just as
- * importantly, no second copy of the day-threshold logic that decides it.
+ * importantly, no second copy of the rule that decides it.
  * Combines with `search` for free: both narrow the same already-loaded,
  * already-backend-filtered `payments` array.
  */
@@ -212,17 +198,6 @@ const visiblePayments = computed(() => {
   if (statusFilter.value === 'ALL') return payments.value
   return payments.value.filter((payment) => payment.status === statusFilter.value)
 })
-
-/**
- * Recently paid (`status === 'paid'`) is the one state with no button next to
- * it — there is nothing for the admin to do, and a row that only ever needs
- * checking should not also carry an action. The button reappears once the
- * status turns `due-soon` or `overdue`, and for a driver never billed at all
- * (`unpaid`) it is the only thing the row shows besides the name and phone.
- */
-function showsPayButton(status: PaymentStatus): boolean {
-  return status !== 'paid'
-}
 
 /**
  * Recording a payment that arrived offline.
@@ -313,50 +288,6 @@ async function confirmPay(): Promise<void> {
     payError.value = extractErrorMessage(error, 'Վճարումը գրանցել չհաջողվեց։')
   } finally {
     paySubmitting.value = false
-  }
-}
-
-const deactivateDialogOpen = ref(false)
-const deactivateTarget = ref<AdminPayment | null>(null)
-const deactivateSubmitting = ref(false)
-const deactivateError = ref('')
-
-/**
- * A convenience, not an automatic consequence of going overdue — nothing
- * deactivates a driver on its own. Only offered on a row that is both
- * `overdue` and still `isActive`; disappears the moment either stops being
- * true, so there is never a button promising to do something already done.
- *
- * The row itself stays put after the press, wearing the «Ապաակտիվացված»
- * badge, even though a reload would no longer list it: a row that vanished
- * the instant the button was pressed would take the answer with it.
- *
- * Asks WHY first, through the same dialog `/admin` uses: the answer decides
- * whether the driver can sign in and pay their own way back, or has to call
- * us. From this page it is almost always «չի վճարել», but the dialog does not
- * assume that — an admin standing on the payments screen may still be
- * deactivating someone for something else entirely.
- */
-function openDeactivate(payment: AdminPayment): void {
-  deactivateTarget.value = payment
-  deactivateError.value = ''
-  deactivateDialogOpen.value = true
-}
-
-async function confirmDeactivate(reason: DeactivationReason): Promise<void> {
-  const payment = deactivateTarget.value
-  if (!payment) return
-
-  deactivateSubmitting.value = true
-  deactivateError.value = ''
-  try {
-    const updated = await adminRepository.setTowTruckActive(payment.id, false, reason)
-    payment.isActive = updated.isActive
-    deactivateDialogOpen.value = false
-  } catch (error) {
-    deactivateError.value = extractErrorMessage(error, 'Կարգավիճակը փոխել չհաջողվեց։')
-  } finally {
-    deactivateSubmitting.value = false
   }
 }
 </script>
@@ -461,7 +392,6 @@ async function confirmDeactivate(reason: DeactivationReason): Promise<void> {
                   · {{ payment.pendingCount }} սպասող հայտ
                 </span>
                 <AppButton
-                  v-if="showsPayButton(payment.status)"
                   variant="outline"
                   size="sm"
                   :disabled="actioningId === payment.id"
@@ -469,17 +399,6 @@ async function confirmDeactivate(reason: DeactivationReason): Promise<void> {
                 >
                   Գրանցել վճարում
                 </AppButton>
-                <!-- Only on a row that is both overdue and still active — see deactivate() -->
-                <AppButton
-                  v-if="payment.status === 'overdue' && payment.isActive"
-                  variant="danger"
-                  size="sm"
-                  :disabled="actioningId === payment.id"
-                  @click="openDeactivate(payment)"
-                >
-                  Ապաակտիվացնել
-                </AppButton>
-                <AppBadge v-if="!payment.isActive" variant="neutral">Ապաակտիվացված</AppBadge>
               </td>
             </tr>
           </tbody>
@@ -546,14 +465,6 @@ async function confirmDeactivate(reason: DeactivationReason): Promise<void> {
         </AppButton>
       </form>
     </AppModal>
-
-    <DeactivateReasonDialog
-      v-model="deactivateDialogOpen"
-      :driver-name="deactivateTarget?.driverName"
-      :submitting="deactivateSubmitting"
-      :error="deactivateError"
-      @confirm="confirmDeactivate"
-    />
   </div>
 </template>
 

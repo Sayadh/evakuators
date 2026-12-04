@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ReferralSource } from '~/types/referral'
 import { formatPrice } from '~/utils/formatPrice'
-import { parseOrderAmount, referralCommission } from '~/utils/referralCommission'
+import { parseOrderAmount } from '~/utils/referralCommission'
 
 /** Where the job came from and what it was worth — shared by every referral dialog */
 const source = defineModel<ReferralSource>('source', { required: true })
@@ -15,6 +15,7 @@ const SOURCE_OPTIONS = [
 ]
 
 const parsedAmount = computed(() => parseOrderAmount(amount.value))
+const quote = useCommissionQuote(parsedAmount)
 const amountError = computed(() =>
   amount.value.trim() && parsedAmount.value === null ? 'Գրեք ամբողջ թիվ դրամով' : '',
 )
@@ -38,8 +39,9 @@ const amountError = computed(() =>
       placeholder="Կարող եք լրացնել հետո"
       :error="amountError"
     />
-    <p v-if="parsedAmount" class="referral-terms__commission">
-      Միջնորդավճար՝ <strong>{{ formatPrice(referralCommission(parsedAmount)) }}</strong>
+    <p v-if="quote" class="referral-terms__commission">
+      Միջնորդավճար՝ <strong>{{ formatPrice(quote.commission) }}</strong>
+      ({{ quote.commissionPercent !== undefined ? `${quote.commissionPercent}%` : 'ֆիքսված' }})
     </p>
   </div>
 </template>

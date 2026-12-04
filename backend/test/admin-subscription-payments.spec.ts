@@ -108,7 +108,7 @@ function build(options: {
   } as unknown as TowTrucksRepository
 
   return {
-    service: new AdminSubscriptionsService(subscriptions, trucks, { afterPayment: async () => {} } as never),
+    service: new AdminSubscriptionsService(subscriptions, trucks),
     created,
     confirmed,
     reviewed,

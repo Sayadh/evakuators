@@ -250,11 +250,15 @@ low per-IP number refuses real people, not abusers.
 
 The same ORS key also serves live dispatch once `DISPATCH_ROUTING_PROVIDER=ors`.
 The 500 are split in ONE place, `backend/src/routing/routing.constants.ts`:
-`ROUTE_ORS_SITE_DAILY_SHARE = 100` for this page and the admin coordinate
-search (`RouteQuotaService`, in memory), `ROUTE_ORS_DISPATCH_DAILY_SHARE = 380`
-for dispatch (`GuardedRouting.dailyRequestBudget`, counted per request —
-retries included — in `RoutingUsageDay`), and the 20-call safety margin.
-`test/route-quota.spec.ts` asserts the three add up to the quota. The public
+visitors' searches on this page get `ROUTE_ORS_SITE_DAILY_SHARE = 50`; the admin
+side gets the rest minus a 20-call safety margin (`ROUTE_ORS_ADMIN_DAILY_SHARE =
+430`). Inside the admin share, dispatch takes `ROUTE_ORS_DISPATCH_DAILY_SHARE =
+200` only while it routes through ORS (`DISPATCH_ROUTING_PROVIDER=ors`,
+counted per request in `RoutingUsageDay`); the /admin/nearest search gets what
+is left — all 430 otherwise (`adminSearchDailyShare`). Visitors and the admin
+search are two buckets of `RouteQuotaService` (in memory), so a busy day on
+the site never leaves the operator without road distances.
+`test/route-quota.spec.ts` asserts the shares add up to the quota. The public
 live search (`LIVE_NEARBY_ENABLED`) gets 0 ORS requests unless
 `PUBLIC_NEARBY_DAILY_REQUESTS` takes some from another share.
 
@@ -446,9 +450,10 @@ gets up to `ADMIN_NEAREST_LIMIT` (15) drivers as the same cards as
   cannot be read, everyone is measured from their base.
 - **Who.** The public rules minus the masking: active, not manipulator or
   heavy-duty, unpaid drivers included (the admin sees real numbers).
-- **Distance.** One ORS matrix call for the 15, from the same global daily
-  budget as the public search (`RouteQuotaService`); ranked by drive time, then
-  straight line (`rankNearest`). Without ORS the list is straight-line and says so.
+- **Distance.** One ORS matrix call for the 15, from the admin bucket of
+  `RouteQuotaService` (see § "The key is split with live dispatch"); ranked by
+  drive time, then straight line (`rankNearest`). Without ORS the list is
+  straight-line and says so.
 - Lives in live-dispatch because it reads the app's tables; `AdminModule`
   exports `AdminDriversService` for the cards. Nothing outside live-dispatch
   imports it.

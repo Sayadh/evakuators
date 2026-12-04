@@ -2,7 +2,6 @@ import { apiFetch } from './apiClient'
 import type { DriverContacts } from '~/utils/driverContacts'
 import type {
   AdminPendingPayment,
-  DeactivationReason,
   SubscriptionPayment,
   SubscriptionPlan,
   SubscriptionPlanCode,
@@ -255,15 +254,9 @@ export interface AdminTowTruck {
 }
 
 /** Mirrors backend PaymentStatus (subscriptions/subscription-status.ts) */
-export type PaymentStatus = 'unpaid' | 'paid' | 'due-soon' | 'overdue'
+export type PaymentStatus = 'paid' | 'unpaid'
 
-/**
- * Mirrors backend AdminPaymentSummary — the lean shape behind `/admin/payments`.
- *
- * `status` now comes from how long the driver's subscription runs, not from
- * how many days ago someone marked them paid: a 4-month plan has to read as
- * paid in month two, which a day-count could not express.
- */
+/** Mirrors backend AdminPaymentSummary — the lean shape behind `/admin/payments` */
 export interface AdminPayment {
   id: number
   driverName: string
@@ -276,8 +269,6 @@ export interface AdminPayment {
   /** Requests this driver has made that nobody has confirmed or cancelled yet */
   pendingCount: number
   status: PaymentStatus
-  /** Lets the payments page offer "Ապաակտիվացնել" on an overdue row and hide it once already inactive */
-  isActive: boolean
 }
 
 /** One entry of a truck's stored coverage — mirrors backend ServiceAreaJson */
@@ -634,14 +625,10 @@ export const adminRepository = {
   },
 
   /** Deactivate (isActive: false) hides the truck publicly and blocks driver login — reversible */
-  setTowTruckActive(
-    id: number,
-    isActive: boolean,
-    reason?: DeactivationReason,
-  ): Promise<{ id: number; isActive: boolean }> {
+  setTowTruckActive(id: number, isActive: boolean): Promise<{ id: number; isActive: boolean }> {
     return apiFetch<{ id: number; isActive: boolean }>(`/admin/tow-trucks/${id}/active`, {
       method: 'PATCH',
-      body: { isActive, reason },
+      body: { isActive },
       headers: authHeader(),
     })
   },

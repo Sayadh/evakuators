@@ -15,11 +15,14 @@
 
 | Պատվերի գինը | Միջնորդավճար |
 | --- | --- |
-| մինչև 5 000 ֏ ներառյալ (նվազագույն գինը) | **0 ֏** |
-| 5 001 – 15 000 ֏ (կամ գինը դեռ հայտնի չէ) | 1 000 ֏ |
-| 15 000 ֏-ից վեր | **ամբողջ գնի 7%**, կլորացված 100 ֏-ով, ոչ պակաս 1 000 ֏-ից, **առավելագույնը 6 000 ֏** |
+| մինչև 14 000 ֏ ներառյալ (կամ գինը դեռ հայտնի չէ) | 1 000 ֏ |
+| 14 000 ֏-ից վեր | **ամբողջ գնի 8%**, կլորացված 100 ֏-ով, ոչ պակաս 1 000 ֏-ից, առանց վերին սահմանի |
 
-Օրինակներ՝ 20 000 → 1 400 · 25 000 → 1 800 · 30 000 → 2 100 · 50 000 → 3 500 · 86 000+ → 6 000։
+Օրինակներ՝ 20 000 → 1 600 · 25 000 → 2 000 · 30 000 → 2 400 · 50 000 → 4 000։
+
+Նույն կանոնն է կայքից փոխանցված պատվերների համար (`backend/src/commission/commission-rule.ts`,
+docs/api-reference.md § "Commission")։ Անվճար գոտին (`walletFeeFreeMaxPriceAmd`) և
+վերին սահմանը (`walletFeeMaxAmd`) մնում են որպես կարգավորումներ, լռելյայն՝ 0։
 
 Կարգավորումներ՝ `walletFeeFreeMaxPriceAmd`, `walletFeeBaseAmd`, `walletFeeBaseMaxPriceAmd`,
 `walletFeePercent`, `walletFeeRoundAmd`, `walletFeeMaxAmd`։ Կոդը՝
@@ -160,7 +163,7 @@ create and edit forms; locked once the order is closed). When ANOTHER driver
 completes it, `creditReferrer` (`orders.repository.ts`) credits the referrer
 `walletReferralSharePercent` (setting, default **80**) of the order's fee as a
 `REFERRAL_CREDIT` line, pushes «Ձեր հաշիվը համալրվեց» and records
-`REFERRAL_CREDITED` in the timeline. Example: a 5 001–15 000 ֏ order → fee 1 000 ֏
+`REFERRAL_CREDITED` in the timeline. Example: an order up to 14 000 ֏ → fee 1 000 ֏
 → 800 ֏ to the referrer, 200 ֏ stays with us.
 
 - Base = what the completing driver finally **paid** (after settlements and

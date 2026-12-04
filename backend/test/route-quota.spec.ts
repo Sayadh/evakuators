@@ -7,9 +7,10 @@ import { NearestCacheService } from '../src/nearest/nearest-cache.service'
 import { RouteQuotaService } from '../src/routing/route-quota.service'
 import { NearestService } from '../src/nearest/nearest.service'
 import {
-  ROUTE_ORS_DAILY_CALL_LIMIT,
+  adminSearchDailyShare,
+  dispatchDailyShare,
+  ROUTE_ORS_ADMIN_DAILY_SHARE,
   ROUTE_ORS_DAILY_QUOTA,
-  ROUTE_ORS_DISPATCH_DAILY_SHARE,
   ROUTE_ORS_SITE_DAILY_SHARE,
   ROUTE_ORS_DAILY_SAFETY_MARGIN,
 } from '../src/routing/routing.constants'
@@ -50,11 +51,22 @@ describe('the day boundary', () => {
 })
 
 describe('the numbers', () => {
-  it('splits the one key between the website and dispatch, leaving a safety margin', () => {
-    expect(ROUTE_ORS_DAILY_CALL_LIMIT).toBe(ROUTE_ORS_SITE_DAILY_SHARE)
-    expect(ROUTE_ORS_SITE_DAILY_SHARE + ROUTE_ORS_DISPATCH_DAILY_SHARE + ROUTE_ORS_DAILY_SAFETY_MARGIN).toBe(ROUTE_ORS_DAILY_QUOTA)
-    expect(ROUTE_ORS_DAILY_SAFETY_MARGIN).toBeGreaterThan(0)
-    expect(ROUTE_ORS_DISPATCH_DAILY_SHARE).toBeGreaterThan(0)
+  it('gives visitors 50 and the admin side the rest, leaving a safety margin', () => {
+    expect(ROUTE_ORS_SITE_DAILY_SHARE).toBe(50)
+    expect(ROUTE_ORS_SITE_DAILY_SHARE + ROUTE_ORS_ADMIN_DAILY_SHARE + ROUTE_ORS_DAILY_SAFETY_MARGIN).toBe(ROUTE_ORS_DAILY_QUOTA)
+  })
+
+  it('hands the whole admin share to the admin search unless dispatch routes through ORS', () => {
+    expect(adminSearchDailyShare({ DISPATCH_ROUTING_PROVIDER: 'fake' })).toBe(ROUTE_ORS_ADMIN_DAILY_SHARE)
+    const ors = { DISPATCH_ROUTING_PROVIDER: 'ors' }
+    expect(dispatchDailyShare(ors) + adminSearchDailyShare(ors)).toBe(ROUTE_ORS_ADMIN_DAILY_SHARE)
+    expect(dispatchDailyShare(ors)).toBeGreaterThan(0)
+  })
+
+  it('keeps the visitors and the admin in separate buckets', () => {
+    const quota = new RouteQuotaService()
+    while (quota.hasRemaining('site')) quota.consume('site')
+    expect(quota.hasRemaining('admin')).toBe(true)
   })
 })
 
@@ -62,43 +74,33 @@ describe('counting calls', () => {
   it('allows exactly the daily limit, then refuses budget (not the visitor)', () => {
     const quota = new RouteQuotaService()
 
-    for (let i = 0; i < ROUTE_ORS_DAILY_CALL_LIMIT; i += 1) {
-      expect(quota.hasRemaining(), `call ${i + 1}`).toBe(true)
-      quota.consume()
+    for (let i = 0; i < ROUTE_ORS_SITE_DAILY_SHARE; i += 1) {
+      expect(quota.hasRemaining('site'), `call ${i + 1}`).toBe(true)
+      quota.consume('site')
     }
 
-    expect(quota.hasRemaining()).toBe(false)
-  })
-
-  it('is one counter for the whole platform, not one per caller', () => {
-    // There is no address or identity parameter any more — every caller draws
-    // from the same budget, which is the entire point of the change.
-    const quota = new RouteQuotaService()
-
-    for (let i = 0; i < ROUTE_ORS_DAILY_CALL_LIMIT; i += 1) quota.consume()
-
-    expect(quota.hasRemaining()).toBe(false)
+    expect(quota.hasRemaining('site')).toBe(false)
   })
 
   it('discards yesterday\'s count rather than carrying it forward', () => {
     const quota = new RouteQuotaService()
 
-    for (let i = 0; i < ROUTE_ORS_DAILY_CALL_LIMIT; i += 1) quota.consume(EARLIER_UTC)
-    expect(quota.hasRemaining(EARLIER_UTC)).toBe(false)
+    for (let i = 0; i < ROUTE_ORS_SITE_DAILY_SHARE; i += 1) quota.consume('site', EARLIER_UTC)
+    expect(quota.hasRemaining('site', EARLIER_UTC)).toBe(false)
 
     // Two hours later on the clock, but a new calendar day in Yerevan.
-    expect(quota.hasRemaining(LATE_UTC)).toBe(true)
+    expect(quota.hasRemaining('site', LATE_UTC)).toBe(true)
   })
 
   it('resets the counter to zero when the day rolls over', () => {
     const quota = new RouteQuotaService()
 
-    quota.consume(EARLIER_UTC)
-    quota.consume(EARLIER_UTC)
-    expect(quota.today).toBe(2)
+    quota.consume('site', EARLIER_UTC)
+    quota.consume('site', EARLIER_UTC)
+    expect(quota.today('site')).toBe(2)
 
-    quota.hasRemaining(LATE_UTC)
-    expect(quota.today).toBe(0)
+    quota.hasRemaining('site', LATE_UTC)
+    expect(quota.today('site')).toBe(0)
   })
 })
 
@@ -152,7 +154,7 @@ describe('what the search charges for, and what happens at the cap', () => {
     await service.findNearest(YEREVAN.latitude, YEREVAN.longitude)
 
     expect(matrixFn).toHaveBeenCalledOnce()
-    expect(quota.today).toBe(1)
+    expect(quota.today('site')).toBe(1)
   })
 
   it('does not charge for a request served from the cache', async () => {
@@ -166,12 +168,12 @@ describe('what the search charges for, and what happens at the cap', () => {
 
     expect(findNearestCandidates).toHaveBeenCalledOnce()
     expect(matrixFn).toHaveBeenCalledOnce()
-    expect(quota.today).toBe(1)
+    expect(quota.today('site')).toBe(1)
   })
 
   it('skips the matrix call once the budget is spent, and still answers with a list', async () => {
     const { service, quota, matrixFn } = buildService()
-    for (let i = 0; i < ROUTE_ORS_DAILY_CALL_LIMIT; i += 1) quota.consume()
+    for (let i = 0; i < ROUTE_ORS_SITE_DAILY_SHARE; i += 1) quota.consume('site')
 
     // A position far enough away to miss the earlier cache entry.
     const result = await service.findNearest(40.79, 43.84)
@@ -187,7 +189,7 @@ describe('what the search charges for, and what happens at the cap', () => {
 
   it('never throws once the budget is spent — there is no 429 path any more', async () => {
     const { service, quota } = buildService()
-    for (let i = 0; i < ROUTE_ORS_DAILY_CALL_LIMIT; i += 1) quota.consume()
+    for (let i = 0; i < ROUTE_ORS_SITE_DAILY_SHARE; i += 1) quota.consume('site')
 
     await expect(service.findNearest(40.79, 43.84)).resolves.toBeDefined()
   })
@@ -198,7 +200,7 @@ describe('what the search charges for, and what happens at the cap', () => {
     const { service, quota } = buildService()
 
     await service.findNearest(YEREVAN.latitude, YEREVAN.longitude)
-    while (quota.hasRemaining()) quota.consume()
+    while (quota.hasRemaining('site')) quota.consume('site')
 
     const result = await service.findNearest(YEREVAN.latitude, YEREVAN.longitude)
     expect(result.routed).toBe(true)
@@ -210,7 +212,7 @@ describe('what the search charges for, and what happens at the cap', () => {
 
     await service.findNearest(YEREVAN.latitude, YEREVAN.longitude).catch(() => undefined)
 
-    expect(quota.today).toBe(0)
+    expect(quota.today('site')).toBe(0)
   })
 })
 
@@ -268,7 +270,7 @@ describe('skipRouting — the answer a visitor gets past their daily allowance',
     expect(matrixFn).not.toHaveBeenCalled()
     // Free is the reason it can be unlimited. If this ever charges, "unlimited
     // straight-line searches" quietly becomes a way to drain the day's budget.
-    expect(quota.today).toBe(0)
+    expect(quota.today('site')).toBe(0)
   })
 
   it('is unlimited — repeated straight-line searches cost nothing', async () => {
@@ -280,7 +282,7 @@ describe('skipRouting — the answer a visitor gets past their daily allowance',
     }
 
     expect(matrixFn).not.toHaveBeenCalled()
-    expect(quota.today).toBe(0)
+    expect(quota.today('site')).toBe(0)
   })
 
   it('does not let a straight-line answer be served to a routed request', async () => {

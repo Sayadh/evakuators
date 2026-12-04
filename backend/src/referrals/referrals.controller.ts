@@ -1,9 +1,10 @@
 import { Body, Controller, Get, Header, Param, ParseIntPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common'
 import { AdminJwtGuard, type AuthenticatedAdminRequest } from '../admin-auth/admin-jwt.guard'
 import { CreateReferralDto } from './dto/create-referral.dto'
-import { ListReferralsQuery, SetReferralAmountDto, SetReferralPaidDto } from './dto/referral-updates.dto'
-import type { ReferralApi, ReferralsApi } from './referrals.types'
+import { CommissionQuoteQuery, ListReferralsQuery, SetReferralAmountDto, SetReferralPaidDto } from './dto/referral-updates.dto'
+import type { CommissionQuoteApi, ReferralApi, ReferralsApi } from './referrals.types'
 import { ReferralsService } from './referrals.service'
+import type { CommissionRule } from '../commission/commission-rule'
 
 /** Jobs the operator handed to a driver, what they were worth and the commission owed */
 @UseGuards(AdminJwtGuard)
@@ -20,6 +21,18 @@ export class ReferralsController {
   @Get()
   list(@Query() query: ListReferralsQuery): Promise<ReferralsApi> {
     return this.referrals.list(query)
+  }
+
+  /** The shared commission rule — for explaining it in the message to the driver */
+  @Get('commission-rule')
+  rule(): Promise<CommissionRule> {
+    return this.referrals.rule()
+  }
+
+  /** The commission the shared rule gives this price — the dialog's preview while typing */
+  @Get('commission')
+  quote(@Query() query: CommissionQuoteQuery): Promise<CommissionQuoteApi> {
+    return this.referrals.quote(query.amount)
   }
 
   @Get('export.csv')

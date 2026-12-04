@@ -57,7 +57,6 @@ async function main() {
     // Hidden from the website: an app driver who never asked to be published
     isActive: false,
     appOnly: true,
-    deactivationReason: null,
     passwordHash,
     mustChangePassword: false,
   }

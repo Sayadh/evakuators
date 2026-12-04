@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common'
-import type { DeactivationReason, DriverPrivacyConsent, Prisma, TowTruck } from '@prisma/client'
+import type { DriverPrivacyConsent, Prisma, TowTruck } from '@prisma/client'
 import { IMAGE_ORDER } from '../images/image-order'
 import { pgArray } from '../live-dispatch/platform/sql'
 import { APP_PRESENCE_SQL, APP_STATUS_MAX_SILENCE_SECONDS, type AppPresenceRow } from './app-status'
@@ -278,16 +278,8 @@ export class TowTrucksRepository {
    * Returns null for an id that doesn't exist, so callers can distinguish
    * "no such truck" (404) from "exists but deactivated" (403 / ignore).
    */
-  findStatusById(
-    id: number,
-  ): Promise<{ id: number; isActive: boolean; deactivationReason: DeactivationReason | null } | null> {
-    return this.prisma.towTruck.findUnique({
-      where: { id },
-      // The reason rides along with the flag it explains — every caller that
-      // cares whether a driver is active is one keystroke from needing to say
-      // why, and it costs nothing to select.
-      select: { id: true, isActive: true, deactivationReason: true },
-    })
+  findStatusById(id: number): Promise<{ id: number; isActive: boolean } | null> {
+    return this.prisma.towTruck.findUnique({ where: { id }, select: { id: true, isActive: true } })
   }
 
   findContactsBySlugs(slugs: string[]): Promise<
@@ -655,21 +647,12 @@ export class TowTrucksRepository {
     })
   }
 
-  /**
-   * The reason is written and cleared in the SAME statement as the flag, so a
-   * reactivated driver can never keep a stale explanation and a deactivated
-   * one can never be missing theirs — the pair is only ever consistent.
-   */
-  setActive(
-    id: number,
-    isActive: boolean,
-    deactivationReason: DeactivationReason | null,
-  ): Promise<TowTruck> {
+  setActive(id: number, isActive: boolean): Promise<TowTruck> {
     return this.prisma.towTruck.update({
       where: { id },
       // Activating an app-only truck publishes it: it is no longer "hidden
       // because app-only" (see SiteListingService)
-      data: { isActive, deactivationReason: isActive ? null : deactivationReason, ...(isActive ? { appOnly: false } : {}) },
+      data: { isActive, ...(isActive ? { appOnly: false } : {}) },
     })
   }
 
@@ -915,7 +898,6 @@ export class TowTrucksRepository {
       driverName: string
       companyName: string | null
       phone: string
-      isActive: boolean
     }[]
   > {
     const where: Prisma.TowTruckWhereInput = search
@@ -935,11 +917,6 @@ export class TowTrucksRepository {
         driverName: true,
         companyName: true,
         phone: true,
-        // Still selected, and still rendered as a badge: a search can return a
-        // deactivated driver, and the row an admin has just deactivated stays
-        // on screen until the next load so the button they pressed has an
-        // answer.
-        isActive: true,
       },
       orderBy: { driverName: 'asc' },
     })

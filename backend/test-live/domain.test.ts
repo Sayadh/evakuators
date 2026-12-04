@@ -364,13 +364,12 @@ describe('missed offers (driver app «Բաց թողնված»)', () => {
   })
 })
 
-describe('driver wallet fees (product decision 2026-11-12)', () => {
+describe('driver wallet fees — the shared commission rule', () => {
   const rules = feeRulesOf(DEFAULT_DISPATCH_SETTINGS)
-  it('≤ 5 000 (minimum) → free; ≤ 15 000 → 1000; above → 7% of the whole price, rounded to 100, at most 6 000', () => {
+  it('≤ 14 000 → 1000; above → 8% of the whole price, rounded to 100, no cap', () => {
     const cases: [number | null, number][] = [
-      [null, 1000], [4000, 0], [5000, 0], [5001, 1000], [10000, 1000], [15000, 1000],
-      [15001, 1100], [20000, 1400], [25000, 1800], [30000, 2100], [50000, 3500],
-      [85700, 6000], [200000, 6000],
+      [null, 1000], [4000, 1000], [5000, 1000], [14000, 1000],
+      [14001, 1100], [20000, 1600], [25000, 2000], [30000, 2400], [50000, 4000], [200000, 16000],
     ]
     for (const [price, fee] of cases) assert.equal(orderFeeAmd(price, rules), fee, `price ${price}`)
   })
@@ -381,12 +380,13 @@ describe('driver wallet fees (product decision 2026-11-12)', () => {
   })
   it('the required balance follows the price the driver will be charged by; billing off → no requirement', () => {
     const on = { ...DEFAULT_DISPATCH_SETTINGS, walletBillingEnabled: 1 }
-    assert.equal(requiredBalanceFor({ pricingMode: 'FIXED', quotedPriceAmd: 25000, agreedPriceAmd: null }, on), 1800)
+    assert.equal(requiredBalanceFor({ pricingMode: 'FIXED', quotedPriceAmd: 25000, agreedPriceAmd: null }, on), 2000)
     assert.equal(requiredBalanceFor({ pricingMode: 'NEGOTIATION_REQUIRED', quotedPriceAmd: 40000, agreedPriceAmd: null }, on), 1000)
-    assert.equal(requiredBalanceFor({ pricingMode: 'NEGOTIATION_REQUIRED', quotedPriceAmd: null, agreedPriceAmd: 30000 }, on), 2100)
+    assert.equal(requiredBalanceFor({ pricingMode: 'NEGOTIATION_REQUIRED', quotedPriceAmd: null, agreedPriceAmd: 30000 }, on), 2400)
     assert.equal(requiredBalanceFor({ pricingMode: 'FIXED', quotedPriceAmd: 25000, agreedPriceAmd: null }, DEFAULT_DISPATCH_SETTINGS), null)
-    // the minimum (free) order needs no balance at all
-    assert.equal(requiredBalanceFor({ pricingMode: 'FIXED', quotedPriceAmd: 5000, agreedPriceAmd: null }, on), null)
+    // with a free band configured, an order inside it needs no balance at all
+    const free = { ...on, walletFeeFreeMaxPriceAmd: 5000 }
+    assert.equal(requiredBalanceFor({ pricingMode: 'FIXED', quotedPriceAmd: 5000, agreedPriceAmd: null }, free), null)
   })
   it('top-up amounts: whole drams within the configured bounds', () => {
     assert.equal(validTopupAmount(5000, DEFAULT_DISPATCH_SETTINGS), true)

@@ -3800,7 +3800,7 @@
           }
         ],
         "summary": "Submit the website profile for moderation (PATCH /my/tow-truck from the app)",
-        "description": "Body = `UpdateMyTowTruckDto`. Queues a diff, never writes; answers the queue status (`pending: null` = nothing differed). Same guards as the website: 402 when the subscription has lapsed. 403 SITE_PROFILE_REQUIRED for an app-only driver.",
+        "description": "Body = `UpdateMyTowTruckDto`. Queues a diff, never writes; answers the queue status (`pending: null` = nothing differed). 403 SITE_PROFILE_REQUIRED for an app-only driver.",
         "requestBody": {
           "required": true,
           "content": {
@@ -3820,9 +3820,6 @@
             "$ref": "#/components/responses/Error"
           },
           "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "402": {
             "$ref": "#/components/responses/Error"
           },
           "403": {
@@ -3974,7 +3971,7 @@
           }
         ],
         "summary": "Submit the base parking coordinates for moderation (PATCH /my/tow-truck/coordinates from the app)",
-        "description": "Body `SetCoordinatesDto` (`{ latitude, longitude }`, inside Armenia). Queued like every profile edit; 402 when the subscription has lapsed; 403 SITE_PROFILE_REQUIRED for an app-only driver.",
+        "description": "Body `SetCoordinatesDto` (`{ latitude, longitude }`, inside Armenia). Queued like every profile edit; 403 SITE_PROFILE_REQUIRED for an app-only driver.",
         "requestBody": {
           "required": true,
           "content": {
@@ -4005,9 +4002,6 @@
             "$ref": "#/components/responses/Error"
           },
           "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "402": {
             "$ref": "#/components/responses/Error"
           },
           "403": {

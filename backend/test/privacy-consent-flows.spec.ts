@@ -31,7 +31,6 @@ function buildAuth(overrides: { requiresConsent?: boolean } = {}) {
     passwordHash: '$2b$04$doY9EdZtwbCq0WDnykggSeS/w.Tm/T4X/atjBiHCBJrgzwjaQHegK',
     mustChangePassword: false,
     isActive: true,
-    deactivationReason: null,
   }
 
   const towTrucksRepository = {

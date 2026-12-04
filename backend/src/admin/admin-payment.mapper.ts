@@ -50,34 +50,15 @@ export interface AdminPaymentSummary {
    */
   pendingCount: number
   status: PaymentStatus
-  /**
-   * So the page can offer "deactivate" on an overdue row without a second
-   * request, and hide it once there is nothing left to deactivate — see
-   * AdminService.setTowTruckActive, which this page reuses as-is rather than
-   * growing its own copy of the reactivation phone-conflict check.
-   */
-  isActive: boolean
 }
 
-/**
- * `now` is a parameter for the same reason `derivePaymentStatus` takes one,
- * and this function reaching for the global clock was a real defect rather
- * than a style point: its test pinned the coverage dates to a frozen fixture
- * while the status underneath was judged against the wall clock, so the suite
- * passed on the day it was written and failed every day after — «paid» became
- * «due-soon» became «overdue» as the calendar walked past a hard-coded date.
- *
- * The caller also gains something real: one instant for a whole page, so 200
- * rows are judged against the same moment instead of 200 slightly different
- * ones — which is what makes the urgency sort below stable.
- */
+/** `now` is a parameter so a whole page is judged against one instant, and tests need no fake clock */
 export function toAdminPaymentSummary(
   truck: {
     id: number
     driverName: string
     companyName: string | null
     phone: string
-    isActive: boolean
   },
   coverage: DriverPaymentCoverage,
   now: Date = new Date(),
@@ -91,29 +72,5 @@ export function toAdminPaymentSummary(
     lastPaidAt: coverage.lastPaidAt?.toISOString(),
     pendingCount: coverage.pendingCount,
     status: derivePaymentStatus(coverage.paidThrough, now),
-    isActive: truck.isActive,
   }
-}
-
-/**
- * Most urgent first: every `overdue` row, then every `due-soon` row, then
- * everyone else together — `paid` and `unpaid` sort as one group because
- * neither needs the admin's attention the way the first two do, and ranking
- * a driver never billed above one who is simply current would invent an
- * urgency nobody asked for.
- *
- * A stable sort (`Array.prototype.sort` is specified to be one), so within
- * each group the alphabetical order `findAllForPayments` already queried in
- * survives untouched — the admin sees overdue names A→Z, then due-soon names
- * A→Z, then the rest A→Z, not three groups shuffled by insertion order.
- */
-const STATUS_URGENCY: Record<PaymentStatus, number> = {
-  overdue: 0,
-  'due-soon': 1,
-  unpaid: 2,
-  paid: 2,
-}
-
-export function sortPaymentsByUrgency(summaries: AdminPaymentSummary[]): AdminPaymentSummary[] {
-  return [...summaries].sort((a, b) => STATUS_URGENCY[a.status] - STATUS_URGENCY[b.status])
 }

@@ -121,7 +121,7 @@ export class AnalyticsTrackingService {
    * exactly like the notification service it wraps.
    *
    * For an unpaid driver the visitor dialled the operator, so the operator is
-   * told whose card it was instead — every call, with no daily limit.
+   * told whose card it was instead — once per customer per driver per day (the dedup above), no cap.
    */
   private async notifyWithinDailyLimit(
     towTruckId: number,

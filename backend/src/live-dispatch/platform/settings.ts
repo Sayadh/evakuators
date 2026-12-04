@@ -10,6 +10,8 @@
  * GPS freshness and heartbeat freshness are deliberately separate keys — a
  * fresh heartbeat does NOT make an old fix fresh.
  */
+import { DEFAULT_COMMISSION_RULE } from '../../commission/commission-rule'
+
 export interface DispatchSettings {
   /** A fix older than this (by measuredAt) is not a present position */
   gpsMaxAgeSeconds: number
@@ -141,15 +143,14 @@ export const DEFAULT_DISPATCH_SETTINGS: DispatchSettings = {
   routingDailyElementBudget: 20_000,
   publicNearbyLiveLimit: 10,
 
-  // Product decision 2026-11-12: ≤ 5 000 ֏ free; ≤ 15 000 ֏ → 1000 ֏;
-  // above → 7% of the whole price, rounded to 100 ֏, at most 6 000 ֏.
+  // The commission rule is shared with website referrals — see commission/commission-rule.ts
   walletBillingEnabled: 0,
-  walletFeeFreeMaxPriceAmd: 5000,
-  walletFeeBaseAmd: 1000,
-  walletFeeBaseMaxPriceAmd: 15_000,
-  walletFeePercent: 7,
-  walletFeeRoundAmd: 100,
-  walletFeeMaxAmd: 6000,
+  walletFeeFreeMaxPriceAmd: DEFAULT_COMMISSION_RULE.freeMaxPriceAmd,
+  walletFeeBaseAmd: DEFAULT_COMMISSION_RULE.baseAmd,
+  walletFeeBaseMaxPriceAmd: DEFAULT_COMMISSION_RULE.baseMaxPriceAmd,
+  walletFeePercent: DEFAULT_COMMISSION_RULE.percent,
+  walletFeeRoundAmd: DEFAULT_COMMISSION_RULE.roundAmd,
+  walletFeeMaxAmd: DEFAULT_COMMISSION_RULE.maxAmd,
   walletMinTopupAmd: 1000,
   walletMaxTopupAmd: 200_000,
   walletFreeMaxRouteMeters: 5000,

@@ -1,7 +1,6 @@
 import 'reflect-metadata'
-import { BadRequestException, ConflictException } from '@nestjs/common'
+import { BadRequestException } from '@nestjs/common'
 import { CONTROLLER_WATERMARK, GUARDS_METADATA, PATH_METADATA } from '@nestjs/common/constants'
-import type { ConfigService } from '@nestjs/config'
 import { plainToInstance } from 'class-transformer'
 import { validateSync } from 'class-validator'
 import { describe, expect, it, vi } from 'vitest'
@@ -16,29 +15,12 @@ import type {
 } from '../src/subscriptions/subscriptions.repository'
 import { SubscriptionsService } from '../src/subscriptions/subscriptions.service'
 import type { IdramService } from '../src/idram/idram.service'
-import type { TowTrucksRepository } from '../src/tow-trucks/tow-trucks.repository'
 
-/**
- * The two collaborators these tests do not exercise, as the smallest thing
- * that satisfies the constructor: the truck lookup belongs to `getMyStatus`,
- * and the gateway form to an environment that has payment credentials —
- * `undefined` here is exactly what an environment without them returns.
- */
-const noTrucks = {} as TowTrucksRepository
+/** An environment without payment credentials — `paymentForm` answers undefined there */
 const noGateway = { isConfigured: false, paymentForm: () => undefined } as unknown as IdramService
 
-/**
- * A ConfigService answering `subscriptions` — `all` because these tests are
- * about creating a payment, not about who the feature is switched on for; the
- * rollout itself is covered in `subscription-lockout.spec.ts`.
- */
-const rolloutAll = {
-  getOrThrow: () => ({ pilotTowTruckIds: 'all' }),
-} as unknown as ConfigService
-
-/** SubscriptionsService with only the collaborator each test actually uses */
 function buildService(repository: SubscriptionsRepository): SubscriptionsService {
-  return new SubscriptionsService(repository, noTrucks, { afterPayment: async () => {} } as never, noGateway, rolloutAll)
+  return new SubscriptionsService(repository, noGateway)
 }
 
 /**
@@ -54,10 +36,6 @@ interface CreatedRow {
   data: SubscriptionPaymentCreateData
 }
 
-/**
- * `paidUntil` is what `createPayment` now reads before it will create
- * anything — null (never covered) is the state every existing test here means.
- */
 function fakeRepository(paidUntil: Date | null = null): {
   repository: SubscriptionsRepository
   created: CreatedRow[]
@@ -92,55 +70,19 @@ function fakeRepository(paidUntil: Date | null = null): {
 
 const inDays = (days: number): Date => new Date(Date.now() + days * 24 * 60 * 60 * 1000)
 
-/**
- * Paying twice by accident, and the narrow window where paying again is not an
- * accident at all.
- *
- * The rule is keyed on the STATUS rather than on "has any coverage", so it
- * lifts by itself in the last `PAYMENT_DUE_SOON_WITHIN_DAYS` days — the same
- * window the dashboard already spends telling the driver to pay. Blocking on
- * coverage alone would mean nobody could renew before running out: every
- * driver would have to lapse, get locked out, and pay from behind the paywall,
- * once a month, forever.
- */
-describe('createPayment while already covered', () => {
-  it('refuses a driver with coverage to spare', async () => {
+describe('createPayment at any point of the period', () => {
+  it('lets a driver who still has days left renew — the new month is added on top', async () => {
     const { repository, created } = fakeRepository(inDays(20))
-    const attempt = buildService(repository).createPayment(7, 'ONE_MONTH')
-
-    await expect(attempt).rejects.toBeInstanceOf(ConflictException)
-    // Nothing was written: a refused request must not leave a PENDING row
-    // behind for an admin to wonder about.
-    expect(created).toHaveLength(0)
-  })
-
-  it('names the date the driver is covered until', async () => {
-    // "You already paid" without saying until when sends someone to the phone.
-    // A fixed date far in the future: a near one (it was 2026-11-04) turns
-    // this test red the day the date passes — coverage has then run out and
-    // the payment is rightly allowed.
-    const { repository } = fakeRepository(new Date('2099-11-04T10:00:00.000Z'))
-    await expect(buildService(repository).createPayment(7, 'ONE_MONTH')).rejects.toThrow(/04\.11\.2099/)
-  })
-
-  it('lets a driver inside the warning window renew', async () => {
-    // The whole point of keying on status: renewal has to be possible BEFORE
-    // the lapse, or the paywall becomes a monthly outage for paying customers.
-    const { repository, created } = fakeRepository(inDays(3))
     await buildService(repository).createPayment(7, 'ONE_MONTH')
     expect(created).toHaveLength(1)
   })
 
-  it('lets a lapsed driver pay', async () => {
-    const { repository, created } = fakeRepository(inDays(-10))
-    await buildService(repository).createPayment(7, 'ONE_MONTH')
-    expect(created).toHaveLength(1)
-  })
-
-  it('lets a driver who has never been billed pay', async () => {
-    const { repository, created } = fakeRepository(null)
-    await buildService(repository).createPayment(7, 'ONE_MONTH')
-    expect(created).toHaveLength(1)
+  it('lets a driver whose period ended, or who never paid, pay', async () => {
+    for (const paidUntil of [inDays(-10), null]) {
+      const { repository, created } = fakeRepository(paidUntil)
+      await buildService(repository).createPayment(7, 'ONE_MONTH')
+      expect(created).toHaveLength(1)
+    }
   })
 })
 
@@ -291,11 +233,7 @@ describe('driver subscription controllers', () => {
 })
 
 describe('SubscriptionsService.getMyStatus — contactVisible', () => {
-  const activeTruck = {
-    findStatusById: async () => ({ id: 7, isActive: true, deactivationReason: null }),
-  } as unknown as TowTrucksRepository
-  const statusService = (repository: SubscriptionsRepository) =>
-    new SubscriptionsService(repository, activeTruck, { afterPayment: async () => {} } as never, noGateway, rolloutAll)
+  const statusService = buildService
 
   it('is true while a paid period runs', async () => {
     const { repository } = fakeRepository(inDays(20))

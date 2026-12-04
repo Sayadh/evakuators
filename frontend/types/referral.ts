@@ -1,7 +1,7 @@
 export type ReferralSource = 'SITE' | 'ADMIN'
 export type ReferralStatus = 'no-amount' | 'unpaid' | 'paid'
 
-/** Mirrors backend `dispatch/dispatch.types.ts` */
+/** Mirrors backend `referrals/referrals.types.ts` */
 export interface Referral {
   id: number
   towTruckId: number
@@ -13,8 +13,25 @@ export interface Referral {
   source: ReferralSource
   orderAmount?: number
   commission?: number
+  /** Set when the commission is a percent of the price; absent = the fixed fee */
+  commissionPercent?: number
   commissionPaidAt?: string
   createdAt: string
+}
+
+/** Mirrors backend `commission/commission-rule.ts` — the one rule for referrals and app orders */
+export interface CommissionRule {
+  freeMaxPriceAmd: number
+  baseAmd: number
+  baseMaxPriceAmd: number
+  percent: number
+  roundAmd: number
+  maxAmd: number
+}
+
+export interface CommissionQuote {
+  commission: number
+  commissionPercent?: number
 }
 
 export interface ReferralsResponse {

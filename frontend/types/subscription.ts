@@ -76,44 +76,16 @@ export interface AdminPendingPayment {
   }
 }
 
-/** Mirrors backend MySubscriptionStatusApi — what the dashboard decides its gate from */
+/** Mirrors backend MySubscriptionStatusApi */
 export interface MySubscriptionStatus {
-  status: 'unpaid' | 'paid' | 'due-soon' | 'overdue'
-  /** ISO datetime — how far this driver is covered. Undefined = never confirmed. */
+  /** Whether the site shows the driver's own phone — a paid period running now */
+  contactVisible: boolean
+  /** ISO datetime — end of the paid period. Undefined = never paid. */
   paidUntil?: string
   /** Whole days until `paidUntil`, floored, never negative */
   daysLeft: number
-  /**
-   * True when the dashboard must show nothing but the payment block.
-   *
-   * Two independent reasons, and only one of them is billing: an expired
-   * subscription (suppressed entirely while `paymentsEnabled` is false — there
-   * is no paywall without a way to pay) and DEACTIVATION, which is an admin's
-   * decision and locks regardless. So this is NOT always false when
-   * `paymentsEnabled` is false.
-   */
-  locked: boolean
-  /**
-   * Whether this deployment can take payments at all — false when the backend
-   * has no Idram merchant credentials.
-   *
-   * The whole driver-facing side of subscriptions is hidden while this is
-   * false: no «Վճարումներ» block, no reminder dialog, no lock. Asking a driver
-   * to pay through a gateway that is not reachable is worse than asking
-   * nothing, and the backend refuses nothing in that state either (see
-   * SubscriptionActiveGuard), so the two always agree.
-   */
+  /** Whether this deployment can take payments (Idram credentials set) */
   paymentsEnabled: boolean
-  /** Whether the site shows the driver's own phone. Money only, unlike `status`. */
-  contactVisible: boolean
-  /**
-   * Whether this driver is still listed on the site, and why not.
-   *
-   * Only `UNPAID` can ever be seen: every other deactivation is refused at
-   * login, so that driver never holds a token to ask with.
-   */
-  isActive: boolean
-  deactivationReason?: 'UNPAID' | 'OTHER'
 }
 
 /**
@@ -133,6 +105,3 @@ export interface PaymentGatewayForm {
 export interface CreatedSubscriptionPayment extends SubscriptionPayment {
   gateway?: PaymentGatewayForm
 }
-
-/** Mirrors backend DeactivationReason — why an admin took a driver off the site */
-export type DeactivationReason = 'UNPAID' | 'OTHER'

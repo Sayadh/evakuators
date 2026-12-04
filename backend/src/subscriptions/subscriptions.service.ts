@@ -1,14 +1,9 @@
-import { BadRequestException, ConflictException, Inject, Injectable, Logger, forwardRef } from '@nestjs/common'
-import { ConfigService } from '@nestjs/config'
-import { armeniaDateLabel } from '../common/armenia-day'
-import type { AppConfig } from '../config/configuration'
+import { BadRequestException, Inject, Injectable, Logger, forwardRef } from '@nestjs/common'
 import { UNKNOWN_PLAN_MESSAGE } from './dto/create-subscription-payment.dto'
 import { renewalPeriod, subscriptionPeriod } from './subscription-period'
-import { isInSubscriptionRollout, parseSubscriptionRollout } from './subscription-rollout'
-import type { SubscriptionRollout } from './subscription-rollout'
 import { findSubscriptionPlan, SUBSCRIPTION_PLANS } from './subscription-plans'
 import { toSubscriptionPaymentApi, toSubscriptionPlanApi } from './subscription.mapper'
-import { derivePaymentStatus, isLockedOut, PAYMENT_DUE_SOON_WITHIN_DAYS } from './subscription-status'
+import { derivePaymentStatus } from './subscription-status'
 import type {
   CreatedSubscriptionPaymentApi,
   MySubscriptionStatusApi,
@@ -16,8 +11,6 @@ import type {
   SubscriptionPlansApi,
 } from './subscription.types'
 import { IdramService } from '../idram/idram.service'
-import { TowTrucksRepository } from '../tow-trucks/tow-trucks.repository'
-import { ListingRestorationService } from './listing-restoration.service'
 import { SubscriptionsRepository, isSubscriptionPayment } from './subscriptions.repository'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -32,68 +25,18 @@ function daysUntil(until: Date | null): number {
   return Math.max(0, Math.floor((until.getTime() - Date.now()) / DAY_MS))
 }
 
-/**
- * Refuses a driver who is comfortably covered — the guard against paying
- * twice by accident, on the button and here.
- *
- * ## Why `'paid'` and not "any coverage at all"
- *
- * The refusal is keyed on the STATUS, so it lifts by itself inside the
- * `due-soon` window (`PAYMENT_DUE_SOON_WITHIN_DAYS`, 5 days). That window is
- * already the one where the dashboard tells a driver to pay, so the rule reads
- * as one sentence: you can pay exactly when we are asking you to.
- *
- * Blocking on `paidUntil > now` instead would mean nobody could ever renew
- * BEFORE running out — every driver would have to lapse, get locked out, and
- * pay from behind the paywall, once a month, forever. Guarding against a
- * double payment is not worth manufacturing a monthly outage for everyone.
- *
- * ## Creation only, never confirmation
- *
- * This refuses to START a payment. It must never refuse to CREDIT one: by the
- * time a confirmation arrives the money has moved, and the only honest thing
- * to do with a real payment is extend the driver's coverage (`renewalPeriod`).
- * Refusing there would take someone's money and give them nothing.
- */
-function alreadyCoveredMessage(paidUntil: Date | null): string {
-  const until = paidUntil ? ` մինչև ${armeniaDateLabel(paidUntil)}` : ''
-  return (
-    `Ձեր բաժանորդագրությունն արդեն ակտիվ է${until}։ ` +
-    `Նոր վճարում կարող եք կատարել ժամկետի ավարտից ${PAYMENT_DUE_SOON_WITHIN_DAYS} օր առաջ`
-  )
-}
-
 @Injectable()
 export class SubscriptionsService {
   private readonly logger = new Logger(SubscriptionsService.name)
 
   constructor(
     private readonly subscriptionsRepository: SubscriptionsRepository,
-    // Read for the deactivation half of getMyStatus. The write that puts a
-    // paid driver back on the site now lives in `ListingRestorationService`,
-    // because the admin's cash-payment path has to do exactly the same thing
-    // and a copy would be a copy that drifts.
-    private readonly towTrucksRepository: TowTrucksRepository,
-    private readonly listingRestoration: ListingRestorationService,
     // forwardRef: a real cycle, declared rather than broken. Creating a
     // payment needs the provider's handoff form, and the provider's callback
-    // needs confirmPayment() here — the alternative is a second round trip
-    // from the browser, or a copy of the confirmation rules on the Idram side.
+    // needs confirmPayment() here.
     @Inject(forwardRef(() => IdramService))
     private readonly idram: IdramService,
-    config: ConfigService,
-  ) {
-    this.rollout = parseSubscriptionRollout(
-      config.getOrThrow<AppConfig['subscriptions']>('subscriptions').pilotTowTruckIds,
-    )
-  }
-
-  /**
-   * Who the driver-facing side is switched on for — see
-   * `subscription-rollout.ts`. Read once at construction: it is env, it cannot
-   * change without a restart, and `getMyStatus` runs on every dashboard load.
-   */
-  private readonly rollout: SubscriptionRollout
+  ) {}
 
   /** Synchronous on purpose — the plans are constants, there is nothing to await (see subscription-plans.ts) */
   listPlans(): SubscriptionPlansApi {
@@ -106,48 +49,15 @@ export class SubscriptionsService {
       .then((payments) => payments.map(toSubscriptionPaymentApi))
   }
 
-  /**
-   * Where this driver stands, for the dashboard's gate.
-   *
-   * Computed here rather than sent as raw payments for the frontend to reduce:
-   * the rule that decides "locked" is the same one `SubscriptionActiveGuard`
-   * enforces at the API, and a second copy of it in the browser is how the two
-   * end up disagreeing about whether someone may edit their profile.
-   */
+  /** Whether the site shows this driver's own phone, and until when */
   async getMyStatus(towTruckId: number): Promise<MySubscriptionStatusApi> {
-    const [coverage, towTruck] = await Promise.all([
-      this.subscriptionsRepository.findCoverage([towTruckId]),
-      this.towTrucksRepository.findStatusById(towTruckId),
-    ])
+    const coverage = await this.subscriptionsRepository.findCoverage([towTruckId])
     const paidThrough = coverage.get(towTruckId)?.paidThrough ?? null
-    const status = derivePaymentStatus(paidThrough)
-    // Both halves, exactly as SubscriptionActiveGuard computes them: a
-    // gateway to pay through, and this driver being inside the rollout. If
-    // these two ever diverge, a driver sees a paywall the API does not
-    // enforce — or, far worse, the reverse.
-    const paymentsEnabled =
-      this.idram.isConfigured && isInSubscriptionRollout(this.rollout, towTruckId)
-
     return {
-      status,
+      contactVisible: derivePaymentStatus(paidThrough) === 'paid',
       paidUntil: paidThrough?.toISOString(),
       daysLeft: daysUntil(paidThrough),
-      // Two independent reasons to lock, and only one of them is about money.
-      //
-      // The expiry half is gated on `paymentsEnabled` for the same reason
-      // SubscriptionActiveGuard is: with no gateway there is no way to pay, so
-      // a lock would be a dead end — and the backfill makes every driver who
-      // predates this feature read as `overdue` on the deploy that ships it.
-      //
-      // Deactivation is NOT gated. A deactivated driver is off the site
-      // whatever their period says, that is an admin's decision rather than a
-      // billing state, and the dashboard has the same one thing to offer them
-      // either way.
-      locked: (paymentsEnabled && isLockedOut(status)) || towTruck?.isActive === false,
-      paymentsEnabled,
-      contactVisible: paidThrough !== null && paidThrough.getTime() > Date.now(),
-      isActive: towTruck?.isActive ?? false,
-      deactivationReason: towTruck?.deactivationReason ?? undefined,
+      paymentsEnabled: this.idram.isConfigured,
     }
   }
 
@@ -203,8 +113,6 @@ export class SubscriptionsService {
         `${period.end.toISOString()}${source ? ` (${source.provider} ${source.transactionId})` : ''}`,
     )
 
-    await this.listingRestoration.afterPayment(payment.towTruckId)
-
     return toSubscriptionPaymentApi(confirmed)
   }
 
@@ -231,12 +139,6 @@ export class SubscriptionsService {
     // rejected anything else. This exists so the service is still safe when
     // called from somewhere that isn't that controller.
     if (!plan) throw new BadRequestException(UNKNOWN_PLAN_MESSAGE)
-
-    const coverage = await this.subscriptionsRepository.findCoverage([towTruckId])
-    const paidThrough = coverage.get(towTruckId)?.paidThrough ?? null
-    if (derivePaymentStatus(paidThrough) === 'paid') {
-      throw new ConflictException(alreadyCoveredMessage(paidThrough))
-    }
 
     const period = subscriptionPeriod(new Date(), plan.durationMonths)
     const payment = await this.subscriptionsRepository.create(towTruckId, {

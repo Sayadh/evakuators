@@ -17,7 +17,14 @@ describe('Driver wallet (real Postgres)', { skip: integrationSkip }, () => {
     await dbCtx.get().pool.query(`TRUNCATE "DispatchOrder", "OrderOffer", "OutboxEvent", "IdempotencyKey", "DispatchSetting", "RoutingUsageDay" CASCADE`)
     await dbCtx.get().pool.query(`UPDATE "DriverPresence" SET "wantsOnline" = false`)
     h = await harness(dbCtx.get())
-    await h.setSettings({ walletBillingEnabled: billing ? 1 : 0 })
+    // A schedule of its own, with a free band, so these test wallet mechanics rather than today's rule
+    await h.setSettings({
+      walletBillingEnabled: billing ? 1 : 0,
+      walletFeeFreeMaxPriceAmd: 5000,
+      walletFeeBaseMaxPriceAmd: 15000,
+      walletFeePercent: 7,
+      walletFeeMaxAmd: 6000,
+    })
   }
 
   async function topUp(driver: { driverId: number; towTruckId: number }, amountAmd: number) {

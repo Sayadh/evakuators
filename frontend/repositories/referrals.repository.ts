@@ -1,6 +1,13 @@
 import { apiFetch } from './apiClient'
 import { useAdminAuthStore } from '~/stores/adminAuth'
-import type { NewReferral, Referral, ReferralsResponse, ReferralStatus } from '~/types/referral'
+import type {
+  CommissionQuote,
+  CommissionRule,
+  NewReferral,
+  Referral,
+  ReferralsResponse,
+  ReferralStatus,
+} from '~/types/referral'
 
 function authHeader(): Record<string, string> {
   const { token } = useAdminAuthStore()
@@ -32,6 +39,15 @@ export const referralsRepository = {
       body: { orderAmount },
       headers: authHeader(),
     })
+  },
+
+  /** The commission the backend's rule gives this price — the dialog's preview */
+  quoteCommission(amount: number): Promise<CommissionQuote> {
+    return apiFetch<CommissionQuote>('/admin/referrals/commission', { query: { amount }, headers: authHeader() })
+  },
+
+  commissionRule(): Promise<CommissionRule> {
+    return apiFetch<CommissionRule>('/admin/referrals/commission-rule', { headers: authHeader() })
   },
 
   setPaid(id: number, paid: boolean): Promise<Referral> {

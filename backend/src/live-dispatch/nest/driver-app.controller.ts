@@ -24,7 +24,6 @@ import { toDriverProfileChangeStatus } from '../../profile-changes/profile-chang
 import { ProfileChangesService } from '../../profile-changes/profile-changes.service'
 import { CreateAppRegistrationDto } from '../../registration/dto/create-app-registration.dto'
 import { RegistrationService } from '../../registration/registration.service'
-import { SubscriptionActiveGuard } from '../../subscriptions/subscription-active.guard'
 import { toTowTruckApi } from '../../tow-trucks/tow-truck.mapper'
 import { TowTrucksRepository } from '../../tow-trucks/tow-trucks.repository'
 import { isAlertSound } from '../notify/push.service'
@@ -207,10 +206,9 @@ export class DriverAppController {
 
   /**
    * Submits the profile for review — `PATCH /my/tow-truck`, from the app. It
-   * queues a diff, it does not write; the response is the queue status. Behind
-   * the same `SubscriptionActiveGuard` (402 when the subscription lapsed).
+   * queues a diff, it does not write; the response is the queue status.
    */
-  @UseGuards(DriverAppGuard, DriverAppSiteProfileGuard, SubscriptionActiveGuard)
+  @UseGuards(DriverAppGuard, DriverAppSiteProfileGuard)
   @Put('me/profile')
   async updateProfile(@Req() req: DriverAppSiteRequest, @Body() dto: UpdateMyTowTruckDto) {
     const pending = await this.profileChanges.submitProfileChange(req.towTruckId, dto)
@@ -221,7 +219,7 @@ export class DriverAppController {
    * The base parking coordinates, on their own — `PATCH /my/tow-truck/coordinates`
    * from the app. Moderated like every other field (queued, not written).
    */
-  @UseGuards(DriverAppGuard, DriverAppSiteProfileGuard, SubscriptionActiveGuard)
+  @UseGuards(DriverAppGuard, DriverAppSiteProfileGuard)
   @Put('me/profile/coordinates')
   async updateCoordinates(@Req() req: DriverAppSiteRequest, @Body() dto: SetCoordinatesDto) {
     const pending = await this.profileChanges.submitCoordinatesChange(req.towTruckId, dto)

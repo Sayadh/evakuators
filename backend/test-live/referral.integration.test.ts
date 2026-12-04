@@ -18,7 +18,14 @@ describe('Referred orders (real Postgres)', { skip: integrationSkip }, () => {
     await dbCtx.get().pool.query(`TRUNCATE "DispatchOrder", "OrderOffer", "OutboxEvent", "IdempotencyKey", "DispatchSetting" CASCADE`)
     await dbCtx.get().pool.query(`UPDATE "DriverPresence" SET "wantsOnline" = false`)
     h = await harness(dbCtx.get())
-    await h.setSettings({ walletBillingEnabled: billing ? 1 : 0 })
+    // The schedule these numbers were worked out under, pinned so the test is about referrals
+    await h.setSettings({
+      walletBillingEnabled: billing ? 1 : 0,
+      walletFeeFreeMaxPriceAmd: 5000,
+      walletFeeBaseMaxPriceAmd: 15000,
+      walletFeePercent: 7,
+      walletFeeMaxAmd: 6000,
+    })
   }
 
   async function topUp(driver: { driverId: number; towTruckId: number }, amountAmd: number) {

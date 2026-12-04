@@ -67,11 +67,11 @@ describe('buildDriverExportRows', () => {
     isActive: false,
   }
 
-  /** Frozen, so «Պետք է վճարի» cannot become «Ժամկետանց է» overnight in CI */
+  /** Frozen, so «Վճարված է» cannot become «Չի վճարել» overnight in CI */
   const NOW = new Date('2026-10-01T09:00:00.000Z')
   const DAY = 24 * 60 * 60 * 1000
   const at = (offsetDays: number) => new Date(NOW.getTime() + offsetDays * DAY)
-  /** Nobody has paid and nobody has been billed — the overwhelmingly common row */
+  /** Nobody has paid — the overwhelmingly common row */
   const NO_COVERAGE = new Map<number, Date | null>()
 
   function totals(phoneClicks: number): AnalyticsEventTotals {
@@ -133,24 +133,19 @@ describe('buildDriverExportRows', () => {
       expect(paymentCell(at(30))).toBe('Վճարված է')
     })
 
-    it('says a driver inside the warning window has to pay', () => {
-      // The same five days `PAYMENT_DUE_SOON_WITHIN_DAYS` warns the driver in.
-      expect(paymentCell(at(3))).toBe('Պետք է վճարի')
-    })
-
-    it('says a driver past their date is overdue', () => {
-      expect(paymentCell(at(-1))).toBe('Ժամկետանց է')
+    it('says a driver whose period ended has not paid — there is no overdue', () => {
+      expect(paymentCell(at(-1))).toBe('Չի վճարել')
     })
 
     it('says a driver who never paid has not paid', () => {
-      expect(paymentCell(null)).toBe('Դեռ չի վճարել')
+      expect(paymentCell(null)).toBe('Չի վճարել')
     })
 
     it('reads a driver missing from the map exactly as an explicit null', () => {
       // `findCoverage` returns no entry at all for a driver with no payments,
       // which is the majority of the table.
       const [, row] = buildDriverExportRows([ARAM], new Map(), new Map(), NO_COVERAGE, NOW)
-      expect(row?.[6]).toBe('Դեռ չի վճարել')
+      expect(row?.[6]).toBe('Չի վճարել')
       expect(row?.[7]).toBe('')
     })
 
@@ -164,13 +159,13 @@ describe('buildDriverExportRows', () => {
         new Map([[1, at(-1)]]),
         NOW,
       )
-      expect(row?.[6]).toBe('Ժամկետանց է')
+      expect(row?.[6]).toBe('Չի վճարել')
       expect(row?.[7]).toBe('30.09.2026')
     })
 
     it('judges every row against one instant, not one per row', () => {
       // Read per row, a long export could put two different "todays" in one
-      // file and call two identical drivers due-soon and overdue.
+      // file and call two identical drivers paid and unpaid.
       const borderline = new Date(NOW.getTime() + 1_000)
       const rows = buildDriverExportRows(
         [ARAM, { ...NARE, id: 2 }],
@@ -187,8 +182,6 @@ describe('buildDriverExportRows', () => {
   })
 
   it('keeps «Ակտիվ» separate from the payment state', () => {
-    // The interesting rows are the ones where the two disagree — a driver
-    // deactivated over money. One merged cell would erase that.
     const [, nare] = buildDriverExportRows(
       [NARE],
       new Map(),
@@ -196,7 +189,7 @@ describe('buildDriverExportRows', () => {
       new Map([[2, at(-40)]]),
       NOW,
     )
-    expect(nare?.[6]).toBe('Ժամկետանց է')
+    expect(nare?.[6]).toBe('Չի վճարել')
     expect(nare?.[8]).toBe('Ոչ')
   })
 
@@ -222,7 +215,7 @@ describe('buildDriverExportRows', () => {
       '0',
       'Գյումրի',
       'Ոչ',
-      'Դեռ չի վճարել',
+      'Չի վճարել',
       '',
       'Ոչ',
     ])

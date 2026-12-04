@@ -772,17 +772,11 @@ inert:
 | --- | --- |
 | `POST /api/v1/idram/result` is live and answers `REFUSED` — enough for Idram to register and reach the URL | Answers `OK` for a callback whose checksum verifies |
 | `/payment/idram/success` and `/failed` render | Same |
-| Driver's dashboard shows **no** «Վճարումներ» block, no reminder dialog, no lock | Block first on the page, reminder 5 days out, lock once the period ends |
-| `SubscriptionActiveGuard` refuses nothing | 402 on profile and free-route writes for a lapsed driver |
+| Driver's dashboard shows **no** «Վճարումներ» block | The block, open by itself while the driver's number is hidden |
 | `/admin/payments` works in full, including granting a plan by hand | Same, plus the driver's own PENDING requests arriving in the queue |
 
-The reason the paywall is tied to the gateway rather than left on: the
-`20260902140000_backfill_subscription_payments` migration gives every driver
-who predates this feature a period ending one month after the date an admin
-last marked them paid, so most of the existing fleet reads as `overdue` on the
-day it lands. Enforcing that before there is anywhere to pay would take those
-drivers' pages offline over a bill they could not settle. See
-`subscription-active.guard.ts` and `getMyStatus`.
+Paying is optional and never restricts a driver; it only puts their own
+number on their card. See docs/api-reference.md § "Paying is optional".
 
 To switch it on later, no redeploy is needed — add both variables to the `env`
 block in `ecosystem.config.js` and:

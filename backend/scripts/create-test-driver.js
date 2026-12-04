@@ -21,7 +21,7 @@
  * Usage, from backend/:
  *   node scripts/create-test-driver.js all 'test-password'          # one per state
  *   node scripts/create-test-driver.js +37491000001 'test-password' # just this one
- *   node scripts/create-test-driver.js +37491000001 'test-password' overdue
+ *   node scripts/create-test-driver.js +37491000001 'test-password' expired
  *
  * `all` is the reset button: it puts one driver into each state below, at a
  * fixed phone number per state (see ALL_STATES_PHONES), so re-running it
@@ -29,16 +29,11 @@
  * else in it — no `migrate reset`, no re-creating the admin user.
  *
  * States (what each one is for):
- *   unpaid    no payment rows at all — a driver nobody ever billed. Must NOT
- *             be locked out; this is the deploy-day case (see isLockedOut).
- *   paid      covered for another 25 days — the ordinary dashboard.
- *   due-soon  3 days left — the reminder dialog fires on every visit.
- *   overdue   lapsed 2 days ago — the dashboard is replaced by the payment
- *             block, and the API refuses this driver's writes with 402.
- *   off-unpaid   deactivated for non-payment. Can still sign in; the dashboard
- *                says the page is off the site and offers the payment block.
- *   off-other    deactivated for any other reason. Sign-in is refused, and the
- *                login page shows the contact number instead.
+ *   unpaid    no payment rows — the platform number is on their card.
+ *   paid      paid for another 25 days — their own number is on their card.
+ *   expired   paid once, the period ended 2 days ago — reads like `unpaid`.
+ *   off       deactivated by an admin — sign-in is refused, and the login
+ *             page shows the contact number instead.
  *
  * Re-running it on the same phone resets that driver's password AND replaces
  * their payment rows, so a truck can be moved between states freely.
@@ -58,25 +53,12 @@ const PASSWORD_MAX_LENGTH = 72
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-/**
- * Days of coverage each state ends with, relative to now. Chosen against the
- * real threshold rather than round numbers: PAYMENT_DUE_SOON_WITHIN_DAYS is 5
- * (src/subscriptions/subscription-status.ts), so 25 is comfortably outside the
- * warning window and 3 is unambiguously inside it.
- */
+/** Days of paid period each state ends with, relative to now */
 const STATE_COVERAGE_DAYS = {
   unpaid: null,
   paid: 25,
-  'due-soon': 3,
-  overdue: -2,
-  'off-unpaid': -2,
-  'off-other': -2,
-}
-
-/** The two states that also take the driver off the site, and why — see DeactivationReason */
-const STATE_DEACTIVATION = {
-  'off-unpaid': 'UNPAID',
-  'off-other': 'OTHER',
+  expired: -2,
+  off: null,
 }
 
 
@@ -99,7 +81,7 @@ async function applyState(prisma, towTruckId, state) {
     data: {
       towTruckId,
       planCode: 'ONE_MONTH',
-      amount: 3000,
+      amount: 5000,
       currency: 'AMD',
       durationMonths: 1,
       periodStart,
@@ -117,19 +99,16 @@ async function applyState(prisma, towTruckId, state) {
  */
 const ALL_STATES_PHONES = {
   '+37491000001': 'unpaid',
-  '+37491000002': 'due-soon',
-  '+37491000003': 'overdue',
-  '+37491000004': 'paid',
-  '+37491000005': 'off-unpaid',
-  '+37491000006': 'off-other',
+  '+37491000002': 'paid',
+  '+37491000003': 'expired',
+  '+37491000004': 'off',
 }
 
 /**
  * Creates or RESETS one driver into the given state.
  *
  * Reset, not top-up: `applyState` replaces this driver's payment rows rather
- * than adding to them, and the credentials block below rewrites `isActive` and
- * `deactivationReason` too. So re-running this is how a local database goes
+ * than adding to them, and the credentials block below rewrites `isActive` too. So re-running this is how a local database goes
  * back to a known state — no database wipe, and nothing else in it is touched.
  */
 async function applyDriver(prisma, phone, password, state) {
@@ -139,12 +118,10 @@ async function applyDriver(prisma, phone, password, state) {
   // mustChangePassword: false on purpose — true would send the dashboard
   // straight to the forced password-change gate instead of the dashboard
   // itself, which is the thing being tested.
-  const deactivationReason = STATE_DEACTIVATION[state] ?? null
   const credentials = {
     passwordHash,
     mustChangePassword: false,
-    isActive: deactivationReason === null,
-    deactivationReason,
+    isActive: state !== 'off',
   }
 
   const towTruck = existing
@@ -172,8 +149,8 @@ async function applyDriver(prisma, phone, password, state) {
 
   const covered = paidThrough ? `until ${paidThrough.toISOString().slice(0, 10)}` : 'never paid'
   console.log(
-    `  ${phone}  #${String(towTruck.id).padEnd(4)} ${state.padEnd(11)} ${covered}` +
-      `${deactivationReason ? `  · deactivated (${deactivationReason})` : ''}`,
+    `  ${phone}  #${String(towTruck.id).padEnd(4)} ${state.padEnd(8)} ${covered}` +
+      `${state === 'off' ? '  · deactivated' : ''}`,
   )
 }
 

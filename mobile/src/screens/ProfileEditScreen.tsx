@@ -91,7 +91,7 @@ export function ProfileEditScreen({ section }: { section: ProfileSection }) {
       await reload()
       setOutcome(status.pending ? { tone: 'success', text: t('profile.queued') } : { tone: 'info', text: t('profile.unchanged') })
     } catch (e) {
-      setOutcome({ tone: 'danger', text: e instanceof ApiError ? (e.status === 402 ? t('profile.subscriptionLocked') : e.message) : t(e instanceof NetworkError ? 'errors.NETWORK' : 'errors.UNKNOWN') })
+      setOutcome({ tone: 'danger', text: e instanceof ApiError ? e.message : t(e instanceof NetworkError ? 'errors.NETWORK' : 'errors.UNKNOWN') })
     } finally {
       setBusy(null)
     }

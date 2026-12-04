@@ -14,6 +14,7 @@
  * agreed and at completion, refunded when an operator cancels or takes the
  * order away before the driver arrived.
  */
+import { commissionFor } from '../../../commission/commission-rule'
 import type { DispatchSettings } from '../../platform/settings'
 
 /**
@@ -40,17 +41,19 @@ export function feeRulesOf(settings: DispatchSettings): FeeRules {
 
 /** The fee for an order of this price; `null` (not agreed yet) → the base fee */
 export function orderFeeAmd(priceAmd: number | null, rules: FeeRules): number {
-  if (priceAmd !== null && priceAmd <= (rules.walletFeeFreeMaxPriceAmd ?? 0)) return 0
-  if (priceAmd === null || priceAmd <= rules.walletFeeBaseMaxPriceAmd) return rules.walletFeeBaseAmd
-  if (rules.walletFeePercent === undefined) {
+  if (rules.walletFeePercent === undefined && priceAmd !== null && priceAmd > rules.walletFeeBaseMaxPriceAmd) {
     // The first schedule, kept for lines accepted under it
     const steps = Math.ceil((priceAmd - rules.walletFeeBaseMaxPriceAmd) / (rules.walletFeeStepPriceAmd ?? 10_000))
     return rules.walletFeeBaseAmd + steps * (rules.walletFeeStepAmd ?? 1000)
   }
-  const round = Math.max(1, rules.walletFeeRoundAmd ?? 1)
-  const raw = Math.round((priceAmd * rules.walletFeePercent) / 100 / round) * round
-  const atLeastBase = Math.max(rules.walletFeeBaseAmd, raw)
-  return rules.walletFeeMaxAmd && rules.walletFeeMaxAmd > 0 ? Math.min(rules.walletFeeMaxAmd, atLeastBase) : atLeastBase
+  return commissionFor(priceAmd, {
+    freeMaxPriceAmd: rules.walletFeeFreeMaxPriceAmd ?? 0,
+    baseAmd: rules.walletFeeBaseAmd,
+    baseMaxPriceAmd: rules.walletFeeBaseMaxPriceAmd,
+    percent: rules.walletFeePercent ?? 0,
+    roundAmd: rules.walletFeeRoundAmd ?? 1,
+    maxAmd: rules.walletFeeMaxAmd ?? 0,
+  })
 }
 
 /** The price the fee is computed from: agreed if there is one, else a fixed quote, else none yet */

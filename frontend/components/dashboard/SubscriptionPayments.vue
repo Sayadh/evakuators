@@ -2,7 +2,6 @@
 import { mySubscriptionsRepository } from '~/repositories'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type {
-  MySubscriptionStatus,
   SubscriptionPayment,
   SubscriptionPlan,
   SubscriptionPlanCode,
@@ -28,37 +27,11 @@ import { submitPaymentForm } from '~/utils/submitPaymentForm'
  * was charged is the one thing this screen must not do.
  */
 
-/**
- * The driver's current subscription state, from `GET
- * /my/subscription-payments/status`. The parent already holds it (it decides
- * the whole dashboard's gate from the same object), so it is passed down
- * rather than fetched a second time here.
- *
- * Optional, and its absence means "do not block": the backend refuses a
- * duplicate payment on its own (`createPayment` answers 409), so the worst a
- * missing prop can produce is a clear error instead of a disabled button —
- * whereas defaulting to blocked would hide the pay button from someone who
- * needs it, over a prop nobody passed.
- */
-const props = defineProps<{
-  status?: MySubscriptionStatus['status']
+/** From the parent's `GET /my/subscription-payments/status` read */
+defineProps<{
   paidUntil?: string
   contactVisible?: boolean
 }>()
-
-/**
- * Covered, with more than the warning window left — the one state in which
- * paying again is a mistake rather than a renewal.
- *
- * Keyed on the backend's own `status` rather than on a date compared here, for
- * the same reason the dashboard's lock is: `createPayment` decides this
- * server-side, and a second copy of the rule in the browser is how the button
- * and the API end up disagreeing.
- *
- * Never while `contactVisible` is false: a driver under an admin deadline reads
- * as `paid` but has paid nothing, and must be able to.
- */
-const alreadyCovered = computed(() => props.status === 'paid' && props.contactVisible !== false)
 
 const plans = ref<SubscriptionPlan[]>([])
 const monthlyPlan = computed(() => plans.value.find((plan) => plan.durationMonths === 1))
@@ -163,7 +136,7 @@ onBeforeUnmount(() => {
 })
 
 async function pay(plan: SubscriptionPlan): Promise<void> {
-  if (submittingPlan.value || alreadyCovered.value) return
+  if (submittingPlan.value) return
   submittingPlan.value = plan.id
   submitError.value = ''
   lastCreated.value = null
@@ -230,13 +203,9 @@ async function pay(plan: SubscriptionPlan): Promise<void> {
         </p>
       </div>
 
-      <!-- Said once, above the cards, rather than repeated on every disabled
-           button: a driver who cannot pay needs to know WHY and until when,
-           and a greyed-out button on its own reads as a broken page. -->
-      <p v-if="alreadyCovered" class="subscription-payments__covered">
-        Ձեր բաժանորդագրությունն ակտիվ է<template v-if="paidUntil">
-          մինչև <strong>{{ formatDateLong(paidUntil) }}</strong></template>։
-        Նոր վճարում կարող եք կատարել ժամկետի ավարտին մոտ։
+      <p v-if="contactVisible && paidUntil" class="subscription-payments__covered">
+        Ձեր համարը կայքում երևում է մինչև <strong>{{ formatDateLong(paidUntil) }}</strong>։
+        Նոր վճարումը կավելացվի այդ ժամկետին։
       </p>
 
       <ul class="subscription-payments__plans">
@@ -251,7 +220,7 @@ async function pay(plan: SubscriptionPlan): Promise<void> {
           </ul>
           <AppButton
             block
-            :disabled="submittingPlan !== null || alreadyCovered"
+            :disabled="submittingPlan !== null"
             @click="pay(plan)"
           >
             {{ submittingPlan === plan.id ? 'Ուղարկվում է…' : 'Վճարել' }}

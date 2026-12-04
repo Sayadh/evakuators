@@ -4,8 +4,7 @@
  * Runs after `DriverAppGuard` (which puts `driverId` on the request) and puts
  * `towTruckId` next to it — the exact field `DriverJwtGuard` sets for the
  * website's `/my/*` routes. That is the whole trick: with it in place the
- * website's own guards and services (`SubscriptionActiveGuard`,
- * `ProfileChangesService`, `DriverAuthService.changePassword`) run for the app
+ * website's own services (`ProfileChangesService`, `DriverAuthService.changePassword`) run for the app
  * UNCHANGED, so a driver's profile has one implementation of every rule,
  * whichever screen they edit it from.
  *

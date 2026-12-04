@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common'
-import { Prisma, RegistrationStatus, type DeactivationReason } from '@prisma/client'
+import { Prisma, RegistrationStatus } from '@prisma/client'
 import { randomBytes } from 'node:crypto'
 import { assertWithinArmenia } from '../common/coordinates'
 import { Cron, CronExpression } from '@nestjs/schedule'
@@ -28,11 +28,7 @@ import {
   AdminRegistrationSummary,
   toAdminRegistrationSummary,
 } from './admin-registration.mapper'
-import {
-  AdminPaymentSummary,
-  sortPaymentsByUrgency,
-  toAdminPaymentSummary,
-} from './admin-payment.mapper'
+import { AdminPaymentSummary, toAdminPaymentSummary } from './admin-payment.mapper'
 import { AdminTowTruckSummary, toAdminTowTruckSummary } from './admin-tow-truck.mapper'
 import type {
   AdminListQuery,
@@ -846,7 +842,6 @@ export class AdminService {
   async setTowTruckActive(
     id: number,
     isActive: boolean,
-    reason?: DeactivationReason,
   ): Promise<{ id: number; isActive: boolean }> {
     const towTruck = await this.towTrucksRepository.findById(id)
     if (!towTruck) throw new NotFoundException(`Էվակուատոր #${id}-ը չի գտնվել`)
@@ -860,7 +855,7 @@ export class AdminService {
       }
     }
 
-    const updated = await this.towTrucksRepository.setActive(id, isActive, reason ?? null)
+    const updated = await this.towTrucksRepository.setActive(id, isActive)
     return { id: updated.id, isActive: updated.isActive }
   }
 
@@ -1287,24 +1282,7 @@ export class AdminService {
     return { id: updated.id, heavyEquipment: updated.heavyEquipment }
   }
 
-  /**
-   * Marks/unmarks this month's payment as received. Purely informational —
-   * bookkeeping for us, not a claim about the driver: has no effect on
-   * `isActive` or any public page.
-   *
-   * Recurs automatically and needs no reset job: "paid this month" is derived
-   * by comparing `lastPaymentAt`'s Armenia calendar month (`armeniaMonthKey`)
-   * to the current one, so a driver marked paid in August reads as unpaid
-   * again the instant September starts, simply because the stored month no
-   * longer matches — nothing has to run to make that happen.
-   */
-
-  /**
-   * Every driver's payment status — see `/admin/payments`, AdminPaymentSummary.
-   * Ordered most urgent first (overdue, then due-soon, then everyone else) —
-   * see `sortPaymentsByUrgency` — so the admin opens the page and sees who to
-   * chase before who to merely check on.
-   */
+  /** Every driver's payment status, alphabetically — see `/admin/payments`, AdminPaymentSummary */
   async listTowTruckPayments(search?: string): Promise<AdminPaymentSummary[]> {
     const trucks = await this.towTrucksRepository.findAllForPayments(search)
     // One grouped query for the whole page rather than one per driver — see
@@ -1313,18 +1291,8 @@ export class AdminService {
     // One instant for the whole page — see toAdminPaymentSummary.
     const now = new Date()
 
-    return sortPaymentsByUrgency(
-      trucks.map((truck) =>
-        toAdminPaymentSummary(
-          truck,
-          coverage.get(truck.id) ?? {
-            paidThrough: null,
-            lastPaidAt: null,
-            pendingCount: 0,
-          },
-          now,
-        ),
-      ),
+    return trucks.map((truck) =>
+      toAdminPaymentSummary(truck, coverage.get(truck.id) ?? { paidThrough: null, lastPaidAt: null, pendingCount: 0 }, now),
     )
   }
 

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { formatPrice } from '~/utils/formatPrice'
-import { commissionBasis } from '~/utils/referralCommission'
+import type { CommissionRule } from '~/types/referral'
 import { referralMessage } from '~/utils/referralMessage'
+
+const RULE: CommissionRule = { freeMaxPriceAmd: 0, baseAmd: 1000, baseMaxPriceAmd: 14000, percent: 8, roundAmd: 100, maxAmd: 0 }
 
 describe('referralMessage', () => {
   it('spells out the date, the route, the amount and how the commission was worked out', () => {
@@ -12,7 +14,8 @@ describe('referralMessage', () => {
       routeTo: 'Աբովյան',
       orderAmount: 20000,
       commission: 1600,
-    })
+      commissionPercent: 8,
+    }, RULE)
     expect(text.split('\n')).toEqual([
       'Պատվեր Evakuators.am-ից',
       'Ամսաթիվ՝ 03.12.2026, 16:35',
@@ -24,7 +27,7 @@ describe('referralMessage', () => {
   })
 
   it('falls back to the place and states the rule while the amount is unknown', () => {
-    const text = referralMessage({ locationName: 'Վանաձոր' })
+    const text = referralMessage({ locationName: 'Վանաձոր' }, RULE)
     expect(text).toContain('Որտեղից՝ Վանաձոր')
     expect(text).not.toContain('Ուր՝')
     expect(text).toContain(`մինչև ${formatPrice(14000)}`)
@@ -33,12 +36,10 @@ describe('referralMessage', () => {
 })
 
 it('leaves out «Որտեղից» when neither a route nor a place is known', () => {
-  expect(referralMessage({ routeTo: 'Աբովյան' })).not.toContain('Որտեղից')
+  expect(referralMessage({ routeTo: 'Աբովյան' }, RULE)).not.toContain('Որտեղից')
 })
 
-describe('commissionBasis', () => {
-  it('calls the flat range fixed and names the percent above it', () => {
-    expect(commissionBasis(9000)).toBe('ֆիքսված')
-    expect(commissionBasis(20000)).toBe('8%')
-  })
+it('calls a commission without a percent fixed', () => {
+  const text = referralMessage({ orderAmount: 9000, commission: 1000 }, RULE)
+  expect(text).toContain(`Միջնորդավճար՝ ${formatPrice(1000)} (ֆիքսված)`)
 })

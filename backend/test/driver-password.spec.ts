@@ -182,7 +182,6 @@ describe('DriverAuthService', () => {
           passwordHash: await bcrypt.hash(KNOWN_PASSWORD, 4),
           mustChangePassword: true,
           isActive: true,
-          deactivationReason: null,
         })
 
         const session = await service.login('+37491000001', KNOWN_PASSWORD)
@@ -205,7 +204,6 @@ describe('DriverAuthService', () => {
           passwordHash: await bcrypt.hash(KNOWN_PASSWORD, 4),
           mustChangePassword: false,
           isActive: true,
-          deactivationReason: null,
         })
 
         await expect(service.login('+37491000001', 'not-it')).rejects.toBeInstanceOf(
@@ -228,7 +226,6 @@ describe('DriverAuthService', () => {
           passwordHash: null,
           mustChangePassword: false,
           isActive: true,
-          deactivationReason: null,
         })
 
         await expect(service.login('+37491000001', '')).rejects.toBeInstanceOf(
@@ -254,7 +251,6 @@ describe('DriverAuthService', () => {
           passwordHash: await bcrypt.hash(KNOWN_PASSWORD, 4),
           mustChangePassword: false,
           isActive: true,
-          deactivationReason: null,
         })
         const wrong = await service.login('+37491000001', 'not-it').catch((e: Error) => e)
 
@@ -275,7 +271,6 @@ describe('DriverAuthService', () => {
           passwordHash: null,
           mustChangePassword: false,
           isActive: true,
-          deactivationReason: null,
         })
 
         const password = await service.issueTemporaryPassword(7)
@@ -298,7 +293,6 @@ describe('DriverAuthService', () => {
           passwordHash: 'hash-of-an-earlier-temporary-password',
           mustChangePassword: true,
           isActive: true,
-          deactivationReason: null,
         })
 
         const first = await service.issueTemporaryPassword(7)
@@ -320,7 +314,6 @@ describe('DriverAuthService', () => {
           passwordHash: 'hash-of-a-password-the-driver-picked',
           mustChangePassword: false,
           isActive: true,
-          deactivationReason: null,
         })
 
         // THE security rule of the Telegram handover: a link proves possession
@@ -343,7 +336,6 @@ describe('DriverAuthService', () => {
           passwordHash: await bcrypt.hash('TEMP1234', 4),
           mustChangePassword: true,
           isActive: true,
-          deactivationReason: null,
         })
 
         await service.changePassword(7, 'TEMP1234', 'a-password-of-my-own')
@@ -368,7 +360,6 @@ describe('DriverAuthService', () => {
           passwordHash: await bcrypt.hash('TEMP1234', 4),
           mustChangePassword: true,
           isActive: true,
-          deactivationReason: null,
         })
 
         // Not a preference: the frontend logs a driver out on ANY 401 from a

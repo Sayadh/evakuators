@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common'
 import { armeniaDateKey } from '../common/armenia-day'
-import { ROUTE_ORS_DAILY_CALL_LIMIT } from './routing.constants'
+import { adminSearchDailyShare, ROUTE_ORS_SITE_DAILY_SHARE } from './routing.constants'
 
 /**
  * How many OpenRouteService matrix calls this app has made today, against the
@@ -33,6 +33,12 @@ import { ROUTE_ORS_DAILY_CALL_LIMIT } from './routing.constants'
  * to see whether the call succeeded before counting it would let the app keep
  * trying past the point ORS has already cut it off.
  *
+ * ## Two buckets
+ *
+ * `site` — visitors' `/evakuator` searches; `admin` — the /admin/nearest
+ * search. Separate so a busy day on the website never leaves the operator
+ * without road distances (see `ROUTE_ORS_SITE_DAILY_SHARE`).
+ *
  * ## In-memory, day is the eviction policy
  *
  * Same shape as `NearestCacheService` and the analytics module: one PM2
@@ -41,56 +47,49 @@ import { ROUTE_ORS_DAILY_CALL_LIMIT } from './routing.constants'
  * wrong in — fewer calls will actually have been made than a fresh counter
  * claims, never more.
  */
+export type RouteQuotaBucket = 'site' | 'admin'
+
 @Injectable()
 export class RouteQuotaService {
   private readonly logger = new Logger(RouteQuotaService.name)
+  private readonly limits: Record<RouteQuotaBucket, number> = {
+    site: ROUTE_ORS_SITE_DAILY_SHARE,
+    admin: adminSearchDailyShare(),
+  }
   private currentDateKey = ''
-  private callsToday = 0
+  private calls: Record<RouteQuotaBucket, number> = { site: 0, admin: 0 }
 
-  /**
-   * Is there budget left to make one more matrix call today?
-   *
-   * Read-only — call `consume()` separately, and only right before the call
-   * it corresponds to actually goes out.
-   */
-  hasRemaining(now: Date = new Date()): boolean {
+  /** Is there budget left in this bucket for one more matrix call today? Call `consume()` right before the call. */
+  hasRemaining(bucket: RouteQuotaBucket, now: Date = new Date()): boolean {
     this.rolloverIfNewDay(now)
-    return this.callsToday < ROUTE_ORS_DAILY_CALL_LIMIT
+    return this.calls[bucket] < this.limits[bucket]
   }
 
-  /** Records one matrix call attempt against today's budget. */
-  consume(now: Date = new Date()): void {
+  /** Records one matrix call attempt against today's budget — attempts, because ORS counts them too */
+  consume(bucket: RouteQuotaBucket, now: Date = new Date()): void {
     this.rolloverIfNewDay(now)
-    this.callsToday += 1
-
-    if (this.callsToday === ROUTE_ORS_DAILY_CALL_LIMIT) {
+    this.calls[bucket] += 1
+    if (this.calls[bucket] === this.limits[bucket]) {
       this.logger.warn(
-        `ORS routing budget reached (${ROUTE_ORS_DAILY_CALL_LIMIT}/day) — ` +
-          'remaining searches today will fall back to straight-line distances.',
+        `ORS routing budget for ${bucket} reached (${this.limits[bucket]}/day) — ` +
+          'remaining searches today fall back to straight-line distances.',
       )
     }
   }
 
-  /** Test seam — the counter is process-global, so a suite needs a way to start clean */
-  clear(): void {
-    this.callsToday = 0
-    this.currentDateKey = ''
+  limit(bucket: RouteQuotaBucket): number {
+    return this.limits[bucket]
   }
 
-  /** How many calls have been made today, for the admin panel or a health check */
-  get today(): number {
-    return this.callsToday
+  /** Calls made today in this bucket */
+  today(bucket: RouteQuotaBucket): number {
+    return this.calls[bucket]
   }
 
-  /**
-   * Midnight in Armenia invalidates the count, so the cheapest correct purge
-   * is to notice the day changed and zero it — no timer, no fourth cron job.
-   */
   private rolloverIfNewDay(now: Date): void {
     const today = armeniaDateKey(now)
     if (today === this.currentDateKey) return
-
     this.currentDateKey = today
-    this.callsToday = 0
+    this.calls = { site: 0, admin: 0 }
   }
 }

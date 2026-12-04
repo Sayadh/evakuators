@@ -32,8 +32,8 @@ describe('contactDeviceFromUserAgent', () => {
   })
 })
 
-function setup(options: { paid?: boolean } = {}) {
-  const recordEvent = vi.fn().mockResolvedValue(true)
+function setup(options: { paid?: boolean; duplicate?: boolean } = {}) {
+  const recordEvent = vi.fn().mockResolvedValue(!options.duplicate)
   const notifyContactIntent = vi.fn().mockResolvedValue(undefined)
   const isVisible = vi.fn().mockResolvedValue(options.paid ?? true)
   const notifyCardCall = vi.fn().mockResolvedValue(undefined)
@@ -100,6 +100,14 @@ describe('AnalyticsTrackingService.track — device rules', () => {
     await service.track(dto(AnalyticsEventType.PHONE_CLICK), 'mobile')
     await flush()
     expect(notifyCardCall).toHaveBeenCalledWith(driver)
+  })
+
+  it('the same customer pressing again the same day sends the operator nothing more', async () => {
+    // recordEvent answers false for a repeat (visitor, truck, event, day) — the dedup the notice rides on
+    const { service, notifyCardCall } = setup({ paid: false, duplicate: true })
+    await service.track(dto(AnalyticsEventType.PHONE_CLICK), 'mobile')
+    await flush()
+    expect(notifyCardCall).not.toHaveBeenCalled()
   })
 
   it('the operator is not told about a paid driver, nor about a WhatsApp click', async () => {

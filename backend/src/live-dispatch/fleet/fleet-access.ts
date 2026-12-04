@@ -263,7 +263,7 @@ async function eraseAppCreatedProfile(tx: Sql, driverId: number): Promise<void> 
   if (towTruckId === null) return
   await tx.query(
     `UPDATE "TowTruck"
-        SET "isActive" = false, "appOnly" = false, "deactivationReason" = 'OTHER',
+        SET "isActive" = false, "appOnly" = false,
             "driverName" = 'Ջնջված հաշիվ', "companyName" = NULL,
             "phone" = 'deleted-' || "id"::text, "secondaryPhone" = NULL, "whatsapp" = NULL, "telegram" = NULL, "email" = NULL,
             "description" = '', "workingHoursText" = NULL,

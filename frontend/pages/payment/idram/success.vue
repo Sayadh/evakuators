@@ -46,8 +46,8 @@ async function waitForConfirmation(): Promise<void> {
   for (let attempt = 0; attempt < POLL_ATTEMPTS; attempt += 1) {
     try {
       status.value = await mySubscriptionsRepository.getStatus()
-      // Covered and not locked means the callback landed and was accepted.
-      if (status.value.status === 'paid' && !status.value.locked) break
+      // The driver's number on their card means the callback landed and was accepted.
+      if (status.value.contactVisible) break
     } catch {
       // Left to the next attempt. A failed read here is not worth an error
       // screen — the payment's fate does not depend on this page at all.
@@ -63,7 +63,7 @@ onMounted(() => {
   void waitForConfirmation()
 })
 
-const confirmed = computed(() => status.value?.status === 'paid' && !status.value.locked)
+const confirmed = computed(() => status.value?.contactVisible === true)
 </script>
 
 <template>

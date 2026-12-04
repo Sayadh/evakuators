@@ -18,15 +18,8 @@ import type { AnalyticsEventTotals } from './analytics.types'
  * «Դիտումներ», WhatsApp and Telegram clicks (three near-zero columns that
  * made the one number people read — the calls — harder to find).
  *
- * ## Payment is two columns and a date, not one column
- *
- * «Վճարում» is the state; «Ակտիվ» is whether their listing is published.
- * They are separate facts about one driver and they are separate columns,
- * because the interesting rows are the ones where they disagree — a
- * deactivated driver is usually deactivated OVER money, and collapsing both
- * into a single cell would erase that link from the one sheet where it should
- * be visible. Two columns also stay filterable: "overdue AND still active" is
- * a sort in Excel rather than a question nobody can ask.
+ * «Վճարում» is whether the driver's own number is on their card now; «Ակտիվ»
+ * whether their listing is published — separate facts, separate columns.
  *
  * «Վճարման ժամկետը» is `paidThrough` — the same value `derivePaymentStatus`
  * reads, so the date can never disagree with the word beside it. Empty means
@@ -60,17 +53,10 @@ export const DRIVER_EXPORT_HEADER = [
   'Ակտիվ',
 ] as const
 
-/**
- * The four payment states, spelled the way an admin would say them.
- *
- * A `Record` rather than a switch so adding a fifth `PaymentStatus` fails to
- * compile here instead of printing an empty cell in a billing sheet.
- */
+/** A `Record`, so a new `PaymentStatus` fails to compile here rather than printing an empty cell */
 const PAYMENT_LABELS: Record<PaymentStatus, string> = {
   paid: 'Վճարված է',
-  'due-soon': 'Պետք է վճարի',
-  overdue: 'Ժամկետանց է',
-  unpaid: 'Դեռ չի վճարել',
+  unpaid: 'Չի վճարել',
 }
 
 /** One driver, as the export's own read of `TowTruck` hands them over */

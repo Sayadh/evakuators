@@ -55,7 +55,7 @@ from the server itself (Nuxt SSR over loopback) skip throttling entirely — see
 | `GET` | `/my/analytics/reviews` | Own reviews **including unmoderated ones**. `?status=CONFIRMED\|PENDING\|ALL&limit=` (limit capped at 100) |
 | `GET` | `/my/analytics/ratings` | Star histogram 1→5 split confirmed/pending, plus both averages (`null`, not `0`, when there are none) |
 | `GET` | `/my/subscription-plans` | `{ items: SubscriptionPlanApi[] }` — the plan on sale (one since 2026-12: a month, 5 000 ֏), straight from the constants in `backend/src/subscriptions/subscription-plans.ts` (no table, see § "Subscription payments"). `id` **is** the plan's code (`ONE_MONTH`; `FOUR_MONTHS` is retired and survives only on old rows) |
-| `GET` | `/my/subscription-payments/status` | `{ status, paidUntil?, daysLeft, locked, paymentsEnabled, isActive, deactivationReason? }` — what the dashboard decides its gate from. `paymentsEnabled: false` (no Idram credentials) hides the whole driver-facing side and forces `locked: false` Read on every load, never cached in the session: a session lasts 30 days and a subscription does not |
+| `GET` | `/my/subscription-payments/status` | `{ contactVisible, paidUntil?, daysLeft, paymentsEnabled }` — whether the driver's own number is on their card, and until when. `paymentsEnabled: false` (no Idram credentials) hides the «Վճարումներ» block |
 | `GET` | `/my/subscription-payments` | Own payment requests, newest first, capped at 50 |
 | `POST` | `/my/subscription-payments` | Body is `{ planId }` and **nothing else** — see § "Subscription payments". 10/60s. Answers the created record: amount, currency, months, `periodStart`/`periodEnd`, `status`, and the `towTruckId` the server derived. **409** while the driver is comfortably covered (`status === 'paid'`) — see § "Paying twice" |
 
@@ -250,101 +250,20 @@ recorded cannot disagree about what a month costs.
 
 ### Being taken off the site
 
-`PATCH /admin/tow-trucks/:id/active` requires a **reason** when deactivating
-(`UNPAID` or `OTHER` — `DeactivationReason`), and it is not bookkeeping: it
-decides whether that driver can sign in again at all.
+`PATCH /admin/tow-trucks/:id/active` `{ isActive }`. A deactivated driver is off
+the site and **cannot sign in** (login answers 403, the login page shows the
+contact number); reactivating is the only way back. Not paying never
+deactivates or restricts anyone. `login` answers 401 for every credential
+failure and the 403 check runs AFTER the password comparison, so it can never
+become an oracle for "this number exists and is banned".
 
-| Reason | Login | What the driver sees |
-| --- | --- | --- |
-| `UNPAID` | allowed | Dashboard replaced by the payment block, with a dialog saying the page is off the site and to pay |
-| `OTHER`, or none recorded | **refused, 403** | The login page shows the contact number and asks them to call |
+### Paying is optional
 
-The split exists because one of these is a bill the driver can settle alone and
-the other is a decision only a person can undo. Refusing an `UNPAID` driver
-would put the payment block — the only way out — behind the very login being
-refused; issuing a session to an `OTHER` one would hand a banned driver a
-working token back.
-
-A deactivation recorded before this column existed reads as "no reason", and
-login treats that as `OTHER`. Refusing is the safe direction: after the fact we
-cannot tell a ban from an unpaid bill.
-
-`login` answers **401** for every credential failure and **403** only here, and
-the deactivation check deliberately runs AFTER the password comparison — so the
-403 can never become an oracle for "this number exists and is banned". The
-login page tells the two apart by that status code alone, which is why the
-contact number lives in `frontend/constants/site.ts` (`CONTACT_PHONE`) and not
-in the API's message.
-
-Nothing else changed: `GET /my/tow-truck` still refuses a deactivated driver
-outright, and every write path already went through that same check. The
-dashboard learns *why* it cannot load a profile from
-`GET /my/subscription-payments/status`, which carries `isActive` and the reason.
-
-### When a subscription lapses
-
-An `overdue` driver's dashboard is replaced by the payment block alone, and
-`SubscriptionActiveGuard` refuses the same driver's **writes** at the API with
-**402 Payment Required** — the profile edit, the coordinates edit, and posting,
-editing or deleting a free route. Reads, the password change, the privacy
-consent and every subscription route stay open: a paywall that also blocks
-paying is a wall.
-
-402 and not 401 on purpose. `apiFetch` treats a 401 on a `/my/*` path as an
-expired session and signs the driver out (`repositories/apiClient.ts`), which
-would eject someone whose session is fine and whose actual problem is a bill.
-
-**`unpaid` is never locked — only `overdue`.** Both fail to clear a driver, but
-one has never been billed at all: every driver an admin never marked paid, and
-everyone who signed up before any of this existed. Locking that group would
-take the platform's drivers offline on the deploy that ships it, for money
-nobody ever asked them for. The rule is "you had it and it ran out"
-(`isLockedOut`).
-
-Five days out — the same threshold `due-soon` already uses — the dashboard
-shows a dismissible dialog naming the date. It reappears on every visit while
-that window is open: it is the last thing standing between a driver and a
-locked dashboard.
-
-Nothing here touches the public site. An overdue driver's profile and free
-routes stay listed; taking a driver off the site is still an admin's explicit
-decision (`isActive`), exactly as it was.
-
-**The whole paywall is off until the gateway is configured.** With
-`IDRAM_REC_ACCOUNT`/`IDRAM_SECRET_KEY` blank, `getMyStatus` answers
-`paymentsEnabled: false` and `locked: false`, `SubscriptionActiveGuard` refuses
-nothing, and the dashboard renders no payment block and no reminder — while the
-callback endpoint and `/admin/payments` stay fully live. This is what lets the
-three URLs be registered with Idram before their credentials exist: the
-backfill migration makes most of the existing fleet read as `overdue`, and
-locking them out over a bill they have no way to settle is the one failure this
-feature could not survive. Setting both variables switches it on with a
-restart, not a redeploy — see `docs/deployment.md` § "Turning Idram payments
-on".
-
-### A payment can put a driver back on the site
-
-`confirmPayment` reactivates a truck whose `deactivationReason` is **`UNPAID`**
-— and only that one. The dashboard promises it in so many words («Վճարումը
-կատարելուց հետո էջը կվերականգնվի»), and a promise the code does not keep is
-worse than one never made: the driver pays, sees the same deactivated screen,
-and cannot tell whether their money arrived.
-
-`OTHER`, and `null` (deactivated before reasons were recorded), stay off until a
-person decides otherwise. Letting them buy their way back would turn every
-removal into a price, and after the fact we cannot tell a ban from an unpaid
-bill — which is why login already treats `null` like `OTHER`.
-
-Two things it will not do. It will not create a second **active** truck on one
-login phone (the same check `AdminService.setTowTruckActive` makes — `phone` is
-the sole login key and resolves with `findFirst`, so a duplicate silently
-breaks one of the two drivers' sign-in); and it will not let its own failure
-undo the payment. Both are logged at `error` for an admin to finish by hand,
-and the confirmation stands either way — the money moved, and Idram reads the
-response body, so throwing here would make it retry a payment already recorded.
-
-Because it lives in `confirmPayment`, this covers the admin's manual "mark
-paid" as well as Idram's callback.
+A paid period only puts the driver's own phone, WhatsApp and Telegram on their
+card (§ "Whose phone the public site shows"). Every driver — paid, never paid
+or lapsed — keeps full access to the dashboard and the app; there is no paywall,
+no reminder and no "overdue" state (`PaymentStatus` is `paid | unpaid`). The
+«Վճարումներ» block is shown whenever Idram is configured (`paymentsEnabled`).
 
 ### A confirmation is never refused for a bill that has left PENDING
 
@@ -395,8 +314,8 @@ arithmetic is passed in rather than reimplemented in SQL, so it stays in
 It names when the coverage **starts**, not when the cash changed hands, and
 back-dating it silently sells less than the plan says: a month granted from
 three weeks ago is a week of coverage, and far enough back it writes a
-subscription that is already expired — recorded PAID, with the driver reading
-as `overdue` the moment it is saved. Whatever the money did last week, the
+subscription that is already expired — recorded PAID, with the driver's
+number hidden the moment it is saved. Whatever the money did last week, the
 access it buys begins when it is granted.
 
 Forward-dating is allowed and is a real case: a driver pays now for a period
@@ -408,25 +327,23 @@ Compared by Armenia's calendar DAY rather than by instant. `new Date('2026-09-08
 is midnight UTC, which is 04:00 in Yerevan — an instant comparison would reject
 today's own date for the first four hours of every Armenian day.
 
-### Paying twice
+### Paying again
 
-`POST /my/subscription-payments` answers **409** when the driver's PAID
-subscription runs for more than the warning window, and the dashboard disables
-its plan buttons on the same condition, read from `paidThrough`.
+A driver may pay at any time; `renewalPeriod` adds the new month to the end of
+the running one, so paying early loses nothing. A confirmation is always
+credited, and an admin grant is unrestricted.
 
-Keyed on the status rather than on "has any coverage", which means the block
-lifts by itself in the last `PAYMENT_DUE_SOON_WITHIN_DAYS` (5) days — exactly
-the window the dashboard already spends telling the driver to pay. The rule
-reads as one sentence: **you can pay when we are asking you to.** Blocking on
-`paidUntil > now` instead would mean nobody could renew before running out —
-every driver lapsing, getting locked out, and paying from behind the paywall
-once a month, forever. That is a worse failure than the one being prevented.
+### Commission
 
-**Creation only, never confirmation.** This refuses to START a payment. A
-confirmation that arrives for an already-covered driver is still credited
-(`renewalPeriod` extends from `paidUntil`, so no days are lost): by then the
-money has moved, and refusing would take it and give nothing back. The same
-applies to an admin grant, which is a correction and deliberately unrestricted.
+ONE rule for app orders (the driver wallet) and jobs the operator refers from
+the website: **up to 14 000 ֏ → 1 000 ֏; above → 8% of the whole price,
+rounded to 100 ֏, no cap** (`backend/src/commission/commission-rule.ts`). Its
+values are the `walletFee*` rows of `DispatchSetting`, edited on
+`/admin/orders/settings`; a change there applies to the wallet, to referrals and
+to the app's fee table at once. Nothing else computes it: the admin's referral
+dialog asks `GET /admin/referrals/commission`, and the app renders the schedule
+`GET /driver-app/me/wallet` returns. A referral stores the commission it was
+recorded with, so a later rule change does not rewrite old jobs.
 
 ### Whose phone the public site shows
 
@@ -561,9 +478,11 @@ Other things worth knowing:
 | `GET` | `/admin/tow-trucks/:id/analytics/reviews` | |
 | `GET` | `/admin/tow-trucks/:id/analytics/ratings` | |
 | `GET` | `/admin/site-analytics` | Site-wide traffic, no tow truck involved: visits + Free Routes views, each as distinct people and as daily-summed visits, for `?period=` and all time. Also `callers` — distinct people who pressed "Զանգահարել" on ANY truck's profile in the period, plus daily-summed and all-time call totals; read platform-wide from the per-truck analytics tables with no `towTruckId` filter, not from the site-visit tables above. The only report in the analytics module that isn't scoped to a driver, which is why it has its own controller. See `docs/analytics.md` § "Platform-wide active callers" |
-| `POST` | `/admin/referrals` | «Ուղղորդել» — the driver took this job. Body: `towTruckId`, the place (`locationSlug`, `locationName`, `locationType` — all three or none; with none, `routeFrom` is required), **`source`** (`SITE`: the customer called from this driver's card; `ADMIN`: the operator chose the driver) optional **`orderAmount`** (whole ֏) and optional **`routeFrom`** / **`routeTo`** (free text, for the message the operator sends the driver — `frontend/utils/referralMessage.ts`). With an amount the commission is computed and stored at once (`referrals/referral-commission.ts`: 1 000 ֏ up to 14 000 ֏, 8% rounded to 100 ֏ above). The admin id comes from the token |
+| `POST` | `/admin/referrals` | «Ուղղորդել» — the driver took this job. Body: `towTruckId`, the place (`locationSlug`, `locationName`, `locationType` — all three or none; with none, `routeFrom` is required), **`source`** (`SITE`: the customer called from this driver's card; `ADMIN`: the operator chose the driver) optional **`orderAmount`** (whole ֏) and optional **`routeFrom`** / **`routeTo`** (free text, for the message the operator sends the driver — `frontend/utils/referralMessage.ts`). With an amount the commission is computed and stored at once by the shared rule (§ "Commission"). The admin id comes from the token |
 | `GET` | `/admin/referrals` | `?status=no-amount\|unpaid\|paid`, `search`, `towTruckId` → `{ items, summary: { noAmount, unpaidCount, unpaidTotal } }`, newest first, max 300. Powers `/admin/referrals` |
 | `GET` | `/admin/referrals/export.csv` | The same filters as the list, as an Excel-ready CSV (UTF-8 BOM), oldest first, with a total row: amounts and the commission still owed. Columns: `referrals/referral-export.rows.ts` |
+| `GET` | `/admin/referrals/commission?amount=` | `{ commission, commissionPercent? }` — the shared rule applied to one price; the referral dialog's preview |
+| `GET` | `/admin/referrals/commission-rule` | The rule itself (`CommissionRule`), for the message that explains it to the driver |
 | `PATCH` | `/admin/referrals/:id/amount` | `{ orderAmount }` — sets the amount and recomputes the commission. **409** once the commission is paid |
 | `PATCH` | `/admin/referrals/:id/paid` | `{ paid: boolean }` — the driver paid the commission (or undo). **409** while no amount is set |
 | `GET` | `/admin/subscription-payments/plans` | The same plan constants the driver's dashboard reads — so the admin's «record a payment» picker cannot drift from what is on sale |

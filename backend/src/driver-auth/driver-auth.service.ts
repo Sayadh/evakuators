@@ -11,7 +11,6 @@ import {
   forwardRef,
 } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
-import { DeactivationReason } from '@prisma/client'
 import { JwtService } from '@nestjs/jwt'
 import bcrypt from 'bcrypt'
 import { PrivacyConsentService } from '../privacy-consent/privacy-consent.service'
@@ -138,17 +137,8 @@ export class DriverAuthService {
       )
     }
 
-    // Only ever reached by someone who proved they own this account, so it
-    // leaks nothing about which numbers exist — the check deliberately sits
-    // after the password comparison, not before it.
-    //
-    // UNPAID is the one deactivation a driver can undo alone, so they are let
-    // through to a dashboard that is nothing but the payment block (see
-    // MySubscriptionStatusApi). Anything else — including a deactivation from
-    // before this reason was recorded, which reads as null — is refused here:
-    // whatever it was, only a person can undo it, and issuing a session would
-    // hand a banned driver back a working token.
-    if (!towTruck.isActive && towTruck.deactivationReason !== DeactivationReason.UNPAID) {
+    // After the password check, so the 403 never reveals which numbers exist.
+    if (!towTruck.isActive) {
       // 403, and login's only other failure is 401 — so that status alone
       // tells the login page which of the two happened, and it renders the
       // contact number itself. The number lives in `frontend/constants/site.ts`

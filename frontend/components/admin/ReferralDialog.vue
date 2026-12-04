@@ -21,6 +21,7 @@ const amount = ref('')
 const routeFrom = ref('')
 const routeTo = ref('')
 const saved = ref<Referral | null>(null)
+const rule = useCommissionRule()
 const saving = ref(false)
 const error = ref('')
 
@@ -74,7 +75,7 @@ async function save(): Promise<void> {
   >
     <ReferralMessage
       v-if="driver && saved"
-      :text="referralMessage(saved)"
+      :text="referralMessage(saved, rule)"
       :phone="driver.phone"
       :whatsapp="driver.whatsapp"
       :telegram="driver.telegram"

@@ -1,5 +1,7 @@
 import { Transform } from 'class-transformer'
-import { IsBoolean, IsIn, IsInt, IsOptional, IsPositive, IsString, Max, MaxLength } from 'class-validator'
+import { ReferralSource } from '@prisma/client'
+import { REFERRAL_ROLES, type ReferralRole } from '../referrals.types'
+import { IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsPositive, IsString, Max, MaxLength } from 'class-validator'
 import { REFERRAL_MAX_ORDER_AMD } from './create-referral.dto'
 
 export const REFERRAL_STATUSES = ['no-amount', 'unpaid', 'paid'] as const
@@ -9,6 +11,14 @@ export class ListReferralsQuery {
   @IsOptional()
   @IsIn(REFERRAL_STATUSES)
   status?: ReferralStatus
+
+  @IsOptional()
+  @IsEnum(ReferralSource)
+  source?: ReferralSource
+
+  @IsOptional()
+  @IsIn(REFERRAL_ROLES)
+  role?: ReferralRole
 
   @IsOptional()
   @IsString()

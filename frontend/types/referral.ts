@@ -1,5 +1,16 @@
-export type ReferralSource = 'SITE' | 'ADMIN'
+export type ReferralSource = 'SITE' | 'ADMIN' | 'DRIVER'
 export type ReferralStatus = 'no-amount' | 'unpaid' | 'paid'
+
+/** One driver's two sides: jobs we gave them, and jobs they sent us */
+export type ReferralRole = 'executor' | 'referrer'
+
+export interface ReferralsQuery {
+  status?: ReferralStatus
+  source?: ReferralSource
+  search?: string
+  /** Narrows `search` to one side */
+  role?: ReferralRole
+}
 
 /** Mirrors backend `referrals/referrals.types.ts` */
 export interface Referral {
@@ -11,11 +22,16 @@ export interface Referral {
   routeFrom?: string
   routeTo?: string
   source: ReferralSource
+  /** The driver who handed the job to us (`source: 'DRIVER'`) */
+  referrer?: { towTruckId: number; name: string; phone: string }
   orderAmount?: number
   commission?: number
   /** Set when the commission is a percent of the price; absent = the fixed fee */
   commissionPercent?: number
   commissionPaidAt?: string
+  /** The referrer's part of the commission — we owe it to them */
+  referrerShare?: number
+  referrerSharePaidAt?: string
   createdAt: string
 }
 
@@ -27,16 +43,20 @@ export interface CommissionRule {
   percent: number
   roundAmd: number
   maxAmd: number
+  /** A referring driver's percent of the commission; we keep the rest */
+  referrerSharePercent: number
 }
 
 export interface CommissionQuote {
   commission: number
   commissionPercent?: number
+  referrerShare: number
 }
 
 export interface ReferralsResponse {
   items: Referral[]
-  summary: { noAmount: number; unpaidCount: number; unpaidTotal: number }
+  /** `unpaidTotal`: commission drivers owe us; `sharesOwed`: shares we owe referring drivers */
+  summary: { noAmount: number; unpaidCount: number; unpaidTotal: number; sharesOwed: number }
 }
 
 export interface ReferralPlace {
@@ -51,6 +71,7 @@ export interface NewReferral {
   locationName?: string
   locationType?: ReferralPlace['type']
   source: ReferralSource
+  referrerTowTruckId?: number
   orderAmount?: number
   routeFrom?: string
   routeTo?: string

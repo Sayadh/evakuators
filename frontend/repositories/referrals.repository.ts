@@ -5,8 +5,8 @@ import type {
   CommissionRule,
   NewReferral,
   Referral,
+  ReferralsQuery,
   ReferralsResponse,
-  ReferralStatus,
 } from '~/types/referral'
 
 function authHeader(): Record<string, string> {
@@ -20,12 +20,12 @@ export const referralsRepository = {
     return apiFetch<Referral>('/admin/referrals', { method: 'POST', body: { ...input }, headers: authHeader() })
   },
 
-  list(query: { status?: ReferralStatus; search?: string }): Promise<ReferralsResponse> {
+  list(query: ReferralsQuery): Promise<ReferralsResponse> {
     return apiFetch<ReferralsResponse>('/admin/referrals', { query, headers: authHeader() })
   },
 
   /** The same filters as `list`, as an Excel-ready CSV with a total row */
-  exportCsv(query: { status?: ReferralStatus; search?: string }): Promise<Blob> {
+  exportCsv(query: ReferralsQuery): Promise<Blob> {
     return apiFetch<Blob>('/admin/referrals/export.csv', {
       query,
       headers: authHeader(),
@@ -48,6 +48,15 @@ export const referralsRepository = {
 
   commissionRule(): Promise<CommissionRule> {
     return apiFetch<CommissionRule>('/admin/referrals/commission-rule', { headers: authHeader() })
+  },
+
+  /** We settled the referring driver's share */
+  setReferrerPaid(id: number, paid: boolean): Promise<Referral> {
+    return apiFetch<Referral>(`/admin/referrals/${id}/referrer-paid`, {
+      method: 'PATCH',
+      body: { paid },
+      headers: authHeader(),
+    })
   },
 
   setPaid(id: number, paid: boolean): Promise<Referral> {

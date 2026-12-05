@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common'
 import type { DispatchReferral, Prisma, ReferralSource } from '@prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import type { ReferralLocationType } from './dto/create-referral.dto'
+import type { ReferralRole } from './referrals.types'
 
 /** Per-driver referral totals, in one grouped pass */
 export interface ReferralStatsRow {
@@ -12,32 +13,53 @@ export interface ReferralStatsRow {
 
 export interface ReferralFilters {
   status?: 'no-amount' | 'unpaid' | 'paid'
+  source?: ReferralSource
+  /** A driver on either side — the one who did the job or the one who handed it to us */
   towTruckId?: number
   search?: string
+  /** Narrows `towTruckId`/`search` to one side: jobs we gave the driver, or jobs the driver sent us */
+  role?: ReferralRole
 }
 
+const DRIVER_SELECT = { select: { driverName: true, companyName: true, phone: true } } as const
+
 const WITH_DRIVER = {
-  towTruck: { select: { driverName: true, companyName: true, phone: true } },
+  towTruck: DRIVER_SELECT,
+  referrer: DRIVER_SELECT,
 } satisfies Prisma.DispatchReferralInclude
 
 export type ReferralWithDriver = Prisma.DispatchReferralGetPayload<{ include: typeof WITH_DRIVER }>
 
+const COMMISSION_OWED: Prisma.DispatchReferralWhereInput = { commission: { not: null }, commissionPaidAt: null }
+const SHARE_OWED: Prisma.DispatchReferralWhereInput = { referrerShare: { not: null }, referrerSharePaidAt: null }
+
+/** "Unpaid" is either side still open: the driver owes the commission, or we owe the referrer their share */
 function referralWhere(filters: ReferralFilters): Prisma.DispatchReferralWhereInput {
-  const where: Prisma.DispatchReferralWhereInput = {}
-  if (filters.status === 'no-amount') where.orderAmount = null
-  if (filters.status === 'unpaid') Object.assign(where, { commission: { not: null }, commissionPaidAt: null })
-  if (filters.status === 'paid') where.commissionPaidAt = { not: null }
-  if (filters.towTruckId) where.towTruckId = filters.towTruckId
+  const and: Prisma.DispatchReferralWhereInput[] = []
+  if (filters.status === 'no-amount') and.push({ orderAmount: null })
+  if (filters.status === 'unpaid') and.push({ OR: [COMMISSION_OWED, SHARE_OWED] })
+  if (filters.status === 'paid') {
+    and.push({ commissionPaidAt: { not: null } }, { OR: [{ referrerShare: null }, { referrerSharePaidAt: { not: null } }] })
+  }
+  if (filters.source) and.push({ source: filters.source })
+  if (filters.towTruckId) {
+    const executor = { towTruckId: filters.towTruckId }
+    const referrer = { referrerTowTruckId: filters.towTruckId }
+    and.push(filters.role === 'executor' ? executor : filters.role === 'referrer' ? referrer : { OR: [executor, referrer] })
+  }
   if (filters.search) {
-    where.towTruck = {
+    const driver: Prisma.TowTruckWhereInput = {
       OR: [
         { driverName: { contains: filters.search, mode: 'insensitive' } },
         { companyName: { contains: filters.search, mode: 'insensitive' } },
         { phone: { contains: filters.search } },
       ],
     }
+    const executor = { towTruck: driver }
+    const referrer = { referrer: driver }
+    and.push(filters.role === 'executor' ? executor : filters.role === 'referrer' ? referrer : { OR: [executor, referrer] })
   }
-  return where
+  return and.length > 0 ? { AND: and } : {}
 }
 
 /** All DispatchReferral database access lives here */
@@ -52,8 +74,10 @@ export class ReferralsRepository {
     locationType?: ReferralLocationType
     adminUserId: number
     source: ReferralSource
+    referrerTowTruckId?: number
     orderAmount?: number
     commission?: number
+    referrerShare?: number
     routeFrom?: string
     routeTo?: string
   }): Promise<DispatchReferral> {
@@ -75,23 +99,30 @@ export class ReferralsRepository {
 
   async summary(
     filters: Omit<ReferralFilters, 'status'>,
-  ): Promise<{ noAmount: number; unpaidCount: number; unpaidTotal: number }> {
-    const [noAmount, unpaid] = await Promise.all([
+  ): Promise<{ noAmount: number; unpaidCount: number; unpaidTotal: number; sharesOwed: number }> {
+    const base = referralWhere(filters)
+    const [noAmount, unpaidCount, commission, shares] = await Promise.all([
       this.prisma.dispatchReferral.count({ where: referralWhere({ ...filters, status: 'no-amount' }) }),
-      this.prisma.dispatchReferral.aggregate({
-        where: referralWhere({ ...filters, status: 'unpaid' }),
-        _count: { _all: true },
-        _sum: { commission: true },
-      }),
+      this.prisma.dispatchReferral.count({ where: referralWhere({ ...filters, status: 'unpaid' }) }),
+      this.prisma.dispatchReferral.aggregate({ where: { AND: [base, COMMISSION_OWED] }, _sum: { commission: true } }),
+      this.prisma.dispatchReferral.aggregate({ where: { AND: [base, SHARE_OWED] }, _sum: { referrerShare: true } }),
     ])
-    return { noAmount, unpaidCount: unpaid._count._all, unpaidTotal: unpaid._sum.commission ?? 0 }
+    return {
+      noAmount,
+      unpaidCount,
+      unpaidTotal: commission._sum.commission ?? 0,
+      sharesOwed: shares._sum.referrerShare ?? 0,
+    }
   }
 
   /** Refused (null) once the commission is paid — a paid amount is history */
-  async setAmount(id: number, orderAmount: number, commission: number): Promise<ReferralWithDriver | null> {
+  async setAmount(
+    id: number,
+    values: { orderAmount: number; commission: number; referrerShare: number | null },
+  ): Promise<ReferralWithDriver | null> {
     const { count } = await this.prisma.dispatchReferral.updateMany({
       where: { id, commissionPaidAt: null },
-      data: { orderAmount, commission },
+      data: values,
     })
     return count === 0 ? null : this.find(id)
   }
@@ -101,6 +132,15 @@ export class ReferralsRepository {
     const { count } = await this.prisma.dispatchReferral.updateMany({
       where: { id, commission: { not: null } },
       data: { commissionPaidAt: paidAt },
+    })
+    return count === 0 ? null : this.find(id)
+  }
+
+  /** Refused (null) while there is no share to settle */
+  async setReferrerSharePaid(id: number, paidAt: Date | null): Promise<ReferralWithDriver | null> {
+    const { count } = await this.prisma.dispatchReferral.updateMany({
+      where: { id, referrerShare: { not: null } },
+      data: { referrerSharePaidAt: paidAt },
     })
     return count === 0 ? null : this.find(id)
   }
@@ -131,7 +171,10 @@ export class ReferralsRepository {
     return stats
   }
 
-  /** Per source, inside a half-open instant window or over all time. Analytics converts its date keys at its own boundary. */
+  /**
+   * Per source, inside a half-open instant window or over all time. A job another
+   * driver handed to us was still given out by the admin, so it counts as `admin`.
+   */
   async countBySource(towTruckId: number, range?: { gte: Date; lt: Date }): Promise<{ site: number; admin: number }> {
     const rows = await this.prisma.dispatchReferral.groupBy({
       by: ['source'],
@@ -139,6 +182,6 @@ export class ReferralsRepository {
       _count: { _all: true },
     })
     const count = (source: ReferralSource): number => rows.find((row) => row.source === source)?._count._all ?? 0
-    return { site: count('SITE'), admin: count('ADMIN') }
+    return { site: count('SITE'), admin: count('ADMIN') + count('DRIVER') }
   }
 }

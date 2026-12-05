@@ -463,7 +463,8 @@ model TowTruck {
   /// Cascades on delete like everything else here, so
   /// AdminService.deleteTowTruck() needs no extra cleanup step.
   subscriptionPayments SubscriptionPayment[]
-  dispatchReferrals    DispatchReferral[]
+  dispatchReferrals    DispatchReferral[]  @relation("ReferralDriver")
+  sentReferrals        DispatchReferral[]  @relation("ReferralReferrer")
 
   // Provider analytics — see docs/analytics.md. Both cascade on delete, so
   // AdminService.deleteTowTruck() needs no extra cleanup step.
@@ -1239,12 +1240,19 @@ model SubscriptionPayment {
 enum ReferralSource {
   SITE
   ADMIN
+  /// Another driver handed the job to us — see `DispatchReferral.referrerTowTruckId`
+  DRIVER
 }
 
 model DispatchReferral {
   id         Int      @id @default(autoincrement())
   towTruckId Int
-  towTruck   TowTruck @relation(fields: [towTruckId], references: [id], onDelete: Cascade)
+  towTruck   TowTruck @relation("ReferralDriver", fields: [towTruckId], references: [id], onDelete: Cascade)
+
+  /// The driver who handed the job to us (`source = DRIVER`). Null otherwise —
+  /// and if that driver is later deleted, the job itself stays.
+  referrerTowTruckId Int?
+  referrer           TowTruck? @relation("ReferralReferrer", fields: [referrerTowTruckId], references: [id], onDelete: SetNull)
 
   /// The place the CALLER named, as slug + the name it had at the time.
   ///
@@ -1264,14 +1272,18 @@ model DispatchReferral {
   /// able to answer the day there are two.
   adminUserId Int
 
-  /// SITE: the customer called from this driver's card on the site. ADMIN: the operator chose the driver.
+  /// SITE: the customer called from this driver's card on the site. ADMIN: the operator chose the driver. DRIVER: another driver handed it to us.
   source ReferralSource @default(ADMIN)
   /// Whole drams, entered when the job is done. Null until then.
   orderAmount Int?
-  /// Computed from `orderAmount` when it is entered (referrals/referral-commission.ts) and kept, so a later rule change does not rewrite it.
+  /// Computed from `orderAmount` when it is entered (commission/commission-rule.ts) and kept, so a later rule change does not rewrite it.
   commission Int?
   /// When the driver paid the commission. Null while it is owed.
   commissionPaidAt DateTime?
+  /// The referrer's part of `commission` (the shared rule's share percent), written with it. We owe it to them.
+  referrerShare Int?
+  /// When we settled `referrerShare` with the referrer. Null while we owe it.
+  referrerSharePaidAt DateTime?
   /// Pickup and destination as the operator typed them — free text, for the message sent to the driver.
   routeFrom String?
   routeTo   String?
@@ -1282,6 +1294,8 @@ model DispatchReferral {
   @@index([towTruckId, createdAt])
   /// Unpaid commission per driver.
   @@index([towTruckId, commissionPaidAt])
+  /// The jobs a driver handed to us.
+  @@index([referrerTowTruckId, createdAt])
   /// "Which places do the calls come from" — where more drivers are needed.
   @@index([locationSlug, createdAt])
 }

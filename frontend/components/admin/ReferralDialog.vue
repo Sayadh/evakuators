@@ -17,6 +17,7 @@ const props = defineProps<{
 const emit = defineEmits<{ close: [recorded: boolean] }>()
 
 const source = ref<ReferralSource>('ADMIN')
+const referrer = ref<AdminDriver | null>(null)
 const amount = ref('')
 const routeFrom = ref('')
 const routeTo = ref('')
@@ -28,6 +29,7 @@ const error = ref('')
 const canSave = computed(
   () =>
     routeFrom.value.trim() !== '' &&
+    (source.value !== 'DRIVER' || referrer.value !== null) &&
     (!amount.value.trim() || parseOrderAmount(amount.value) !== null),
 )
 
@@ -36,6 +38,7 @@ watch(
   (driver) => {
     if (!driver) return
     source.value = 'ADMIN'
+    referrer.value = null
     amount.value = ''
     routeFrom.value = ''
     routeTo.value = ''
@@ -55,6 +58,7 @@ async function save(): Promise<void> {
       towTruckId: props.driver.id,
       ...(place ? { locationSlug: place.slug, locationName: place.name, locationType: place.type } : {}),
       source: source.value,
+      ...(source.value === 'DRIVER' && referrer.value ? { referrerTowTruckId: referrer.value.id } : {}),
       routeFrom: routeFrom.value.trim(),
       ...(routeTo.value.trim() ? { routeTo: routeTo.value.trim() } : {}),
       ...(orderAmount ? { orderAmount } : {}),
@@ -86,9 +90,11 @@ async function save(): Promise<void> {
       </p>
       <ReferralTermsFields
         v-model:source="source"
+        v-model:referrer="referrer"
         v-model:amount="amount"
         v-model:route-from="routeFrom"
         v-model:route-to="routeTo"
+        :driver-id="driver.id"
       />
       <p v-if="error" class="referral-dialog__error" role="alert">{{ error }}</p>
       <AppButton variant="success" block :disabled="!canSave || saving" @click="save">

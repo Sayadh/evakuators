@@ -345,6 +345,10 @@ dialog asks `GET /admin/referrals/commission`, and the app renders the schedule
 `GET /driver-app/me/wallet` returns. A referral stores the commission it was
 recorded with, so a later rule change does not rewrite old jobs.
 
+The same rule carries the **referrer share** (`walletReferralSharePercent`,
+80%): what a driver who handed us a job gets of its commission — in the app
+(`creditReferrer`) and for a referral with `source: DRIVER` alike.
+
 ### Whose phone the public site shows
 
 Since 2026-12 a driver's **own** contacts are published only while they hold a
@@ -478,13 +482,14 @@ Other things worth knowing:
 | `GET` | `/admin/tow-trucks/:id/analytics/reviews` | |
 | `GET` | `/admin/tow-trucks/:id/analytics/ratings` | |
 | `GET` | `/admin/site-analytics` | Site-wide traffic, no tow truck involved: visits + Free Routes views, each as distinct people and as daily-summed visits, for `?period=` and all time. Also `callers` — distinct people who pressed "Զանգահարել" on ANY truck's profile in the period, plus daily-summed and all-time call totals; read platform-wide from the per-truck analytics tables with no `towTruckId` filter, not from the site-visit tables above. The only report in the analytics module that isn't scoped to a driver, which is why it has its own controller. See `docs/analytics.md` § "Platform-wide active callers" |
-| `POST` | `/admin/referrals` | «Ուղղորդել» — the driver took this job. Body: `towTruckId`, the place (`locationSlug`, `locationName`, `locationType` — all three or none; with none, `routeFrom` is required), **`source`** (`SITE`: the customer called from this driver's card; `ADMIN`: the operator chose the driver) optional **`orderAmount`** (whole ֏) and optional **`routeFrom`** / **`routeTo`** (free text, for the message the operator sends the driver — `frontend/utils/referralMessage.ts`). With an amount the commission is computed and stored at once by the shared rule (§ "Commission"). The admin id comes from the token |
-| `GET` | `/admin/referrals` | `?status=no-amount\|unpaid\|paid`, `search`, `towTruckId` → `{ items, summary: { noAmount, unpaidCount, unpaidTotal } }`, newest first, max 300. Powers `/admin/referrals` |
-| `GET` | `/admin/referrals/export.csv` | The same filters as the list, as an Excel-ready CSV (UTF-8 BOM), oldest first, with a total row: amounts and the commission still owed. Columns: `referrals/referral-export.rows.ts` |
-| `GET` | `/admin/referrals/commission?amount=` | `{ commission, commissionPercent? }` — the shared rule applied to one price; the referral dialog's preview |
+| `POST` | `/admin/referrals` | «Ուղղորդել» — the driver took this job. Body: `towTruckId`, the place (`locationSlug`, `locationName`, `locationType` — all three or none; with none, `routeFrom` is required), **`source`** (`SITE`: the customer called from this driver's card; `ADMIN`: the operator chose the driver; `DRIVER`: another driver handed it to us — then **`referrerTowTruckId`** is required, never the executor themselves (400), 404 if unknown) optional **`orderAmount`** (whole ֏) and optional **`routeFrom`** / **`routeTo`** (free text, for the message the operator sends the driver — `frontend/utils/referralMessage.ts`). With an amount the commission is computed and stored at once by the shared rule (§ "Commission"). The admin id comes from the token |
+| `GET` | `/admin/referrals` | `?status=no-amount\|unpaid\|paid`, `source`, `search`, `towTruckId`, `role=executor\|referrer` → `{ items, summary: { noAmount, unpaidCount, unpaidTotal, sharesOwed } }`, newest first, max 300. `search`/`towTruckId` match a driver on either side of a job; `role` narrows to one (jobs we gave them / jobs they sent us). `unpaid` = either side still open; `paid` = both settled. Powers `/admin/referrals` |
+| `GET` | `/admin/referrals/export.csv` | The same filters as the list, as an Excel-ready CSV (UTF-8 BOM), oldest first, with a total row, then a per-driver settlement: commission they owe us against shares we owe them, netted into «Վարորդը պետք է վճարի X» / «Ադմինը պետք է վճարի X». It covers the exported rows only. Columns: `referrals/referral-export.rows.ts` |
+| `GET` | `/admin/referrals/commission?amount=` | `{ commission, commissionPercent?, referrerShare }` — the shared rule applied to one price; the referral dialog's preview |
 | `GET` | `/admin/referrals/commission-rule` | The rule itself (`CommissionRule`), for the message that explains it to the driver |
 | `PATCH` | `/admin/referrals/:id/amount` | `{ orderAmount }` — sets the amount and recomputes the commission. **409** once the commission is paid |
 | `PATCH` | `/admin/referrals/:id/paid` | `{ paid: boolean }` — the driver paid the commission (or undo). **409** while no amount is set |
+| `PATCH` | `/admin/referrals/:id/referrer-paid` | `{ paid: boolean }` — we paid the referring driver their share (or undo). **409** on a job with no share |
 | `GET` | `/admin/subscription-payments/plans` | The same plan constants the driver's dashboard reads — so the admin's «record a payment» picker cannot drift from what is on sale |
 | `GET` | `/admin/subscription-payments/pending` | Every request waiting on a decision, oldest first, each with the driver who made it |
 | `POST` | `/admin/subscription-payments` | Records an off-platform payment as PAID. `{ towTruckId, planId, paidAt? }` — a plan, never an amount. `paidAt` is when the coverage STARTS: today or later, and a past date is rejected (see § "Paying twice" for why) |

@@ -158,7 +158,7 @@ export const DEFAULT_DISPATCH_SETTINGS: DispatchSettings = {
   walletTopupBonusThresholdsAmd: [20_000, 50_000],
   walletTopupBonusPercents: [5, 10],
   walletLowBalanceOrders: 2,
-  walletReferralSharePercent: 80,
+  walletReferralSharePercent: DEFAULT_COMMISSION_RULE.referrerSharePercent,
 }
 
 type NumberRange = { min: number; max: number }

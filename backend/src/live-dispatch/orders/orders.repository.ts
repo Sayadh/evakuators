@@ -10,6 +10,7 @@
  * transaction (`runIdempotent`) — the key, the change and the stored response
  * commit together.
  */
+import { referrerShareFor } from '../../commission/commission-rule'
 import { enqueue, enqueueRealtime } from '../notify/outbox'
 import { raiseAlert, recordEvent, type ActorRef } from '../platform/audit'
 import { DispatchError } from '../platform/errors'
@@ -1073,7 +1074,7 @@ export async function creditReferrer(tx: Sql, orderId: number, assignmentId: num
   const settings = resolveSettings(await tx.query<{ key: string; value: unknown }>(`SELECT "key", "value" FROM "DispatchSetting"`))
   const paid = await netFeeOf(tx, assignmentId)
   const baseAmd = paid ?? orderFeeAmd(feePrice(order), feeRulesOf(settings))
-  const shareAmd = Math.round((baseAmd * settings.walletReferralSharePercent) / 100)
+  const shareAmd = referrerShareFor(baseAmd, { referrerSharePercent: settings.walletReferralSharePercent })
   if (shareAmd <= 0) {
     await recordEvent(tx, orderId, 'REFERRAL_SKIPPED', system, { referrerDriverId: referrerId, why: 'NO_FEE', baseAmd })
     return 'skipped'

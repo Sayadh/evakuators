@@ -2,7 +2,7 @@
 import { SITE_NAME } from '~/constants/site'
 import { isApiEnabled, referralsRepository } from '~/repositories'
 import { useAdminAuthStore } from '~/stores/adminAuth'
-import type { ReferralsResponse, ReferralStatus } from '~/types/referral'
+import type { ReferralRole, ReferralSource, ReferralsResponse, ReferralStatus } from '~/types/referral'
 import { extractErrorMessage } from '~/utils/errors'
 import { formatPrice } from '~/utils/formatPrice'
 
@@ -19,6 +19,21 @@ const apiEnabled = isApiEnabled()
 const adminAuth = useAdminAuthStore()
 
 const status = ref<ReferralStatus | ''>('unpaid')
+const source = ref<ReferralSource | ''>('')
+const role = ref<ReferralRole | ''>('')
+
+const ROLE_OPTIONS = [
+  { value: '', label: 'Երկուսն էլ' },
+  { value: 'executor', label: 'Մենք ենք փոխանցել նրան' },
+  { value: 'referrer', label: 'Նա է ուղարկել մեզ' },
+]
+
+const SOURCE_OPTIONS = [
+  { value: '', label: 'Բոլոր աղբյուրները' },
+  { value: 'ADMIN', label: 'Ադմինից' },
+  { value: 'SITE', label: 'Կայքից' },
+  { value: 'DRIVER', label: 'Վարորդից' },
+]
 const search = ref('')
 const result = ref<ReferralsResponse | null>(null)
 const loading = ref(false)
@@ -28,15 +43,16 @@ const statusOptions = computed(() => {
   const summary = result.value?.summary
   return [
     { value: 'no-amount', label: `Գումար չկա${summary ? ` · ${summary.noAmount}` : ''}` },
-    { value: 'unpaid', label: `Չվճարված${summary ? ` · ${summary.unpaidCount}` : ''}` },
-    { value: 'paid', label: 'Վճարված' },
+    { value: 'unpaid', label: `Չփակված${summary ? ` · ${summary.unpaidCount}` : ''}` },
+    { value: 'paid', label: 'Փակված' },
     { value: '', label: 'Բոլորը' },
   ]
 })
 
 const currentQuery = () => ({
   ...(status.value ? { status: status.value } : {}),
-  ...(search.value.trim() ? { search: search.value.trim() } : {}),
+  ...(source.value ? { source: source.value } : {}),
+  ...(search.value.trim() ? { search: search.value.trim(), ...(role.value ? { role: role.value } : {}) } : {}),
 })
 
 const exporting = ref(false)
@@ -80,7 +96,7 @@ watch(search, () => {
   clearTimeout(searchTimer)
   searchTimer = setTimeout(() => void load(), SEARCH_DEBOUNCE_MS)
 })
-watch(status, () => void load())
+watch([status, source, role], () => void load())
 watch(
   () => adminAuth.isLoggedIn,
   (loggedIn) => {
@@ -113,8 +129,12 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
 
       <div v-if="result" class="referrals-page__totals">
         <div class="referrals-page__total">
-          <span>Չվճարված միջնորդավճար</span>
+          <span>Վարորդների պարտքը մեզ</span>
           <strong>{{ formatPrice(result.summary.unpaidTotal) }}</strong>
+        </div>
+        <div class="referrals-page__total">
+          <span>Մեր պարտքը փոխանցող վարորդներին</span>
+          <strong>{{ formatPrice(result.summary.sharesOwed) }}</strong>
         </div>
         <div class="referrals-page__total">
           <span>Գումարը չլրացված</span>
@@ -124,11 +144,16 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
 
       <section class="referrals-page__filters">
         <AppChoiceChips v-model="status" :options="statusOptions" name="referral-status" />
+        <AppChoiceChips v-model="source" :options="SOURCE_OPTIONS" name="referral-source-filter" />
         <AppInput v-model="search" placeholder="Վարորդի անուն կամ հեռախոս" class="referrals-page__search" />
         <AppButton variant="outline" :disabled="exporting || !result?.items.length" @click="downloadReport">
           {{ exporting ? 'Ներբեռնվում է…' : 'Ներբեռնել հաշվետվություն' }}
         </AppButton>
       </section>
+      <div v-if="search.trim()" class="referrals-page__role">
+        <span>Այս վարորդի՝</span>
+        <AppChoiceChips v-model="role" :options="ROLE_OPTIONS" name="referral-role" />
+      </div>
       <p v-if="exportError" class="referrals-page__error" role="alert">{{ exportError }}</p>
 
       <p v-if="loadError" class="referrals-page__error" role="alert">{{ loadError }}</p>
@@ -193,6 +218,18 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
     align-items: center;
     gap: var(--space-3);
     margin-bottom: var(--space-3);
+  }
+
+  &__role {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+
+    span {
+      color: var(--color-text-secondary);
+    }
   }
 
   &__search {

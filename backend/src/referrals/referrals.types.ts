@@ -6,12 +6,17 @@ export interface ReferralApi {
   locationName?: string
   routeFrom?: string
   routeTo?: string
-  source: 'SITE' | 'ADMIN'
+  source: 'SITE' | 'ADMIN' | 'DRIVER'
+  /** The driver who handed the job to us (`source: DRIVER`) */
+  referrer?: { towTruckId: number; name: string; phone: string }
   orderAmount?: number
   commission?: number
   /** Set when the commission is a percent of the price (labelled «8%»); absent = the fixed fee */
   commissionPercent?: number
   commissionPaidAt?: string
+  /** The referrer's part of the commission — we owe it to them */
+  referrerShare?: number
+  referrerSharePaidAt?: string
   createdAt: string
 }
 
@@ -19,9 +24,16 @@ export interface ReferralApi {
 export interface CommissionQuoteApi {
   commission: number
   commissionPercent?: number
+  /** What a referring driver would get of it, if one handed the job to us */
+  referrerShare: number
 }
 
 export interface ReferralsApi {
   items: ReferralApi[]
-  summary: { noAmount: number; unpaidCount: number; unpaidTotal: number }
+  /** `unpaidTotal`: commission drivers owe us; `sharesOwed`: shares we owe referring drivers */
+  summary: { noAmount: number; unpaidCount: number; unpaidTotal: number; sharesOwed: number }
 }
+
+/** One driver's two sides: jobs we gave them, and jobs they sent us */
+export const REFERRAL_ROLES = ['executor', 'referrer'] as const
+export type ReferralRole = (typeof REFERRAL_ROLES)[number]

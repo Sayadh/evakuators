@@ -1,10 +1,10 @@
-import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common'
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common'
 import type { CreateReferralDto } from './dto/create-referral.dto'
 import type { ListReferralsQuery } from './dto/referral-updates.dto'
-import { ReferralsRepository, type ReferralWithDriver } from './referrals.repository'
+import { ReferralsRepository, type ReferralFilters, type ReferralWithDriver } from './referrals.repository'
 import type { CommissionQuoteApi, ReferralApi, ReferralsApi } from './referrals.types'
 import { toExcelCsv } from '../common/csv'
-import { commissionFor, isPercentCommission, type CommissionRule } from '../commission/commission-rule'
+import { commissionFor, isPercentCommission, referrerShareFor, type CommissionRule } from '../commission/commission-rule'
 import { CommissionService } from '../commission/commission.service'
 import { referralExportRows } from './referral-export.rows'
 
@@ -13,9 +13,11 @@ export const REFERRALS_EXPORT_LIMIT = 10_000
 
 /** The shared rule applied to one price, with the percent when it is the percent band */
 export function quoteCommission(amount: number, rule: CommissionRule): CommissionQuoteApi {
+  const commission = commissionFor(amount, rule)
   return {
-    commission: commissionFor(amount, rule),
+    commission,
     ...(isPercentCommission(amount, rule) ? { commissionPercent: rule.percent } : {}),
+    referrerShare: referrerShareFor(commission, rule),
   }
 }
 
@@ -29,10 +31,21 @@ export function toReferralApi(referral: ReferralWithDriver, rule: CommissionRule
     ...(referral.routeFrom ? { routeFrom: referral.routeFrom } : {}),
     ...(referral.routeTo ? { routeTo: referral.routeTo } : {}),
     source: referral.source,
+    ...(referral.referrerTowTruckId !== null && referral.referrer
+      ? {
+          referrer: {
+            towTruckId: referral.referrerTowTruckId,
+            name: referral.referrer.companyName ?? referral.referrer.driverName,
+            phone: referral.referrer.phone,
+          },
+        }
+      : {}),
     ...(referral.orderAmount !== null ? { orderAmount: referral.orderAmount } : {}),
     ...(referral.commission !== null ? { commission: referral.commission } : {}),
     ...(referral.orderAmount !== null && isPercentCommission(referral.orderAmount, rule) ? { commissionPercent: rule.percent } : {}),
     ...(referral.commissionPaidAt ? { commissionPaidAt: referral.commissionPaidAt.toISOString() } : {}),
+    ...(referral.referrerShare !== null ? { referrerShare: referral.referrerShare } : {}),
+    ...(referral.referrerSharePaidAt ? { referrerSharePaidAt: referral.referrerSharePaidAt.toISOString() } : {}),
     createdAt: referral.createdAt.toISOString(),
   }
 }
@@ -55,15 +68,22 @@ export class ReferralsService {
   }
 
   async record(dto: CreateReferralDto, adminUserId: number): Promise<ReferralApi> {
+    const referrerTowTruckId = dto.source === 'DRIVER' ? dto.referrerTowTruckId : undefined
+    if (referrerTowTruckId === dto.towTruckId) {
+      throw new BadRequestException('Վարորդը չի կարող պատվերը փոխանցել ինքն իրեն')
+    }
     const rule = await this.commission.rule()
+    const amounts = dto.orderAmount ? this.amounts(dto.orderAmount, referrerTowTruckId !== undefined, rule) : null
     const created = await this.referralsRepository
       .create({
         ...dto,
+        referrerTowTruckId,
         adminUserId,
-        ...(dto.orderAmount ? { commission: commissionFor(dto.orderAmount, rule) } : {}),
+        ...(amounts ? { commission: amounts.commission } : {}),
+        ...(amounts?.referrerShare ? { referrerShare: amounts.referrerShare } : {}),
       })
       .catch(() => null)
-    if (!created) throw new NotFoundException(`Էվակուատոր #${dto.towTruckId}-ը չի գտնվել`)
+    if (!created) throw new NotFoundException('Վարորդը չի գտնվել')
 
     this.logger.log(
       `Referral #${created.id}: TowTruck #${dto.towTruckId}, ${dto.source}, ${dto.locationName ?? dto.routeFrom}, ` +
@@ -73,7 +93,7 @@ export class ReferralsService {
   }
 
   async list(query: ListReferralsQuery): Promise<ReferralsApi> {
-    const filters = { towTruckId: query.towTruckId, search: query.search?.trim() || undefined }
+    const filters = this.filters(query)
     const [rows, summary, rule] = await Promise.all([
       this.referralsRepository.list({ ...filters, status: query.status }, REFERRALS_LIST_LIMIT),
       this.referralsRepository.summary(filters),
@@ -85,19 +105,49 @@ export class ReferralsService {
   /** The filtered referrals as an Excel-ready CSV, oldest first, with a total row */
   async exportCsv(query: ListReferralsQuery): Promise<string> {
     const rows = await this.referralsRepository.list(
-      { status: query.status, towTruckId: query.towTruckId, search: query.search?.trim() || undefined },
+      { ...this.filters(query), status: query.status },
       REFERRALS_EXPORT_LIMIT,
     )
     return toExcelCsv(referralExportRows(rows.reverse()))
   }
 
   async setAmount(id: number, orderAmount: number): Promise<ReferralApi> {
+    const existing = await this.referralsRepository.find(id)
+    if (!existing) throw new NotFoundException('Պատվերը չի գտնվել')
     const rule = await this.commission.rule()
-    const updated = await this.referralsRepository.setAmount(id, orderAmount, commissionFor(orderAmount, rule))
+    const updated = await this.referralsRepository.setAmount(id, {
+      orderAmount,
+      ...this.amounts(orderAmount, existing.referrerTowTruckId !== null, rule),
+    })
     if (updated) return toReferralApi(updated, rule)
+    throw new ConflictException('Միջնորդավճարն արդեն վճարված է, գումարը փոխել հնարավոր չէ')
+  }
+
+  async setReferrerSharePaid(id: number, paid: boolean): Promise<ReferralApi> {
+    const updated = await this.referralsRepository.setReferrerSharePaid(id, paid ? new Date() : null)
+    if (updated) return toReferralApi(updated, await this.commission.rule())
     throw (await this.referralsRepository.find(id))
-      ? new ConflictException('Միջնորդավճարն արդեն վճարված է, գումարը փոխել հնարավոր չէ')
+      ? new ConflictException('Այս պատվերում վարորդի բաժին չկա')
       : new NotFoundException('Պատվերը չի գտնվել')
+  }
+
+  private filters(query: ListReferralsQuery): Omit<ReferralFilters, 'status'> {
+    return {
+      source: query.source,
+      role: query.role,
+      towTruckId: query.towTruckId,
+      search: query.search?.trim() || undefined,
+    }
+  }
+
+  /** The commission on an amount and, for a job a driver handed to us, that driver's share of it */
+  private amounts(
+    orderAmount: number,
+    hasReferrer: boolean,
+    rule: CommissionRule,
+  ): { commission: number; referrerShare: number | null } {
+    const commission = commissionFor(orderAmount, rule)
+    return { commission, referrerShare: hasReferrer ? referrerShareFor(commission, rule) : null }
   }
 
   async setPaid(id: number, paid: boolean): Promise<ReferralApi> {

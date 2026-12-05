@@ -16,8 +16,12 @@ const amount = ref(props.referral.orderAmount?.toString() ?? '')
 const busy = ref(false)
 const error = ref('')
 
+const SOURCE_LABELS = { SITE: 'Կայքից', ADMIN: 'Ադմինից', DRIVER: 'Վարորդից' } as const
+
 const parsedAmount = computed(() => parseOrderAmount(amount.value))
 const paid = computed(() => props.referral.commissionPaidAt !== undefined)
+const sharePaid = computed(() => props.referral.referrerSharePaidAt !== undefined)
+const settled = computed(() => paid.value && (props.referral.referrerShare === undefined || sharePaid.value))
 const quote = useCommissionQuote(parsedAmount)
 const rule = useCommissionRule()
 
@@ -52,19 +56,27 @@ async function copyMessage(): Promise<void> {
 function setPaid(value: boolean): void {
   void run(() => referralsRepository.setPaid(props.referral.id, value))
 }
+
+function setSharePaid(value: boolean): void {
+  void run(() => referralsRepository.setReferrerPaid(props.referral.id, value))
+}
 </script>
 
 <template>
-  <article class="referral-row" :class="{ 'referral-row--paid': paid }">
+  <article class="referral-row" :class="{ 'referral-row--paid': settled }">
     <div class="referral-row__who">
       <strong>{{ referral.driverName }}</strong>
       <a :href="getPhoneHref(referral.driverPhone)">{{ formatLocalPhone(referral.driverPhone) }}</a>
+      <span v-if="referral.referrer" class="referral-row__referrer">
+        Փոխանցել է՝ <strong>{{ referral.referrer.name }}</strong>
+        <a :href="getPhoneHref(referral.referrer.phone)">{{ formatLocalPhone(referral.referrer.phone) }}</a>
+      </span>
     </div>
     <div class="referral-row__meta">
       {{ formatDateTimeNumeric(referral.createdAt) }} ·
       {{ referral.routeFrom ?? referral.locationName }}<template v-if="referral.routeTo"> → {{ referral.routeTo }}</template>
       <span class="referral-row__source" :class="`referral-row__source--${referral.source.toLowerCase()}`">
-        {{ referral.source === 'SITE' ? 'Կայքից' : 'Ադմինից' }}
+        {{ SOURCE_LABELS[referral.source] }}
       </span>
     </div>
 
@@ -86,6 +98,9 @@ function setPaid(value: boolean): void {
       <template v-else>
         <span>{{ formatPrice(referral.orderAmount!) }}</span>
         <span class="referral-row__commission">միջնորդավճար՝ {{ formatPrice(referral.commission!) }}</span>
+        <span v-if="referral.referrerShare !== undefined" class="referral-row__share">
+          փոխանցողին՝ {{ formatPrice(referral.referrerShare) }}
+        </span>
         <button v-if="!paid" type="button" class="referral-row__link" @click="editing = true">Փոխել</button>
       </template>
     </div>
@@ -104,6 +119,21 @@ function setPaid(value: boolean): void {
       >
         Նշել վճարված
       </button>
+      <template v-if="referral.referrerShare !== undefined">
+        <template v-if="sharePaid">
+          <span class="referral-row__paid-label">✓ Բաժինը տրված {{ formatDateNumeric(referral.referrerSharePaidAt!) }}</span>
+          <button type="button" class="referral-row__link" :disabled="busy" @click="setSharePaid(false)">Չեղարկել</button>
+        </template>
+        <button
+          v-else
+          type="button"
+          class="referral-row__btn referral-row__btn--share"
+          :disabled="busy"
+          @click="setSharePaid(true)"
+        >
+          Բաժինը տրված է
+        </button>
+      </template>
       <button type="button" class="referral-row__link" @click="copyMessage">
         {{ copied ? 'Պատճենված է ✓' : 'Տեքստ' }}
       </button>
@@ -156,6 +186,24 @@ function setPaid(value: boolean): void {
       background: var(--color-success-bg);
       color: var(--color-success);
     }
+
+    &--driver {
+      background: var(--color-primary);
+      color: var(--color-surface);
+    }
+  }
+
+  &__referrer {
+    margin-top: 2px;
+    color: var(--color-text-secondary);
+
+    a {
+      margin-left: 4px;
+    }
+  }
+
+  &__share {
+    color: var(--color-text-secondary);
   }
 
   &__money,
@@ -197,6 +245,11 @@ function setPaid(value: boolean): void {
       border-color: var(--color-success);
       background: var(--color-success);
       color: var(--color-surface);
+    }
+
+    &--share {
+      border-color: var(--color-text-secondary);
+      color: var(--color-text);
     }
   }
 

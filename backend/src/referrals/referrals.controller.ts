@@ -47,6 +47,12 @@ export class ReferralsController {
     return this.referrals.setAmount(id, dto.orderAmount)
   }
 
+  /** We settled the referring driver's share (or undo) */
+  @Patch(':id/referrer-paid')
+  setReferrerPaid(@Param('id', ParseIntPipe) id: number, @Body() dto: SetReferralPaidDto): Promise<ReferralApi> {
+    return this.referrals.setReferrerSharePaid(id, dto.paid)
+  }
+
   @Patch(':id/paid')
   setPaid(@Param('id', ParseIntPipe) id: number, @Body() dto: SetReferralPaidDto): Promise<ReferralApi> {
     return this.referrals.setPaid(id, dto.paid)

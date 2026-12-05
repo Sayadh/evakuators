@@ -431,7 +431,17 @@ Written when the operator presses «Ուղղորդել» on `/admin/drivers`
 - **A row means "I gave this job to this driver".** Written after the driver
   agreed on the phone, so calls nobody answered leave nothing behind.
 - **`source`** — `SITE` when the customer called from this driver's card,
-  `ADMIN` when the operator chose the driver.
+  `ADMIN` when the operator chose the driver, `DRIVER` when another driver
+  handed the job to us. Analytics counts `DRIVER` with `ADMIN`: the operator
+  still chose who did it.
+- **`referrerTowTruckId`** — that other driver, set only for `DRIVER` (the
+  service ignores it otherwise; a CHECK refuses a driver referring to
+  themselves). `onDelete: SetNull`: deleting the referrer keeps the job.
+- **`referrerShare` is written with `commission`** — the shared rule's
+  `referrerSharePercent` (80) of it; we keep the rest. It is what WE owe the
+  referrer, settled on its own (`referrerSharePaidAt`), because the executor
+  paying us and us paying the referrer are two different hand-overs of cash.
+  The CSV nets the two per driver.
 - **`orderAmount` and `commission` are written together** (CHECK): the
   commission is computed when the amount is entered
   (the shared rule, `commission/commission-rule.ts`) and kept, so a later rule change does

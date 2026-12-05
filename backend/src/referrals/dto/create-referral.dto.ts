@@ -27,8 +27,14 @@ export class CreateReferralDto {
   @IsIn(REFERRAL_LOCATION_TYPES, { message: 'Անհայտ տեղանքի տեսակ' })
   locationType?: ReferralLocationType
 
-  @IsEnum(ReferralSource, { message: 'Նշեք՝ կայքից է, թե ադմինից' })
+  @IsEnum(ReferralSource, { message: 'Նշեք՝ կայքից է, ադմինից, թե վարորդից' })
   source!: ReferralSource
+
+  /** The driver who handed the job to us — required exactly when `source` is DRIVER */
+  @ValidateIf((dto: CreateReferralDto) => dto.source === ReferralSource.DRIVER || dto.referrerTowTruckId !== undefined)
+  @IsInt({ message: 'Ընտրեք պատվերը փոխանցած վարորդին' })
+  @IsPositive()
+  referrerTowTruckId?: number
 
   @IsOptional()
   @IsInt()

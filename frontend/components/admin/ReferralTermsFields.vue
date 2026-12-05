@@ -1,17 +1,21 @@
 <script setup lang="ts">
+import type { AdminDriver } from '~/types/adminDriver'
 import type { ReferralSource } from '~/types/referral'
 import { formatPrice } from '~/utils/formatPrice'
 import { parseOrderAmount } from '~/utils/referralCommission'
 
 /** Where the job came from and what it was worth — shared by every referral dialog */
+defineProps<{ driverId: number }>()
 const source = defineModel<ReferralSource>('source', { required: true })
+const referrer = defineModel<AdminDriver | null>('referrer', { required: true })
 const amount = defineModel<string>('amount', { required: true })
 const routeFrom = defineModel<string>('routeFrom', { required: true })
 const routeTo = defineModel<string>('routeTo', { required: true })
 
 const SOURCE_OPTIONS = [
-  { value: 'SITE', label: 'Կայքից' },
   { value: 'ADMIN', label: 'Ադմինից' },
+  { value: 'SITE', label: 'Կայքից' },
+  { value: 'DRIVER', label: 'Վարորդից' },
 ]
 
 const parsedAmount = computed(() => parseOrderAmount(amount.value))
@@ -30,8 +34,11 @@ const amountError = computed(() =>
     <div>
       <p class="referral-terms__label">Որտեղի՞ց է պատվերը</p>
       <AppChoiceChips v-model="source" :options="SOURCE_OPTIONS" name="referral-source" />
-      <p class="referral-terms__hint">Կայքից՝ եթե հաճախորդը զանգել է այս վարորդի քարտից։</p>
+      <p class="referral-terms__hint">
+        Կայքից՝ եթե հաճախորդը զանգել է այս վարորդի քարտից։ Վարորդից՝ եթե պատվերը մեզ է փոխանցել մեկ այլ վարորդ։
+      </p>
     </div>
+    <ReferrerPicker v-if="source === 'DRIVER'" v-model="referrer" :exclude-id="driverId" />
     <AppInput
       v-model="amount"
       label="Պատվերի գումարը, ֏"
@@ -42,6 +49,10 @@ const amountError = computed(() =>
     <p v-if="quote" class="referral-terms__commission">
       Միջնորդավճար՝ <strong>{{ formatPrice(quote.commission) }}</strong>
       ({{ quote.commissionPercent !== undefined ? `${quote.commissionPercent}%` : 'ֆիքսված' }})
+      <template v-if="source === 'DRIVER'">
+        <br>Փոխանցողին՝ <strong>{{ formatPrice(quote.referrerShare) }}</strong>,
+        մեզ՝ <strong>{{ formatPrice(quote.commission - quote.referrerShare) }}</strong>
+      </template>
     </p>
   </div>
 </template>

@@ -75,3 +75,18 @@ export interface NewReferral {
   routeFrom?: string
   routeTo?: string
 }
+
+/** Mirrors backend `ReferralBalanceApi` — a driver who hands us jobs, both sides of his account */
+export interface ReferralBalance {
+  towTruckId: number
+  name: string
+  phone: string
+  /** Jobs we gave him */
+  received: number
+  /** Jobs he handed to us */
+  sent: number
+  owesUs: number
+  weOwe: number
+  /** owesUs − weOwe: positive → he pays us, negative → we pay him */
+  net: number
+}

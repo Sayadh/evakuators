@@ -2,7 +2,7 @@
 import { SITE_NAME } from '~/constants/site'
 import { isApiEnabled, referralsRepository } from '~/repositories'
 import { useAdminAuthStore } from '~/stores/adminAuth'
-import type { ReferralRole, ReferralSource, ReferralsResponse, ReferralStatus } from '~/types/referral'
+import type { ReferralBalance, ReferralRole, ReferralSource, ReferralsResponse, ReferralStatus } from '~/types/referral'
 import { extractErrorMessage } from '~/utils/errors'
 import { formatPrice } from '~/utils/formatPrice'
 
@@ -36,6 +36,7 @@ const SOURCE_OPTIONS = [
 ]
 const search = ref('')
 const result = ref<ReferralsResponse | null>(null)
+const balances = ref<ReferralBalance[]>([])
 const loading = ref(false)
 const loadError = ref('')
 
@@ -82,13 +83,27 @@ async function load(): Promise<void> {
   loading.value = true
   loadError.value = ''
   try {
-    const response = await referralsRepository.list(currentQuery())
-    if (current === requestId) result.value = response
+    const [response, accounts] = await Promise.all([
+      referralsRepository.list(currentQuery()),
+      referralsRepository.balances(search.value.trim() || undefined),
+    ])
+    if (current === requestId) {
+      result.value = response
+      balances.value = accounts
+    }
   } catch (error) {
     if (current === requestId) loadError.value = extractErrorMessage(error, 'Ցուցակը բեռնել չհաջողվեց։')
   } finally {
     if (current === requestId) loading.value = false
   }
+}
+
+/** A driver's card opens his jobs, both sides */
+function openDriver(balance: ReferralBalance): void {
+  status.value = ''
+  source.value = ''
+  role.value = ''
+  search.value = balance.phone
 }
 
 let searchTimer: ReturnType<typeof setTimeout> | undefined
@@ -141,6 +156,13 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
           <strong>{{ result.summary.noAmount }}</strong>
         </div>
       </div>
+
+      <section v-if="balances.length" class="referrals-page__balances">
+        <h2>Վարորդներ, որոնք մեզ պատվեր են ուղարկում</h2>
+        <div class="referrals-page__balance-grid">
+          <ReferralBalanceCard v-for="b in balances" :key="b.towTruckId" :balance="b" @open="openDriver(b)" />
+        </div>
+      </section>
 
       <section class="referrals-page__filters">
         <AppChoiceChips v-model="status" :options="statusOptions" name="referral-status" />
@@ -210,6 +232,21 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
     strong {
       font-size: 1.4rem;
     }
+  }
+
+  &__balances {
+    margin-bottom: var(--space-4);
+
+    h2 {
+      margin: 0 0 var(--space-2);
+      font-size: 1.1rem;
+    }
+  }
+
+  &__balance-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: var(--space-3);
   }
 
   &__filters {

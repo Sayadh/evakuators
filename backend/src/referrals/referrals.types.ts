@@ -34,6 +34,19 @@ export interface ReferralsApi {
   summary: { noAmount: number; unpaidCount: number; unpaidTotal: number; sharesOwed: number }
 }
 
+/** `GET /admin/referrals/balances` — see ReferralsRepository.driverBalances */
+export interface ReferralBalanceApi {
+  towTruckId: number
+  name: string
+  phone: string
+  received: number
+  sent: number
+  owesUs: number
+  weOwe: number
+  /** owesUs − weOwe: positive → he pays us, negative → we pay him */
+  net: number
+}
+
 /** One driver's two sides: jobs we gave them, and jobs they sent us */
 export const REFERRAL_ROLES = ['executor', 'referrer'] as const
 export type ReferralRole = (typeof REFERRAL_ROLES)[number]

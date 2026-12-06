@@ -344,3 +344,19 @@ describe('ReferralsRepository.countBySource', () => {
     )
   })
 })
+
+describe('ReferralsService.balances', () => {
+  it('nets each referring driver and puts the biggest open balance first', async () => {
+    const driverBalances = vi.fn(async () => [
+      { towTruckId: 1, name: 'Արամ', phone: '+37491000001', received: 3, sent: 1, owesUs: 2000, weOwe: 800 },
+      { towTruckId: 2, name: 'Գոռ', phone: '+37491000002', received: 0, sent: 4, owesUs: 0, weOwe: 3200 },
+    ])
+    const service = new ReferralsService({ driverBalances } as never, COMMISSION)
+    const result = await service.balances('  Գոռ ')
+    expect(driverBalances).toHaveBeenCalledWith('Գոռ')
+    expect(result.map((r) => [r.name, r.net])).toEqual([
+      ['Գոռ', -3200],
+      ['Արամ', 1200],
+    ])
+  })
+})

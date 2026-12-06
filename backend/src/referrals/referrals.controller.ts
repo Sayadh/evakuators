@@ -1,8 +1,8 @@
 import { Body, Controller, Get, Header, Param, ParseIntPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common'
 import { AdminJwtGuard, type AuthenticatedAdminRequest } from '../admin-auth/admin-jwt.guard'
 import { CreateReferralDto } from './dto/create-referral.dto'
-import { CommissionQuoteQuery, ListReferralsQuery, SetReferralAmountDto, SetReferralPaidDto } from './dto/referral-updates.dto'
-import type { CommissionQuoteApi, ReferralApi, ReferralsApi } from './referrals.types'
+import { CommissionQuoteQuery, ListReferralsQuery, ReferralBalancesQuery, SetReferralAmountDto, SetReferralPaidDto } from './dto/referral-updates.dto'
+import type { CommissionQuoteApi, ReferralApi, ReferralBalanceApi, ReferralsApi } from './referrals.types'
 import { ReferralsService } from './referrals.service'
 import type { CommissionRule } from '../commission/commission-rule'
 
@@ -33,6 +33,12 @@ export class ReferralsController {
   @Get('commission')
   quote(@Query() query: CommissionQuoteQuery): Promise<CommissionQuoteApi> {
     return this.referrals.quote(query.amount)
+  }
+
+  /** Drivers who hand us jobs: jobs each way and the net of what is still open */
+  @Get('balances')
+  balances(@Query() query: ReferralBalancesQuery): Promise<ReferralBalanceApi[]> {
+    return this.referrals.balances(query.search)
   }
 
   @Get('export.csv')

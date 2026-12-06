@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, Injectable, Logger, NotFoundExc
 import type { CreateReferralDto } from './dto/create-referral.dto'
 import type { ListReferralsQuery } from './dto/referral-updates.dto'
 import { ReferralsRepository, type ReferralFilters, type ReferralWithDriver } from './referrals.repository'
-import type { CommissionQuoteApi, ReferralApi, ReferralsApi } from './referrals.types'
+import type { CommissionQuoteApi, ReferralApi, ReferralBalanceApi, ReferralsApi } from './referrals.types'
 import { toExcelCsv } from '../common/csv'
 import { commissionFor, isPercentCommission, referrerShareFor, type CommissionRule } from '../commission/commission-rule'
 import { CommissionService } from '../commission/commission.service'
@@ -121,6 +121,14 @@ export class ReferralsService {
     })
     if (updated) return toReferralApi(updated, rule)
     throw new ConflictException('Միջնորդավճարն արդեն վճարված է, գումարը փոխել հնարավոր չէ')
+  }
+
+  /** Drivers who hand us jobs, the biggest open balance first */
+  async balances(search?: string): Promise<ReferralBalanceApi[]> {
+    const rows = await this.referralsRepository.driverBalances(search?.trim() || undefined)
+    return rows
+      .map((row) => ({ ...row, net: row.owesUs - row.weOwe }))
+      .sort((a, b) => Math.abs(b.net) - Math.abs(a.net) || a.name.localeCompare(b.name, 'hy'))
   }
 
   async setReferrerSharePaid(id: number, paid: boolean): Promise<ReferralApi> {

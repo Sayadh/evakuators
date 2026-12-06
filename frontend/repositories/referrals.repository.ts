@@ -5,6 +5,7 @@ import type {
   CommissionRule,
   NewReferral,
   Referral,
+  ReferralBalance,
   ReferralsQuery,
   ReferralsResponse,
 } from '~/types/referral'
@@ -22,6 +23,11 @@ export const referralsRepository = {
 
   list(query: ReferralsQuery): Promise<ReferralsResponse> {
     return apiFetch<ReferralsResponse>('/admin/referrals', { query, headers: authHeader() })
+  },
+
+  /** Drivers who hand us jobs: jobs each way and the open balance */
+  balances(search?: string): Promise<ReferralBalance[]> {
+    return apiFetch<ReferralBalance[]>('/admin/referrals/balances', { query: search ? { search } : {}, headers: authHeader() })
   },
 
   /** The same filters as `list`, as an Excel-ready CSV with a total row */

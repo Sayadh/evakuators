@@ -356,16 +356,4 @@ export class OpsDispatchController {
   async rate(@Req() req: Req2, @Param('id') id: string, @Body() body: unknown, @Res() res: Response) {
     send(res, await this.service.adminRateOrder(req.adminUserId, intParam(id, 'id'), body, mutationContext(req, body)))
   }
-
-  /** Minimum prices drivers entered, waiting for a call to the customer */
-  @Get('price-reviews')
-  priceReviews() {
-    return this.holder.runtime.orders.pendingPriceReviews()
-  }
-
-  /** APPROVE (the fee goes back) or CORRECT (the real price; the fee follows it) */
-  @Post('price-reviews/:id')
-  async resolvePriceReview(@Req() req: Req2, @Param('id') id: string, @Body() body: unknown, @Res() res: Response) {
-    send(res, await this.service.adminResolvePriceReview(req.adminUserId, intParam(id, 'id'), body, mutationContext(req, body)))
-  }
 }

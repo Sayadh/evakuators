@@ -251,20 +251,6 @@ const cancel = async () => {
   )
 }
 
-// Minimum price entered by the driver, waiting for a call to the customer
-const pendingReview = computed(() => detail.value?.priceReviews?.find((r) => r.status === 'PENDING') ?? null)
-const correctedPrice = ref('')
-const approveReview = () =>
-  pendingReview.value &&
-  run('review-approve', (k) => opsDispatchRepository.resolvePriceReview(pendingReview.value!.id, { decision: 'APPROVE' }, k), 'Գինը հաստատվեց, միջնորդավճարը վերադարձվեց վարորդին։')
-const correctReview = () =>
-  pendingReview.value &&
-  run(
-    'review-correct',
-    (k) => opsDispatchRepository.resolvePriceReview(pendingReview.value!.id, { decision: 'CORRECT', correctedPriceAmd: Number(correctedPrice.value) }, k),
-    'Գինը ճշգրտվեց, միջնորդավճարը վերահաշվարկվեց։ Վարորդը ստացավ ծանուցում։',
-  )
-
 const releaseReason = ref('')
 const releaseRestart = ref(true)
 const release = async () => {
@@ -484,7 +470,6 @@ useSeoMetaData({ title: `Պատվեր #${orderId}`, description: 'Պատվերի
                 <template v-if="detail.referral.phone"> · <a :href="`tel:${detail.referral.phone}`">{{ formatArmenianPhone(detail.referral.phone) }}</a></template>
                 <div class="muted">
                   <template v-if="detail.referral.status === 'CREDITED'">✅ Մուտքագրվել է նրա հաշվին՝ {{ formatPrice(detail.referral.creditedAmd ?? 0) }}</template>
-                  <template v-else-if="detail.referral.status === 'WAITING'">⏳ Սպասում է գնի ստուգմանը, հետո կմուտքագրվի</template>
                   <template v-else-if="detail.referral.status === 'SKIPPED'">
                     Չի մուտքագրվել՝ {{ detail.referral.skipReason === 'REFERRER_DID_THE_JOB' ? 'պատվերը կատարել է ինքը' : 'միջնորդավճար չկար (անվճար պատվեր)' }}
                   </template>
@@ -521,17 +506,6 @@ useSeoMetaData({ title: `Պատվեր #${orderId}`, description: 'Պատվերի
             <label>Մեկնաբանություն (ըստ ցանկության) <input v-model="ratingComment" maxlength="500" /></label>
             <AppButton size="sm" :disabled="busy || ratingScore === null" @click="rate">{{ currentRating ? 'Փոխել գնահատականը' : 'Պահպանել գնահատականը' }}</AppButton>
             <p class="muted small">Միայն ինֆորմացիա է (Վարորդներ և Վիճակագրություն էջերում), պատվերների բաշխման վրա չի ազդում։</p>
-          </div>
-
-          <div v-if="pendingReview" class="box box--warn">
-            <strong>Ստուգել գինը.</strong> վարորդը գրել է նվազագույն գինը՝ {{ formatPrice(pendingReview.priceAmd) }}։
-            Զանգեք հաճախորդին՝ <a :href="`tel:${order.customer.phone}`">{{ formatArmenianPhone(order.customer.phone) }}</a>
-            <template v-if="lastAssignment?.phone">, վարորդին՝ <a :href="`tel:${lastAssignment.phone}`">{{ formatArmenianPhone(lastAssignment.phone) }}</a></template>։
-            <div class="actions">
-              <AppButton size="sm" :disabled="busy" @click="approveReview">Ճիշտ է՝ վերադարձնել միջնորդավճարը</AppButton>
-              <input v-model="correctedPrice" type="number" min="1" placeholder="Իրական գինը, ֏" />
-              <AppButton size="sm" variant="outline" :disabled="busy || !(Number(correctedPrice) > 0)" @click="correctReview">Ուղղել գինը</AppButton>
-            </div>
           </div>
 
           <div v-if="pendingOffer" class="box">

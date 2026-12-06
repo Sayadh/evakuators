@@ -37,7 +37,6 @@ export const OPS_TELEGRAM_ALERT_KINDS: readonly string[] = [
   'DRIVER_PROBLEM',
   'DRIVER_CANCEL_STALLED',
   'SEARCH_FAILED',
-  'PRICE_REVIEW',
 ]
 
 /** Mirrors CANCEL_REASON_LABEL in frontend/utils/opsDispatchLabels.ts */
@@ -97,7 +96,7 @@ export function opsAlertText(alert: AlertForText, frontendUrl: string): OpsMessa
     reason ? `Պատճառ՝ ${reason}` : null,
     prices ? `Գին՝ ${prices}` : null,
     driver ? `Վարորդ՝ ${driver}` : null,
-    alert.customerPhone && (alert.kind === 'DRIVER_CANCEL_REQUEST' || alert.kind === 'PRICE_REVIEW' || alert.kind === 'SEARCH_FAILED')
+    alert.customerPhone && (alert.kind === 'DRIVER_CANCEL_REQUEST' || alert.kind === 'SEARCH_FAILED')
       ? `Հաճախորդ՝ ${alert.customerPhone}`
       : null,
   ]

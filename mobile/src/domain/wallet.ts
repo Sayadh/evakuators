@@ -8,27 +8,10 @@ import type { WalletEntryKind, WalletFees } from '../api/types'
 
 /** Same rule as the server (backend wallet/domain/fees.ts) */
 export function feeFor(priceAmd: number | null, fees: WalletFees): number {
-  if (priceAmd !== null && priceAmd <= (fees.freeMaxPriceAmd ?? 0)) return 0
   if (priceAmd === null || priceAmd <= fees.baseMaxPriceAmd) return fees.baseAmd
   const round = Math.max(1, fees.roundAmd)
   const fee = Math.max(fees.baseAmd, Math.round((priceAmd * fees.percent) / 100 / round) * round)
   return fees.maxAmd > 0 ? Math.min(fees.maxAmd, fee) : fee
-}
-
-export interface FeeBand {
-  /** Inclusive lower bound of the order price; 0 for the first band */
-  fromAmd: number
-  /** Inclusive upper bound */
-  toAmd: number
-  feeAmd: number
-}
-
-/** The fixed bands: free, then the base fee — «մինչև 5 000 ֏ → 0, 5 001–15 000 ֏ → 1 000 ֏» */
-export function feeBands(fees: WalletFees): FeeBand[] {
-  const free = fees.freeMaxPriceAmd ?? 0
-  const bands: FeeBand[] = free > 0 ? [{ fromAmd: 0, toAmd: free, feeAmd: 0 }] : []
-  bands.push({ fromAmd: free > 0 ? free + 1 : 0, toAmd: fees.baseMaxPriceAmd, feeAmd: fees.baseAmd })
-  return bands
 }
 
 /** A few worked examples above the base band, for the «how it is worked out» card */

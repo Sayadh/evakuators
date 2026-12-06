@@ -21,7 +21,6 @@ import type {
   OpsPreOrder,
   OpsPreOrderDetail,
   OpsPreOrderListItem,
-  OpsPriceReview,
   OpsStats,
   OpsWalletRow,
   OpsWalletSummary,
@@ -129,9 +128,6 @@ export const opsDispatchRepository = {
   convertPreOrder(id: number, body: { driverId: number; customerPhone?: string | null }, key: string) {
     return apiFetch<{ orderId: number; offered: boolean; offerError: string | null }>(`${base}/pre-orders/${id}/convert`, { method: 'POST', headers: auth(key), body })
   },
-  priceReviews() {
-    return apiFetch<OpsPriceReview[]>(`${base}/price-reviews`, { headers: auth() })
-  },
   /** How the dispatch is doing over the last N days (2026-11-17) */
   stats(days: number) {
     return apiFetch<OpsStats>(`${base}/stats`, { headers: auth(), query: { days } })
@@ -139,9 +135,6 @@ export const opsDispatchRepository = {
   /** The operator's 1–5 for a completed job (2026-11-17); rating again replaces it */
   rateOrder(id: number, body: { score: number; comment?: string | null }, key: string) {
     return apiFetch<{ orderId: number; score: number }>(`${base}/orders/${id}/rating`, { method: 'PUT', headers: auth(key), body })
-  },
-  resolvePriceReview(id: number, body: { decision: 'APPROVE' | 'CORRECT'; correctedPriceAmd?: number; note?: string }, key: string) {
-    return apiFetch<OpsOrder>(`${base}/price-reviews/${id}`, { method: 'POST', headers: auth(key), body })
   },
   /** ADMIN only: + credit / − debit, with the note the driver sees */
   adjustWallet(driverId: number, body: { amountAmd: number; note?: string }, key: string) {

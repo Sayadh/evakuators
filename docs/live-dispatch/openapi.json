@@ -142,9 +142,7 @@
           "VERSION_CONFLICT",
           "SITE_PROFILE_REQUIRED",
           "WALLET_TOPUP_UNAVAILABLE",
-          "WALLET_TOPUP_NOT_FOUND",
-          "PRICE_TOO_LOW_FOR_DISTANCE",
-          "PRICE_REVIEW_NOT_FOUND"
+          "WALLET_TOPUP_NOT_FOUND"
         ]
       },
       "Error": {
@@ -4018,7 +4016,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Driver wallet (2026-11-12): billingEnabled, balanceAmd (may be negative after a settlement), fees {freeMaxPriceAmd, baseAmd, baseMaxPriceAmd, percent, roundAmd, maxAmd} (fee = 0 up to freeMaxPrice, base up to baseMaxPrice, then percent of the whole price rounded to roundAmd, at least base, at most maxAmd), topup {minAmd, maxAmd}, topupAvailable, entries (first statement page: id, kind TOPUP|ORDER_FEE|ORDER_FEE_ADJUSTMENT|ORDER_FEE_REFUND|ADMIN_CREDIT|ADMIN_DEBIT, amountAmd signed, balanceAfterAmd, orderNumber, note, createdAt), topups (recent bills: paymentId, amountAmd, status, createdAt)"
+            "description": "Driver wallet (2026-11-12): billingEnabled, balanceAmd (may be negative after a settlement), fees {baseAmd, baseMaxPriceAmd, percent, roundAmd, maxAmd} (base up to baseMaxPrice, then percent of the whole price rounded to roundAmd, at least base, at most maxAmd), topup {minAmd, maxAmd}, topupAvailable, entries (first statement page: id, kind TOPUP|ORDER_FEE|ORDER_FEE_ADJUSTMENT|ORDER_FEE_REFUND|ADMIN_CREDIT|ADMIN_DEBIT, amountAmd signed, balanceAfterAmd, orderNumber, note, createdAt), topups (recent bills: paymentId, amountAmd, status, createdAt)"
           }
         },
         "security": [
@@ -4330,79 +4328,6 @@
             }
           }
         ]
-      }
-    },
-    "/ops/dispatch/price-reviews": {
-      "get": {
-        "tags": [
-          "ops"
-        ],
-        "security": [
-          {
-            "ops": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Minimum prices entered by drivers, waiting for a call to the customer (oldest first): id, orderId, orderNumber, driver {id, name, phone}, customer {phone, name}, pickupAddress, destinationAddress, routeMeters, priceAmd, createdAt"
-          }
-        }
-      }
-    },
-    "/ops/dispatch/price-reviews/{id}": {
-      "post": {
-        "tags": [
-          "ops"
-        ],
-        "security": [
-          {
-            "ops": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Idempotency-Key required. APPROVE: the price stands and the driver's provisional fee is returned. CORRECT {correctedPriceAmd}: the real price replaces it, the fee follows it, the driver is notified. → the order (admin view). PRICE_REVIEW_NOT_FOUND when already decided."
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "decision"
-                ],
-                "properties": {
-                  "decision": {
-                    "type": "string",
-                    "enum": [
-                      "APPROVE",
-                      "CORRECT"
-                    ]
-                  },
-                  "correctedPriceAmd": {
-                    "type": "integer"
-                  },
-                  "note": {
-                    "type": "string",
-                    "maxLength": 500
-                  }
-                }
-              }
-            }
-          }
-        }
       }
     },
     "/ops/dispatch/orders/{id}/rating": {

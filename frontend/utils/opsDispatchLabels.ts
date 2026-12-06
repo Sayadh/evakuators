@@ -125,8 +125,6 @@ export function alertLabel(alert: { kind: string; data?: Record<string, unknown>
 }
 
 export const ERROR_LABEL: Record<string, string> = {
-  PRICE_REVIEW_NOT_FOUND: 'Գնի ստուգումն արդեն որոշված է։ Էջը թարմացվեց։',
-  PRICE_TOO_LOW_FOR_DISTANCE: 'Այս հեռավորության պատվերը չի կարող լինել նվազագույն գնով։',
   VERSION_CONFLICT: 'Պատվերն արդեն փոխվել է մեկ ուրիշի կողմից։ Էջը թարմացվեց — ստուգեք և կրկնեք։',
   REQUIREMENTS_UNCONFIRMED: 'Տեխնիկական պահանջները ճշտված չեն։ Լրացրեք կամ հաստատեք override-ով։',
   PRICE_REQUIRED: 'Ֆիքսված գնով պատվերի համար գինը պարտադիր է։',

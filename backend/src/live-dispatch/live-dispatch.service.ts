@@ -24,7 +24,7 @@ import { toDate, toNullableNumber, toNumber } from './platform/params'
 import type { LiveDispatchRuntime } from './runtime'
 import type { ZodTypeAny, z } from 'zod'
 import { feeForOffer, feePrice, validTopupAmount } from './wallet/domain/fees'
-import { creditLimitSchema, priceReviewSchema, walletAdjustSchema } from './wallet/domain/wallet-input'
+import { creditLimitSchema, walletAdjustSchema } from './wallet/domain/wallet-input'
 import type { DispatchSettings } from './platform/settings'
 import { entriesOf, lowThresholdOf, post, setCreditLimit, walletOf, type WalletEntry } from './wallet/wallet-ledger'
 import { createTopup, topupBill, topupsOf } from './wallet/wallet-topups'
@@ -187,11 +187,8 @@ export class LiveDispatchService {
 
   /** The driver records the price he agreed with the customer by phone */
   async driverConfirmPrice(driverId: number, orderId: number, agreedPriceAmd: number, ctx: MutationContext) {
-    const settings = await this.rt.settings.get()
     return this.mutate(`driver:${driverId}:order`, ctx, (tx) =>
-      asResponse(tx, async () =>
-        driverActiveOrderView(await this.rt.orders.confirmPrice(tx, orderId, agreedPriceAmd, undefined, { type: 'DRIVER', id: driverId }, settings)),
-      ),
+      asResponse(tx, async () => driverActiveOrderView(await this.rt.orders.confirmPrice(tx, orderId, agreedPriceAmd, undefined, { type: 'DRIVER', id: driverId }))),
     )
   }
 
@@ -304,7 +301,6 @@ export class LiveDispatchService {
       /** How far below zero an operator lets him go (0 = not at all) */
       creditLimitAmd: wallet.creditLimitAmd,
       fees: {
-        freeMaxPriceAmd: s.walletFeeFreeMaxPriceAmd,
         baseAmd: s.walletFeeBaseAmd,
         baseMaxPriceAmd: s.walletFeeBaseMaxPriceAmd,
         percent: s.walletFeePercent,
@@ -548,13 +544,6 @@ export class LiveDispatchService {
     )
   }
 
-  async adminResolvePriceReview(adminUserId: number, reviewId: number, body: unknown, ctx: MutationContext) {
-    const input = parse(priceReviewSchema, body)
-    return this.mutate(`admin:${adminUserId}:price-review:${reviewId}`, ctx, (tx) =>
-      asResponse(tx, async () => adminOrderView(await this.rt.orders.resolvePriceReview(tx, reviewId, input, adminUserId))),
-    )
-  }
-
   /**
    * Operator: the wallet's money over the last `days` (Yerevan days) — in
    * (top-ups, bonuses, credits), fees net of settlements and refunds, what
@@ -601,7 +590,6 @@ export class LiveDispatchService {
         GROUP BY 1 ORDER BY 1 DESC`,
       [span],
     )
-    const [reviews] = await this.rt.db.query<{ n: number }>(`SELECT count(*)::int AS "n" FROM "OrderPriceReview" WHERE "status" = 'PENDING'`)
     const n = (v: unknown) => toNumber(v ?? 0)
     return {
       days: span,
@@ -620,7 +608,6 @@ export class LiveDispatchService {
         referralsCount: n(totals.referralsCount),
       },
       balances: { heldAmd: n(balances.heldAmd), owedAmd: n(balances.owedAmd), inDebt: n(balances.inDebt), belowBaseFee: n(balances.belowBaseFee) },
-      pendingPriceReviews: n(reviews?.n),
       daily: daily.map((d) => ({ day: String(d.day), topupsAmd: n(d.topupsAmd), feesNetAmd: n(d.feesNetAmd), feeOrders: n(d.feeOrders) })),
     }
   }
@@ -951,7 +938,7 @@ export class LiveDispatchService {
   async orderDetail(orderId: number) {
     const order = await readOrder(this.rt.db, orderId)
     if (!order) throw new DispatchError('ORDER_NOT_FOUND')
-    const [offers, timeline, candidates, assignments, walletEntries, reviews, ratings, referrer] = await Promise.all([
+    const [offers, timeline, candidates, assignments, walletEntries, ratings, referrer] = await Promise.all([
       this.rt.offers.offersOfOrder(orderId),
       this.rt.orders.timeline(orderId),
       this.rt.db.query<Record<string, unknown>>(
@@ -973,12 +960,6 @@ export class LiveDispatchService {
       // Driver wallet lines for this order (fee, settlement, refund)
       this.rt.db.query<Record<string, unknown>>(
         `SELECT "id", "driverId", "kind", "amountAmd", "note", "createdAt" FROM "WalletEntry" WHERE "orderId" = $1::int ORDER BY "id"`,
-        [orderId],
-      ),
-      // Minimum-price checks for this order (2026-11-12), newest first
-      this.rt.db.query<Record<string, unknown>>(
-        `SELECT "id", "driverId", "priceAmd", "status", "correctedPriceAmd", "note", "createdAt", "resolvedAt"
-           FROM "OrderPriceReview" WHERE "orderId" = $1::int ORDER BY "id" DESC`,
         [orderId],
       ),
       this.rt.db.query<Record<string, unknown>>(`SELECT "score", "comment", "driverId", "updatedAt" FROM "OrderRating" WHERE "orderId" = $1::int`, [orderId]),
@@ -1011,16 +992,6 @@ export class LiveDispatchService {
             ratedAt: toDate(ratings[0].updatedAt).toISOString(),
           }
         : null,
-      priceReviews: reviews.map((r) => ({
-        id: toNumber(r.id),
-        driverId: toNumber(r.driverId),
-        priceAmd: toNumber(r.priceAmd),
-        status: String(r.status),
-        correctedPriceAmd: r.correctedPriceAmd === null || r.correctedPriceAmd === undefined ? null : toNumber(r.correctedPriceAmd),
-        note: r.note === null || r.note === undefined ? null : String(r.note),
-        createdAt: toDate(r.createdAt).toISOString(),
-        resolvedAt: r.resolvedAt ? toDate(r.resolvedAt).toISOString() : null,
-      })),
       referral:
         order.referrerDriverId === null
           ? null
@@ -1028,8 +999,8 @@ export class LiveDispatchService {
               driverId: order.referrerDriverId,
               name: referrer[0]?.driverName === null || referrer[0]?.driverName === undefined ? null : String(referrer[0].driverName),
               phone: referrer[0]?.phone === null || referrer[0]?.phone === undefined ? null : String(referrer[0].phone),
-              /** CREDITED / WAITING (price review) / SKIPPED (did it himself, free order) / PENDING (not completed yet) */
-              status: referralEntry ? 'CREDITED' : referralEvent?.type === 'REFERRAL_WAITING' ? 'WAITING' : referralEvent?.type === 'REFERRAL_SKIPPED' ? 'SKIPPED' : 'PENDING',
+              /** CREDITED / SKIPPED (did it himself, or no fee) / PENDING (not completed yet) */
+              status: referralEntry ? 'CREDITED' : referralEvent?.type === 'REFERRAL_SKIPPED' ? 'SKIPPED' : 'PENDING',
               creditedAmd: referralEntry ? toNumber(referralEntry.amountAmd) : null,
               skipReason: referralEvent?.type === 'REFERRAL_SKIPPED' ? String((referralEvent.data as { why?: unknown }).why ?? '') : null,
             },

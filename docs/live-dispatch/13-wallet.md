@@ -21,10 +21,12 @@
 Օրինակներ՝ 20 000 → 1 600 · 25 000 → 2 000 · 30 000 → 2 400 · 50 000 → 4 000։
 
 Նույն կանոնն է կայքից փոխանցված պատվերների համար (`backend/src/commission/commission-rule.ts`,
-docs/api-reference.md § "Commission")։ Անվճար գոտին (`walletFeeFreeMaxPriceAmd`) և
-վերին սահմանը (`walletFeeMaxAmd`) մնում են որպես կարգավորումներ, լռելյայն՝ 0։
+docs/api-reference.md § "Commission")։ Վերին սահմանը (`walletFeeMaxAmd`) մնում է
+որպես կարգավորում, լռելյայն՝ 0։ **Անվճար (նվազագույն) գին չկա** (2026-12-06). 5 000 ֏-ի
+պատվերն էլ է վճարում 1 000 ֏, ոչինչ չի ստուգվում և չի վերադարձվում։ Նախկին անվճար
+գոտով ընդունված ORDER_FEE տողերը շարունակում են հաշվարկվել իրենց սանդղակով։
 
-Կարգավորումներ՝ `walletFeeFreeMaxPriceAmd`, `walletFeeBaseAmd`, `walletFeeBaseMaxPriceAmd`,
+Կարգավորումներ՝ `walletFeeBaseAmd`, `walletFeeBaseMaxPriceAmd`,
 `walletFeePercent`, `walletFeeRoundAmd`, `walletFeeMaxAmd`։ Կոդը՝
 `backend/src/live-dispatch/wallet/domain/fees.ts`։ Սանդղակը պատճենվում է ամեն
 ORDER_FEE տողի վրա, ուստի սանդղակը փոխելուց հետո արդեն ընդունված պատվերները
@@ -87,16 +89,10 @@ tow truck-ով է)։ Հին «միայն հավելվածի» հաշիվների
 
 ## Երկրորդ փուլ (2026-11-12)
 
-**Նվազագույն գնի ստուգում.** Վարորդը պայմանավորվող պատվերի համար գրում է նվազագույն
-գինը (≤ `walletFeeFreeMaxPriceAmd`, 5 000 ֏).
-- եթե երթուղին (`routeMeters`) > `walletFreeMaxRouteMeters` (5 կմ) → մերժվում է
-  `PRICE_TOO_LOW_FOR_DISTANCE`, վարորդը պետք է գրի իրական գինը;
-- այլապես գինն ընդունվում է, բայց ընդունելիս գանձված 1000 ֏-ը **չի** վերադարձվում
-  ավտոմատ (ոչ գինը հաստատելիս, ոչ ավարտելիս)․ բացվում է `OrderPriceReview` + admin
-  ազդանշան `PRICE_REVIEW`։ Օպերատորը զանգում է հաճախորդին.
-  **«Ճիշտ է»** → վերադարձ, **«Ուղղել»** → իրական գինը գրվում է պատվերին, միջնորդավճարը
-  հաշվարկվում է ըստ դրա, վարորդը ստանում է push `PRICE_CORRECTED`։
-  `GET/POST /ops/dispatch/price-reviews`, նաև պատվերի էջում և `/admin/orders/wallets`-ում։
+**Նվազագույն գնի ստուգումը հանված է (2026-12-06).** Գինը վարորդը գրում է առանց
+սահմանափակման, միջնորդավճարը հաշվարկվում է ըստ կանոնի։ `OrderPriceReview` աղյուսակը,
+`/ops/dispatch/price-reviews`-ը և `PRICE_TOO_LOW_FOR_DISTANCE`-ը ջնջված են
+(`20261206120000_no_free_price`)։
 
 **Վարկային սահման.** `DriverWallet.creditLimitAmd` — օպերատորը (ADMIN) տալիս է վստահելի
 վարորդին (`PUT …/wallet/credit-limit`). վարորդը պատվերներ է ստանում, քանի դեռ
@@ -143,18 +139,6 @@ An operator's cancel is unchanged: refunded before arrival, after arrival only
 with «the driver came for nothing».
 Tested in `test-live/wallet.integration.test.ts`.
 
-### A minimum-price review dies with its driver (2026-11-17)
-
-`OrderPriceReview` belongs to one assignment. When that driver leaves the order
-(any release: his cancel or an operator's), `release()` marks a PENDING review
-`VOID` and acknowledges its `PRICE_REVIEW` alert (`voidPriceReview`). Before
-this, the review stayed PENDING: the next driver's own minimum price then hit
-the one-pending-per-order unique index and his price confirmation failed, and a
-CORRECT wrote a price onto another driver's negotiation. A cancel or a
-completion does NOT void it — the order keeps that driver's price, so the call
-to the customer still matters. Test: `wallet.integration.test.ts` (fails
-without the fix).
-
 ### Referred orders — the referrer's share (2026-11-17)
 
 A driver sometimes hands an order to us (the customer called him). The
@@ -169,10 +153,8 @@ completes it, `creditReferrer` (`orders.repository.ts`) credits the referrer
 - Base = what the completing driver finally **paid** (after settlements and
   refunds). Billing off → the fee the schedule would have charged for the
   final price: he is paid either way (product decision).
-- Waits while a minimum-price review is open (`REFERRAL_WAITING`);
-  `resolvePriceReview` pays it on the operator's decision.
 - Nothing (`REFERRAL_SKIPPED`) when the referrer did the job himself or the
-  share rounds to 0 (free order); nothing at all for a cancelled order.
+  share rounds to 0; nothing at all for a cancelled order.
 - Exactly once: checked in code and by the unique index
   `WalletEntry_one_referral_per_order`.
 - Shown: order page (status and amount), Wallets summary («Փոխանցված

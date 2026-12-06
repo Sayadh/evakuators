@@ -105,7 +105,7 @@ open. The alerts that need a person now also go to Telegram:
 
 - **What**: `OPS_TELEGRAM_ALERT_KINDS` in `backend/src/live-dispatch/notify/ops-telegram.ts`
   — driver cancel / «customer will call» / problem / cancel screen left open,
-  search failed, minimum-price review. GPS-lost and «not moving» stay console-only.
+  search failed. GPS-lost and «not moving» stay console-only.
   New registrations were already sent by `AdminNotificationService`.
 - **How**: `raiseAlert` enqueues an `ops.alert` outbox message in the same
   transaction; the worker sends it through the ADMIN bot

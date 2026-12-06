@@ -37,7 +37,6 @@ export interface Referral {
 
 /** Mirrors backend `commission/commission-rule.ts` — the one rule for referrals and app orders */
 export interface CommissionRule {
-  freeMaxPriceAmd: number
   baseAmd: number
   baseMaxPriceAmd: number
   percent: number

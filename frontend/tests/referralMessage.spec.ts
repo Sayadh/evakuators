@@ -3,7 +3,7 @@ import { formatPrice } from '~/utils/formatPrice'
 import type { CommissionRule } from '~/types/referral'
 import { referralMessage } from '~/utils/referralMessage'
 
-const RULE: CommissionRule = { freeMaxPriceAmd: 0, baseAmd: 1000, baseMaxPriceAmd: 14000, percent: 8, roundAmd: 100, maxAmd: 0, referrerSharePercent: 80 }
+const RULE: CommissionRule = { baseAmd: 1000, baseMaxPriceAmd: 14000, percent: 8, roundAmd: 100, maxAmd: 0, referrerSharePercent: 80 }
 
 describe('referralMessage', () => {
   it('spells out the date, the route, the amount and how the commission was worked out', () => {

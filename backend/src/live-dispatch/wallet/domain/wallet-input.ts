@@ -12,13 +12,3 @@ export const walletAdjustSchema = z.object({
 
 /** An operator's credit limit for one driver (how far below zero he may go) */
 export const creditLimitSchema = z.object({ creditLimitAmd: z.number().int().min(0).max(1_000_000) }).strict()
-
-/** An operator's decision on a minimum price, after calling the customer */
-export const priceReviewSchema = z
-  .object({
-    decision: z.enum(['APPROVE', 'CORRECT']),
-    correctedPriceAmd: z.number().int().positive().max(10_000_000).nullable().optional(),
-    note: z.string().trim().max(500).nullable().optional(),
-  })
-  .strict()
-  .refine((v) => v.decision !== 'CORRECT' || typeof v.correctedPriceAmd === 'number', { message: 'correctedPriceAmd required', path: ['correctedPriceAmd'] })

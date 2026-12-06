@@ -213,14 +213,12 @@ export async function settleOrderFee(
   assignmentId: number,
   finalPriceAmd: number | null,
   note: string,
-  options: { allowDecrease?: boolean } = {},
 ): Promise<number> {
   const fee = await assignmentFee(tx, assignmentId)
   if (!fee || fee.refunded) return 0
   const target = orderFeeAmd(finalPriceAmd, fee.rules)
   const difference = target - fee.chargedAmd
-  // A decrease waiting for an operator's check (the minimum price) is not returned yet
-  if (difference === 0 || (difference < 0 && options.allowDecrease === false)) return 0
+  if (difference === 0) return 0
   await post(tx, {
     driverId: fee.driverId,
     kind: 'ORDER_FEE_ADJUSTMENT',

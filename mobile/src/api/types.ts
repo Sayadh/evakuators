@@ -135,12 +135,11 @@ export interface WalletTopup {
 }
 
 /**
- * The fee schedule (2026-11-12): free up to `freeMaxPriceAmd`, `baseAmd` up to
+ * The fee schedule: `baseAmd` up to
  * `baseMaxPriceAmd`, above that `percent` of the whole price rounded to
  * `roundAmd`, never below `baseAmd`, never above `maxAmd` (0 = no cap).
  */
 export interface WalletFees {
-  freeMaxPriceAmd?: number
   baseAmd: number
   baseMaxPriceAmd: number
   percent: number

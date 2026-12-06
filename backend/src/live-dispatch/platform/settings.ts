@@ -70,12 +70,6 @@ export interface DispatchSettings {
    * a business decision taken in the console, not a deploy.
    */
   walletBillingEnabled: number
-  /**
-   * Orders priced at or below this cost the driver NOTHING (2026-11-12: the
-   * minimum order is 5000 ֏ and earns no fee). A negotiated order agreed at
-   * this price gets back the provisional fee charged at accept. 0 = no free band.
-   */
-  walletFeeFreeMaxPriceAmd: number
   /** The fee for an order up to `walletFeeBaseMaxPriceAmd` — and the provisional fee for an order with no price yet */
   walletFeeBaseAmd: number
   /** Orders priced up to this cost the base fee */
@@ -89,12 +83,6 @@ export interface DispatchSettings {
   /** Smallest / largest single top-up through Idram */
   walletMinTopupAmd: number
   walletMaxTopupAmd: number
-  /**
-   * A negotiated order whose pickup → destination road distance is longer
-   * than this cannot be entered at the free (minimum) price — the app refuses
-   * it (PRICE_TOO_LOW_FOR_DISTANCE). 0 = no such check.
-   */
-  walletFreeMaxRouteMeters: number
   /** 1 = a large top-up earns a bonus (TOPUP_BONUS line): see the two lists below */
   walletTopupBonusEnabled: number
   /** Top-up at or above each threshold … */
@@ -145,7 +133,6 @@ export const DEFAULT_DISPATCH_SETTINGS: DispatchSettings = {
 
   // The commission rule is shared with website referrals — see commission/commission-rule.ts
   walletBillingEnabled: 0,
-  walletFeeFreeMaxPriceAmd: DEFAULT_COMMISSION_RULE.freeMaxPriceAmd,
   walletFeeBaseAmd: DEFAULT_COMMISSION_RULE.baseAmd,
   walletFeeBaseMaxPriceAmd: DEFAULT_COMMISSION_RULE.baseMaxPriceAmd,
   walletFeePercent: DEFAULT_COMMISSION_RULE.percent,
@@ -153,7 +140,6 @@ export const DEFAULT_DISPATCH_SETTINGS: DispatchSettings = {
   walletFeeMaxAmd: DEFAULT_COMMISSION_RULE.maxAmd,
   walletMinTopupAmd: 1000,
   walletMaxTopupAmd: 200_000,
-  walletFreeMaxRouteMeters: 5000,
   walletTopupBonusEnabled: 1,
   walletTopupBonusThresholdsAmd: [20_000, 50_000],
   walletTopupBonusPercents: [5, 10],
@@ -188,7 +174,6 @@ const RANGES: { [K in keyof DispatchSettings]: DispatchSettings[K] extends numbe
   routingDailyElementBudget: { min: 0, max: 10_000_000 },
   publicNearbyLiveLimit: { min: 1, max: 25 },
   walletBillingEnabled: { min: 0, max: 1 },
-  walletFeeFreeMaxPriceAmd: { min: 0, max: 10_000_000 },
   walletFeeBaseAmd: { min: 0, max: 100_000 },
   walletFeeBaseMaxPriceAmd: { min: 0, max: 10_000_000 },
   walletFeePercent: { min: 0, max: 50 },
@@ -196,7 +181,6 @@ const RANGES: { [K in keyof DispatchSettings]: DispatchSettings[K] extends numbe
   walletFeeMaxAmd: { min: 0, max: 1_000_000 },
   walletMinTopupAmd: { min: 100, max: 1_000_000 },
   walletMaxTopupAmd: { min: 100, max: 5_000_000 },
-  walletFreeMaxRouteMeters: { min: 0, max: 1_000_000 },
   walletTopupBonusEnabled: { min: 0, max: 1 },
   walletTopupBonusThresholdsAmd: { min: 100, max: 5_000_000, length: { min: 1, max: 6 } },
   walletTopupBonusPercents: { min: 1, max: 50, length: { min: 1, max: 6 } },
@@ -237,9 +221,6 @@ export function validateCombination(settings: DispatchSettings): string[] {
   }
   if (settings.walletBillingEnabled !== 0 && settings.walletBillingEnabled !== 1) {
     errors.push('walletBillingEnabled must be 0 or 1')
-  }
-  if (settings.walletFeeFreeMaxPriceAmd >= settings.walletFeeBaseMaxPriceAmd) {
-    errors.push('walletFeeFreeMaxPriceAmd must be below walletFeeBaseMaxPriceAmd')
   }
   if (settings.walletTopupBonusEnabled !== 0 && settings.walletTopupBonusEnabled !== 1) {
     errors.push('walletTopupBonusEnabled must be 0 or 1')

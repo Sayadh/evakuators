@@ -11,7 +11,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { newIdempotencyKey, opsDispatchRepository } from '~/repositories/opsDispatch.repository'
 import { useAdminAuthStore } from '~/stores/adminAuth'
-import type { OpsDriverWallet, OpsPriceReview, OpsWalletEntryKind, OpsWalletOrderStatus, OpsWalletRow, OpsWalletSummary } from '~/types/opsDispatch'
+import type { OpsDriverWallet, OpsWalletEntryKind, OpsWalletOrderStatus, OpsWalletRow, OpsWalletSummary } from '~/types/opsDispatch'
 import { formatDateNumeric } from '~/utils/formatters'
 import { formatPrice } from '~/utils/formatPrice'
 import { apiErrorText } from '~/utils/opsDispatchLabels'
@@ -32,8 +32,6 @@ const KIND_LABEL: Record<OpsWalletEntryKind, string> = {
 const rows = ref<OpsWalletRow[]>([])
 const summary = ref<OpsWalletSummary | null>(null)
 const summaryDays = ref(30)
-const reviews = ref<OpsPriceReview[]>([])
-const reviewPrice = ref<Record<number, string>>({})
 const creditText = ref('')
 /** One key per operator action, kept until the server answers */
 const actionKeys = new Map<string, string>()
@@ -70,34 +68,14 @@ const lowCount = computed(() => rows.value.filter((r) => r.balanceAmd <= 0).leng
 async function load() {
   error.value = null
   try {
-    const [list, sum, pending] = await Promise.all([
+    const [list, sum] = await Promise.all([
       opsDispatchRepository.wallets(summaryDays.value),
       opsDispatchRepository.walletSummary(summaryDays.value),
-      opsDispatchRepository.priceReviews(),
     ])
     rows.value = list
     summary.value = sum
-    reviews.value = pending
   } catch (e) {
     error.value = apiErrorText(e, 'Հաշիվները բեռնել չհաջողվեց։')
-  }
-}
-
-async function resolveReview(review: OpsPriceReview, decision: 'APPROVE' | 'CORRECT') {
-  const action = `review-${review.id}-${decision}`
-  const corrected = Number(reviewPrice.value[review.id] ?? '')
-  if (decision === 'CORRECT' && !(corrected > 0)) return
-  busy.value = true
-  error.value = null
-  try {
-    await opsDispatchRepository.resolvePriceReview(review.id, decision === 'APPROVE' ? { decision } : { decision, correctedPriceAmd: corrected }, keyFor(action))
-    actionKeys.delete(action)
-    notice.value = decision === 'APPROVE' ? `№ ${review.orderNumber}՝ գինը հաստատվեց, միջնորդավճարը վերադարձվեց։` : `№ ${review.orderNumber}՝ գինը ուղղվեց (${formatPrice(corrected)})։`
-    await load()
-  } catch (e) {
-    error.value = apiErrorText(e, 'Չհաջողվեց։')
-  } finally {
-    busy.value = false
   }
 }
 
@@ -206,7 +184,6 @@ useSeoMetaData({ title: 'Վարորդների հաշիվներ', description: '�
         <div class="stat"><span>Վարորդների հաշիվներում</span><strong>{{ formatPrice(summary.balances.heldAmd) }}</strong><small>պարտք՝ {{ formatPrice(summary.balances.owedAmd) }} ({{ summary.balances.inDebt }} վարորդ)</small></div>
         <div v-if="summary.totals.referralsCount" class="stat"><span>Փոխանցված պատվերների բաժիններ</span><strong>{{ formatPrice(summary.totals.referralsAmd ?? 0) }}</strong><small>{{ summary.totals.referralsCount }} պատվեր · վճարվել է վարորդներին</small></div>
         <div class="stat" :class="{ 'stat--warn': summary.balances.belowBaseFee > 0 }"><span>Պատվեր չեն ստանում</span><strong>{{ summary.balances.belowBaseFee }}</strong><small>մնացորդը չի բավարարում</small></div>
-        <div class="stat" :class="{ 'stat--warn': summary.pendingPriceReviews > 0 }"><span>Ստուգել գինը</span><strong>{{ summary.pendingPriceReviews }}</strong><small>նվազագույն գներ</small></div>
       </div>
       <details v-if="summary.daily.length">
         <summary>Ըստ օրերի</summary>
@@ -217,29 +194,6 @@ useSeoMetaData({ title: 'Վարորդների հաշիվներ', description: '�
           </tbody>
         </table>
       </details>
-    </section>
-
-    <section v-if="reviews.length" class="wallets__reviews">
-      <h2>Ստուգել գինը <span class="count">{{ reviews.length }}</span></h2>
-      <p class="muted">Վարորդը գրել է նվազագույն գինը։ Զանգեք հաճախորդին. եթե ճիշտ է՝ միջնորդավճարը կվերադարձվի վարորդին, եթե ոչ՝ գրեք իրական գինը։</p>
-      <article v-for="r in reviews" :key="r.id" class="review">
-        <div>
-          <NuxtLink :to="`/admin/orders/${r.orderId}`"><strong>№ {{ r.orderNumber }}</strong></NuxtLink>
-          · գինը՝ <strong>{{ formatPrice(r.priceAmd) }}</strong>
-          <template v-if="r.routeMeters"> · {{ (r.routeMeters / 1000).toFixed(1) }} կմ</template>
-          · {{ formatDateNumeric(r.createdAt) }}
-          <div class="muted small">{{ r.pickupAddress }}<template v-if="r.destinationAddress"> → {{ r.destinationAddress }}</template></div>
-          <div>
-            Հաճախորդ՝ <a :href="`tel:${r.customer.phone}`">{{ r.customer.phone }}</a><template v-if="r.customer.name"> ({{ r.customer.name }})</template>
-            · Վարորդ՝ {{ r.driver.name ?? `#${r.driver.id}` }}<template v-if="r.driver.phone"> <a :href="`tel:${r.driver.phone}`">{{ r.driver.phone }}</a></template>
-          </div>
-        </div>
-        <div class="review__actions">
-          <AppButton size="sm" :disabled="busy" @click="resolveReview(r, 'APPROVE')">Ճիշտ է</AppButton>
-          <input v-model="reviewPrice[r.id]" type="number" min="1" placeholder="Իրական գինը, ֏" />
-          <AppButton size="sm" variant="outline" :disabled="busy || !(Number(reviewPrice[r.id]) > 0)" @click="resolveReview(r, 'CORRECT')">Ուղղել</AppButton>
-        </div>
-      </article>
     </section>
 
     <div class="wallets__layout" :class="{ 'wallets__layout--open': selected }">
@@ -482,31 +436,6 @@ useSeoMetaData({ title: 'Վարորդների հաշիվներ', description: '�
   &--warn {
     border-color: var(--color-warning, #d97706);
     background: #fff8eb;
-  }
-}
-.wallets__reviews {
-  margin: var(--space-5) 0;
-}
-.review {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--space-3);
-  border: 1px solid var(--color-warning, #d97706);
-  background: #fff8eb;
-  border-radius: var(--radius-md);
-  padding: var(--space-3);
-  margin-bottom: var(--space-2);
-  &__actions {
-    display: flex;
-    gap: var(--space-2);
-    align-items: center;
-    input {
-      width: 140px;
-      padding: 6px 8px;
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius-sm);
-    }
   }
 }
 .wallets__credit {

@@ -57,8 +57,6 @@ export const DISPATCH_ERRORS = {
   SITE_PROFILE_REQUIRED: { status: 403, message: 'Այս բաժինը հասանելի է կայքում պրոֆիլ ունեցող վարորդներին' },
   WALLET_TOPUP_UNAVAILABLE: { status: 409, message: 'Հաշվի համալրումը հիմա հասանելի չէ. դիմեք ադմինիստրատորին' },
   WALLET_TOPUP_NOT_FOUND: { status: 404, message: 'Վճարումը չի գտնվել' },
-  PRICE_TOO_LOW_FOR_DISTANCE: { status: 409, message: 'Այս հեռավորության պատվերը չի կարող լինել նվազագույն գնով. գրեք իրական գինը' },
-  PRICE_REVIEW_NOT_FOUND: { status: 404, message: 'Գնի ստուգումը չի գտնվել կամ արդեն որոշված է' },
 } as const
 
 export type DispatchErrorCode = keyof typeof DISPATCH_ERRORS

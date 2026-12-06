@@ -21,7 +21,6 @@ describe('Referred orders (real Postgres)', { skip: integrationSkip }, () => {
     // The schedule these numbers were worked out under, pinned so the test is about referrals
     await h.setSettings({
       walletBillingEnabled: billing ? 1 : 0,
-      walletFeeFreeMaxPriceAmd: 5000,
       walletFeeBaseMaxPriceAmd: 15000,
       walletFeePercent: 7,
       walletFeeMaxAmd: 6000,
@@ -91,7 +90,7 @@ describe('Referred orders (real Postgres)', { skip: integrationSkip }, () => {
     assert.equal(await balanceOf(h.rt.db, referrer.driverId), 1440)
   })
 
-  it('nothing when: the referrer did the job himself · a free (minimum-price) order · the order was cancelled', async () => {
+  it('nothing when: the referrer did the job himself · the order was cancelled', async () => {
     await fresh()
     const referrer = await eligibleDriver(h, offset(YEREVAN, 400, 0))
     await topUp(referrer, 5000)
@@ -102,36 +101,12 @@ describe('Referred orders (real Postgres)', { skip: integrationSkip }, () => {
 
     const worker = await eligibleDriver(h, offset(YEREVAN, 300, 0))
     await h.db.pool.query(`UPDATE "DriverPresence" SET "wantsOnline" = false WHERE "driverId" = $1::int`, [referrer.driverId])
-    const free = await referredOrder(5_000, referrer.driverId, worker)
-    await complete(worker.driverId, free.id)
-    assert.equal((await h.service.orderDetail(free.id)).referral?.skipReason, 'NO_FEE')
-
     await topUp(worker, 5000)
     const cancelled = await referredOrder(12_000, referrer.driverId, worker)
     const row = await orderRow(h, cancelled.id)
     await h.service.cancelOrder(h.adminId, cancelled.id, { reason: 'CUSTOMER_DECLINED', expectedVersion: Number(row.version) }, ctx({ c: 1 }))
     assert.equal(await balanceOf(h.rt.db, referrer.driverId), 4000)
     assert.equal((await entriesOf(h.rt.db, referrer.driverId, 10, null)).filter((e) => e.kind === 'REFERRAL_CREDIT').length, 0)
-  })
-
-  it('a minimum price under review: the share waits for the operator, then follows his decision', async () => {
-    await fresh()
-    const worker = await eligibleDriver(h, offset(YEREVAN, 400, 0))
-    const referrer = await eligibleDriver(h, offset(YEREVAN, 40_000, 0))
-    await h.db.pool.query(`UPDATE "DriverPresence" SET "wantsOnline" = false WHERE "driverId" = $1::int`, [referrer.driverId])
-    await topUp(worker, 5000)
-    const order = await referredOrder(null, referrer.driverId, worker)
-    await h.db.pool.query(`UPDATE "DispatchOrder" SET "routeMeters" = 3000 WHERE "id" = $1::int`, [order.id])
-    assert.equal((await h.service.driverConfirmPrice(worker.driverId, order.id, 5000, ctx({ p: 'min' }))).status, 200)
-    await complete(worker.driverId, order.id)
-    assert.equal((await h.service.orderDetail(order.id)).referral?.status, 'WAITING')
-    assert.equal(await balanceOf(h.rt.db, referrer.driverId), 0)
-    // The operator called: it was really 20 000 ֏ → fee 1 400 → share 1 120
-    const [review] = await h.rt.orders.pendingPriceReviews()
-    const corrected = await h.service.adminResolvePriceReview(h.adminId, review.id, { decision: 'CORRECT', correctedPriceAmd: 20_000 }, ctx({ r: 1 }))
-    assert.equal(corrected.status, 200, JSON.stringify(corrected.body))
-    assert.equal(await balanceOf(h.rt.db, referrer.driverId), 1120)
-    assert.equal((await h.service.orderDetail(order.id)).referral?.status, 'CREDITED')
   })
 
   it('a referrer that does not exist is refused; the share percent is a setting', async () => {

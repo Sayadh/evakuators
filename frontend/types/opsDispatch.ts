@@ -155,13 +155,12 @@ export interface OpsOrderDetail {
     driverId: number
     name: string | null
     phone: string | null
-    status: 'CREDITED' | 'WAITING' | 'SKIPPED' | 'PENDING'
+    status: 'CREDITED' | 'SKIPPED' | 'PENDING'
     creditedAmd: number | null
     skipReason: string | null
   } | null
   /** The operator's 1–5 for the completed job (2026-11-17) */
   rating?: { score: number; comment: string | null; driverId: number; ratedAt: string } | null
-  priceReviews?: { id: number; driverId: number; priceAmd: number; status: 'PENDING' | 'APPROVED' | 'CORRECTED' | 'VOID'; correctedPriceAmd: number | null; note: string | null; createdAt: string; resolvedAt: string | null }[]
   /** Driver wallet lines for this order: fee, settlement, refund (2026-11-12) */
   wallet?: { netFeeAmd: number; entries: { id: number; driverId: number; kind: OpsWalletEntryKind; amountAmd: number; note: string | null; createdAt: string }[] }
 }
@@ -292,22 +291,7 @@ export interface OpsWalletSummary {
   billingEnabled: boolean
   totals: { topupsAmd: number; topupsCount: number; bonusesAmd: number; feesNetAmd: number; feeOrders: number; refundsAmd: number; adminCreditsAmd: number; adminDebitsAmd: number; referralsAmd?: number; referralsCount?: number }
   balances: { heldAmd: number; owedAmd: number; inDebt: number; belowBaseFee: number }
-  pendingPriceReviews: number
   daily: { day: string; topupsAmd: number; feesNetAmd: number; feeOrders: number }[]
-}
-
-/** `GET /ops/dispatch/price-reviews` — a minimum price waiting for a call */
-export interface OpsPriceReview {
-  id: number
-  orderId: number
-  orderNumber: string
-  driver: { id: number; name: string | null; phone: string | null }
-  customer: { phone: string; name: string | null }
-  pickupAddress: string
-  destinationAddress: string | null
-  routeMeters: number | null
-  priceAmd: number
-  createdAt: string
 }
 
 export type OpsWalletEntryKind =

@@ -28,7 +28,7 @@ import {
 import { CUSTOMER_CANCEL_REASONS, planTransition, type AttentionKind, type OrderAction, type OrderStatus } from './domain/order-state'
 import { COLUMN_CASTS, updateColumns, type CreateOrderInput, type UpdateOrderInput } from './domain/order-input'
 import { lockOrder, mapOrder, ORDER_COLUMNS, readOrder, snapshotOf, type OrderRow } from './order-row'
-import { feePrice, feeRulesOf, freePriceAllowed, isFreePrice, orderFeeAmd } from '../wallet/domain/fees'
+import { feePrice, feeRulesOf, orderFeeAmd } from '../wallet/domain/fees'
 import { netFeeOf, post, refundOrderFee, settleOrderFee } from '../wallet/wallet-ledger'
 
 const PROGRESS_COLUMN: Partial<Record<OrderAction, string>> = {
@@ -301,9 +301,7 @@ export class OrdersRepository {
     if (action === 'COMPLETE') {
       // Driver wallet: the fee is settled to the order's final price (no-op if unbilled)
       if (order.activeAssignmentId !== null) {
-        // A minimum price still waiting for the operator's call is not returned by completing
-        const reviewing = await pendingPriceReview(tx, orderId)
-        await settleOrderFee(tx, order.activeAssignmentId, feePrice(order), `COMPLETED: ${feePrice(order) ?? '—'}`, { allowDecrease: reviewing === null })
+        await settleOrderFee(tx, order.activeAssignmentId, feePrice(order), `COMPLETED: ${feePrice(order) ?? '—'}`)
       }
       await endActiveAssignment(tx, order, 'COMPLETED', actor.type === 'ADMIN' ? actor.id : null)
     }
@@ -333,7 +331,6 @@ export class OrdersRepository {
     agreedPriceAmd: number,
     expectedVersion: number | undefined,
     actor: ActorRef,
-    settings?: DispatchSettings,
   ): Promise<OrderRow> {
     if (!Number.isSafeInteger(agreedPriceAmd) || agreedPriceAmd < 0 || agreedPriceAmd > 10_000_000) {
       throw new DispatchError('VALIDATION_FAILED', { field: 'agreedPriceAmd' })
@@ -342,13 +339,6 @@ export class OrdersRepository {
     if (actor.type === 'DRIVER' && order.assignedDriverId !== actor.id) throw new DispatchError('ORDER_NOT_FOUND')
     checkVersion(order, expectedVersion)
     const planned = planTransition('CONFIRM_PRICE', snapshotOf(order), actor.type)
-    // The minimum (free) price entered by the DRIVER (2026-11-12): refused for
-    // a long trip outright; otherwise accepted, but an operator calls the
-    // customer before the provisional fee goes back (OrderPriceReview).
-    const driverFreePrice = actor.type === 'DRIVER' && !!settings && isFreePrice(agreedPriceAmd, settings)
-    if (driverFreePrice && !freePriceAllowed(order.routeMeters, settings!)) {
-      throw new DispatchError('PRICE_TOO_LOW_FOR_DISTANCE', { routeMeters: order.routeMeters, maxRouteMeters: settings!.walletFreeMaxRouteMeters })
-    }
     const p = new Params()
     await bumpOrder(
       tx,
@@ -361,111 +351,19 @@ export class OrdersRepository {
       ],
       p,
     )
-    // Driver wallet: the provisional fee charged at accept becomes the fee for
-    // this price — except a return for the minimum price, which waits for the review.
+    // Driver wallet: the provisional fee charged at accept becomes the fee for this price
     const feeChangeAmd =
-      order.activeAssignmentId !== null
-        ? await settleOrderFee(tx, order.activeAssignmentId, agreedPriceAmd, `PRICE_AGREED: ${agreedPriceAmd}`, { allowDecrease: !driverFreePrice })
-        : 0
-    let priceReviewId: number | null = null
-    if (driverFreePrice && order.activeAssignmentId !== null && actor.id !== null) {
-      priceReviewId = await openPriceReview(tx, { orderId, assignmentId: order.activeAssignmentId, driverId: actor.id, priceAmd: agreedPriceAmd })
-    }
+      order.activeAssignmentId !== null ? await settleOrderFee(tx, order.activeAssignmentId, agreedPriceAmd, `PRICE_AGREED: ${agreedPriceAmd}`) : 0
     await recordEvent(tx, orderId, 'PRICE_CONFIRMED', actor, {
       agreedPriceAmd,
       quotedPriceAmd: order.quotedPriceAmd,
       ...(feeChangeAmd ? { feeChangeAmd } : {}),
-      ...(priceReviewId ? { priceReviewId } : {}),
     })
     const updated = await lockOrder(tx, orderId)
     const driverId = updated.assignedDriverId
     if (actor.type === 'ADMIN' && driverId) await pushToDriver(tx, updated, driverId, 'PRICE_CONFIRMED')
     await notifyOrderChanged(tx, updated, 'PRICE_CONFIRMED')
     return updated
-  }
-
-  /**
-   * Operator, after calling the customer about a minimum price the driver
-   * entered (2026-11-12): APPROVE → the price stands and the provisional fee
-   * goes back; CORRECT → the real price replaces it and the fee follows it.
-   * Allowed in any status, even after completion — the call may come later.
-   */
-  async resolvePriceReview(
-    tx: Sql,
-    reviewId: number,
-    input: { decision: 'APPROVE' | 'CORRECT'; correctedPriceAmd?: number | null; note?: string | null },
-    adminUserId: number,
-  ): Promise<OrderRow> {
-    const [review] = await tx.query<{ id: number; orderId: number; assignmentId: number; driverId: number; priceAmd: number }>(
-      `SELECT "id", "orderId", "assignmentId", "driverId", "priceAmd" FROM "OrderPriceReview" WHERE "id" = $1::int AND "status" = 'PENDING' FOR UPDATE`,
-      [reviewId],
-    )
-    if (!review) throw new DispatchError('PRICE_REVIEW_NOT_FOUND')
-    const orderId = toNumber(review.orderId)
-    await lockOrder(tx, orderId)
-    const admin: ActorRef = { type: 'ADMIN', id: adminUserId }
-    const assignmentId = toNumber(review.assignmentId)
-    const driverId = toNumber(review.driverId)
-    if (input.decision === 'APPROVE') {
-      await settleOrderFee(tx, assignmentId, toNumber(review.priceAmd), `PRICE_REVIEW_APPROVED: ${review.priceAmd}`)
-      await tx.query(
-        `UPDATE "OrderPriceReview" SET "status" = 'APPROVED', "resolvedAt" = now(), "resolvedByUserId" = $2::int, "note" = $3 WHERE "id" = $1::int`,
-        [reviewId, adminUserId, input.note ?? null],
-      )
-      await bumpOrder(tx, orderId, [], new Params())
-      await recordEvent(tx, orderId, 'PRICE_REVIEW_APPROVED', admin, { reviewId, priceAmd: review.priceAmd })
-    } else {
-      const corrected = input.correctedPriceAmd
-      if (typeof corrected !== 'number' || !Number.isSafeInteger(corrected) || corrected <= 0 || corrected > 10_000_000) {
-        throw new DispatchError('VALIDATION_FAILED', { field: 'correctedPriceAmd' })
-      }
-      const p = new Params()
-      await bumpOrder(tx, orderId, [`"agreedPriceAmd" = ${p.add(corrected)}::int`, `"priceConfirmedAt" = now()`, `"priceConfirmedBy" = ${p.add(adminUserId)}::int`], p)
-      await settleOrderFee(tx, assignmentId, corrected, `PRICE_CORRECTED: ${review.priceAmd} → ${corrected}`)
-      await tx.query(
-        `UPDATE "OrderPriceReview" SET "status" = 'CORRECTED', "correctedPriceAmd" = $2::int, "resolvedAt" = now(), "resolvedByUserId" = $3::int, "note" = $4 WHERE "id" = $1::int`,
-        [reviewId, corrected, adminUserId, input.note ?? null],
-      )
-      await recordEvent(tx, orderId, 'PRICE_CORRECTED', admin, { reviewId, fromAmd: review.priceAmd, toAmd: corrected })
-      await pushToDriver(tx, await lockOrder(tx, orderId), driverId, 'PRICE_CORRECTED')
-    }
-    await tx.query(
-      `UPDATE "OrderAlert" SET "acknowledgedAt" = now(), "acknowledgedBy" = $2::int WHERE "dedupeKey" = $1 AND "acknowledgedAt" IS NULL`,
-      [`price-review:${reviewId}`, adminUserId],
-    )
-    // A referred order completed while its price was under review waited for this (2026-11-17)
-    await creditReferrer(tx, orderId, assignmentId)
-    const updated = await lockOrder(tx, orderId)
-    await notifyOrderChanged(tx, updated, 'PRICE_REVIEW_RESOLVED', [driverId])
-    return updated
-  }
-
-  /** Operator: minimum prices waiting for a call, oldest first */
-  async pendingPriceReviews(limit = 100) {
-    const rows = await this.db.query<Record<string, unknown>>(
-      `SELECT r."id", r."orderId", o."number", r."driverId", t."driverName", t."phone" AS "driverPhone",
-              o."customerPhone", o."customerName", o."pickupAddress", o."destinationAddress", o."routeMeters",
-              r."priceAmd", r."createdAt"
-         FROM "OrderPriceReview" r
-         JOIN "DispatchOrder" o ON o."id" = r."orderId"
-         JOIN "FleetDriverProfile" t ON t."id" = r."driverId"
-        WHERE r."status" = 'PENDING'
-        ORDER BY r."createdAt"
-        LIMIT $1::int`,
-      [Math.min(Math.max(limit, 1), 200)],
-    )
-    return rows.map((r) => ({
-      id: toNumber(r.id),
-      orderId: toNumber(r.orderId),
-      orderNumber: String(r.number),
-      driver: { id: toNumber(r.driverId), name: r.driverName === null ? null : String(r.driverName), phone: r.driverPhone === null ? null : String(r.driverPhone) },
-      customer: { phone: String(r.customerPhone), name: r.customerName === null ? null : String(r.customerName) },
-      pickupAddress: String(r.pickupAddress),
-      destinationAddress: r.destinationAddress === null ? null : String(r.destinationAddress),
-      routeMeters: r.routeMeters === null ? null : toNumber(r.routeMeters),
-      priceAmd: toNumber(r.priceAmd),
-      createdAt: toDate(r.createdAt).toISOString(),
-    }))
   }
 
   /** Payment is its own fact. Completing an order never sets it. */
@@ -783,7 +681,6 @@ export class OrdersRepository {
     if (refund && order.activeAssignmentId !== null) {
       await refundOrderFee(tx, order.activeAssignmentId, `RELEASED: ${input.reason}`)
     }
-    if (order.activeAssignmentId !== null) await voidPriceReview(tx, order.activeAssignmentId, adminUserId, input.reason)
     const releasedDriverId = await endActiveAssignment(tx, order, `RELEASED: ${input.reason}`, adminUserId)
     await resolveOpenRequest(tx, orderId, adminUserId, input.resolution)
     const p = new Params()
@@ -1000,40 +897,6 @@ export class OrdersRepository {
   }
 }
 
-/** A minimum price the driver entered, waiting for an operator's call; the alert puts it on the console */
-async function openPriceReview(tx: Sql, input: { orderId: number; assignmentId: number; driverId: number; priceAmd: number }): Promise<number> {
-  const existing = await pendingPriceReview(tx, input.orderId)
-  if (existing !== null) return existing
-  const [row] = await tx.query<{ id: number }>(
-    `INSERT INTO "OrderPriceReview" ("orderId", "assignmentId", "driverId", "priceAmd") VALUES ($1::int, $2::int, $3::int, $4::int) RETURNING "id"`,
-    [input.orderId, input.assignmentId, input.driverId, input.priceAmd],
-  )
-  const id = toNumber(row.id)
-  await raiseAlert(tx, input.orderId, 'PRICE_REVIEW', `price-review:${id}`, { reviewId: id, priceAmd: input.priceAmd, driverId: input.driverId })
-  return id
-}
-
-/**
- * The driver who entered a minimum price left the order (2026-11-17): his
- * review is void, and its alert with it. Left PENDING it blocked the next
- * driver's minimum price (one pending review per order) and a CORRECT would
- * write a price onto another driver's negotiation. Not for a cancel or a
- * completion — the order keeps that driver's price, so the call still matters.
- */
-async function voidPriceReview(tx: Sql, assignmentId: number, adminUserId: number | null, reason: string): Promise<void> {
-  const rows = await tx.query<{ id: number }>(
-    `UPDATE "OrderPriceReview" SET "status" = 'VOID', "resolvedAt" = now(), "resolvedByUserId" = $2::int, "note" = $3
-      WHERE "assignmentId" = $1::int AND "status" = 'PENDING' RETURNING "id"`,
-    [assignmentId, adminUserId, `ASSIGNMENT_RELEASED: ${reason}`],
-  )
-  for (const row of rows) {
-    await tx.query(`UPDATE "OrderAlert" SET "acknowledgedAt" = now(), "acknowledgedBy" = $2::int WHERE "dedupeKey" = $1 AND "acknowledgedAt" IS NULL`, [
-      `price-review:${toNumber(row.id)}`,
-      adminUserId,
-    ])
-  }
-}
-
 /** A referrer must be a real, not-deleted app driver (2026-11-17) */
 async function assertReferrer(tx: Sql, driverId: number): Promise<void> {
   const rows = await tx.query(`SELECT 1 FROM "FleetDriver" WHERE "id" = $1::int AND "status" <> 'DELETED'`, [driverId])
@@ -1049,23 +912,17 @@ async function assertReferrer(tx: Sql, driverId: number): Promise<void> {
  *   refunds). While billing is off nothing was paid, so it is the fee the
  *   schedule would have charged for the final price — the referrer is paid the
  *   same either way (product decision).
- * - Waits while a minimum-price review is open (the fee may still change);
- *   resolvePriceReview calls this again.
  * - Nothing when the order is not COMPLETED, the referrer did the job himself,
  *   or the share rounds to 0 (a free order). Every outcome is in the timeline.
  * - Exactly once: checked here, and a unique index on the credit line.
  */
-export async function creditReferrer(tx: Sql, orderId: number, assignmentId: number): Promise<'credited' | 'waiting' | 'skipped'> {
+export async function creditReferrer(tx: Sql, orderId: number, assignmentId: number): Promise<'credited' | 'skipped'> {
   const order = await lockOrder(tx, orderId)
   if (order.referrerDriverId === null || order.status !== 'COMPLETED') return 'skipped'
   const referrerId = order.referrerDriverId
   const already = await tx.query(`SELECT 1 FROM "WalletEntry" WHERE "orderId" = $1::int AND "kind" = 'REFERRAL_CREDIT'`, [orderId])
   if (already.length > 0) return 'skipped'
   const system: ActorRef = { type: 'SYSTEM', id: null }
-  if (await pendingPriceReview(tx, orderId)) {
-    await recordEvent(tx, orderId, 'REFERRAL_WAITING', system, { referrerDriverId: referrerId, why: 'PRICE_REVIEW' })
-    return 'waiting'
-  }
   const [assignment] = await tx.query<{ driverId: number }>(`SELECT "driverId" FROM "OrderAssignment" WHERE "id" = $1::int`, [assignmentId])
   if (assignment && toNumber(assignment.driverId) === referrerId) {
     await recordEvent(tx, orderId, 'REFERRAL_SKIPPED', system, { referrerDriverId: referrerId, why: 'REFERRER_DID_THE_JOB' })
@@ -1101,9 +958,4 @@ export async function creditReferrer(tx: Sql, orderId: number, assignmentId: num
     maxAttempts: 3,
   })
   return 'credited'
-}
-
-async function pendingPriceReview(tx: Sql, orderId: number): Promise<number | null> {
-  const [row] = await tx.query<{ id: number }>(`SELECT "id" FROM "OrderPriceReview" WHERE "orderId" = $1::int AND "status" = 'PENDING'`, [orderId])
-  return row ? toNumber(row.id) : null
 }

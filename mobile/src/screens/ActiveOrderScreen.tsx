@@ -102,7 +102,6 @@ export function ActiveOrderScreen({
         <Card>
           <Text style={{ color: colors.text, fontWeight: '600' }}>{t('order.priceTitle')}</Text>
           <Note tone={plan.priceBlocksTransport ? 'danger' : 'muted'}>{plan.priceBlocksTransport ? t('order.priceRequiredForTransport') : t('order.priceHint')}</Note>
-          <Note>{t('order.priceReviewNote')}</Note>
           <TextInput
             value={priceText}
             onChangeText={setPriceText}

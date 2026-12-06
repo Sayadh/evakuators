@@ -14,7 +14,7 @@ import { formatClockTime, formatDateLong } from '~/utils/formatters'
 import { formatPrice } from '~/utils/formatPrice'
 import { api, ApiError } from '../api/client'
 import type { WalletEntry, WalletResponse } from '../api/types'
-import { bonusFor, ENTRY_ICON, feeBands, feeExamples, ordersCovered, parseTopupAmount, topupPresets } from '../domain/wallet'
+import { bonusFor, ENTRY_ICON, feeExamples, ordersCovered, parseTopupAmount, topupPresets } from '../domain/wallet'
 import { useLanguage, useT } from '../i18n'
 import { useNav } from '../navigation/Navigator'
 import { useApp } from '../state/AppState'
@@ -216,13 +216,7 @@ export function WalletScreen() {
 
       <Section title={t('wallet.howTitle')}>
         <Card>
-          {feeBands(wallet.fees).map((band) => (
-            <Row
-              key={band.fromAmd}
-              label={band.fromAmd === 0 ? t('wallet.bandUpTo', { to: formatPrice(band.toAmd) }) : `${formatPrice(band.fromAmd)} – ${formatPrice(band.toAmd)}`}
-              value={band.feeAmd === 0 ? t('wallet.free') : formatPrice(band.feeAmd)}
-            />
-          ))}
+          <Row label={t('wallet.bandUpTo', { to: formatPrice(wallet.fees.baseMaxPriceAmd) })} value={formatPrice(wallet.fees.baseAmd)} />
           <Row
             label={t('wallet.bandFrom', { from: formatPrice(wallet.fees.baseMaxPriceAmd + 1) })}
             value={wallet.fees.maxAmd > 0 ? t('wallet.percentCapped', { percent: String(wallet.fees.percent), max: formatPrice(wallet.fees.maxAmd) }) : `${wallet.fees.percent}%`}
@@ -235,10 +229,8 @@ export function WalletScreen() {
           </Note>
           <Note>• {t('wallet.ruleAccept')}</Note>
           <Note>• {t('wallet.ruleNegotiated', { fee: formatPrice(wallet.fees.baseAmd) })}</Note>
-          {wallet.fees.freeMaxPriceAmd ? <Note>• {t('wallet.ruleFree', { price: formatPrice(wallet.fees.freeMaxPriceAmd), fee: formatPrice(wallet.fees.baseAmd) })}</Note> : null}
           <Note>• {t('wallet.ruleRefund')}</Note>
           <Note>• {t('wallet.ruleLow')}</Note>
-          <Note>• {t('wallet.ruleReview')}</Note>
           <Note>• {t('wallet.ruleArrived')}</Note>
         </Card>
       </Section>

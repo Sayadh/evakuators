@@ -12,7 +12,7 @@ import {
 import { capabilityMismatches, unconfirmedRequirements } from '../src/live-dispatch/orders/domain/requirements'
 import { missedOutcome, missedReason } from '../src/live-dispatch/orders/domain/missed'
 import { DispatchError } from '../src/live-dispatch/platform/errors'
-import { freePriceAllowed, orderFeeAmd, feeRulesOf, requiredBalanceFor, topupBonusAmd, validTopupAmount } from '../src/live-dispatch/wallet/domain/fees'
+import { orderFeeAmd, feeRulesOf, requiredBalanceFor, topupBonusAmd, validTopupAmount } from '../src/live-dispatch/wallet/domain/fees'
 import { DEFAULT_DISPATCH_SETTINGS, resolveSettings, validateSetting } from '../src/live-dispatch/platform/settings'
 import { isoSecondsAgo, settings, YEREVAN } from './helpers'
 
@@ -384,9 +384,12 @@ describe('driver wallet fees — the shared commission rule', () => {
     assert.equal(requiredBalanceFor({ pricingMode: 'NEGOTIATION_REQUIRED', quotedPriceAmd: 40000, agreedPriceAmd: null }, on), 1000)
     assert.equal(requiredBalanceFor({ pricingMode: 'NEGOTIATION_REQUIRED', quotedPriceAmd: null, agreedPriceAmd: 30000 }, on), 2400)
     assert.equal(requiredBalanceFor({ pricingMode: 'FIXED', quotedPriceAmd: 25000, agreedPriceAmd: null }, DEFAULT_DISPATCH_SETTINGS), null)
-    // with a free band configured, an order inside it needs no balance at all
-    const free = { ...on, walletFeeFreeMaxPriceAmd: 5000 }
-    assert.equal(requiredBalanceFor({ pricingMode: 'FIXED', quotedPriceAmd: 5000, agreedPriceAmd: null }, free), null)
+    // there is no free band: the minimum price pays the base fee like any other
+    assert.equal(requiredBalanceFor({ pricingMode: 'FIXED', quotedPriceAmd: 5000, agreedPriceAmd: null }, on), 1000)
+    // …but a line accepted under the schedule that had one keeps it
+    const old = { ...feeRulesOf(on), walletFeeFreeMaxPriceAmd: 5000 }
+    assert.equal(orderFeeAmd(5000, old), 0)
+    assert.equal(orderFeeAmd(5001, old), 1000)
   })
   it('top-up amounts: whole drams within the configured bounds', () => {
     assert.equal(validTopupAmount(5000, DEFAULT_DISPATCH_SETTINGS), true)
@@ -398,7 +401,7 @@ describe('driver wallet fees — the shared commission rule', () => {
   })
 })
 
-describe('driver wallet — bonus and the minimum-price distance rule (2026-11-12)', () => {
+describe('driver wallet — top-up bonus (2026-11-12)', () => {
   it('bonus: the highest threshold reached decides the percent; off → none', () => {
     const s = { walletTopupBonusEnabled: 1, walletTopupBonusThresholdsAmd: [20000, 50000], walletTopupBonusPercents: [5, 10] }
     assert.equal(topupBonusAmd(19999, s), 0)
@@ -406,13 +409,5 @@ describe('driver wallet — bonus and the minimum-price distance rule (2026-11-1
     assert.equal(topupBonusAmd(49999, s), 2499)
     assert.equal(topupBonusAmd(50000, s), 5000)
     assert.equal(topupBonusAmd(50000, { ...s, walletTopupBonusEnabled: 0 }), 0)
-  })
-  it('the minimum price is refused for a trip longer than 5 km; unknown distance → allowed (the review catches it)', () => {
-    const s = { walletFreeMaxRouteMeters: 5000 }
-    assert.equal(freePriceAllowed(4999, s), true)
-    assert.equal(freePriceAllowed(5000, s), true)
-    assert.equal(freePriceAllowed(5001, s), false)
-    assert.equal(freePriceAllowed(null, s), true)
-    assert.equal(freePriceAllowed(50_000, { walletFreeMaxRouteMeters: 0 }), true)
   })
 })

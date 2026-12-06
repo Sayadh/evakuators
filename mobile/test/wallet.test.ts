@@ -1,24 +1,19 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { bonusFor, feeBands, feeExamples, feeFor, ordersCovered, parseTopupAmount, topupPresets } from '../src/domain/wallet'
+import { bonusFor, feeExamples, feeFor, ordersCovered, parseTopupAmount, topupPresets } from '../src/domain/wallet'
 
-const fees = { freeMaxPriceAmd: 5000, baseAmd: 1000, baseMaxPriceAmd: 15000, percent: 7, roundAmd: 100, maxAmd: 6000 }
+const fees = { baseAmd: 1000, baseMaxPriceAmd: 15000, percent: 7, roundAmd: 100, maxAmd: 6000 }
 
 describe('wallet (app side)', () => {
   it('the same fee rule as the server', () => {
     assert.equal(feeFor(null, fees), 1000, 'no price yet: the provisional base fee')
-    assert.equal(feeFor(5000, fees), 0, 'the minimum order is free')
-    assert.equal(feeFor(5001, fees), 1000)
+    assert.equal(feeFor(5000, fees), 1000, 'the minimum order pays the base fee too')
     assert.equal(feeFor(15000, fees), 1000)
     assert.equal(feeFor(15001, fees), 1100)
     assert.equal(feeFor(25000, fees), 1800)
     assert.equal(feeFor(200000, fees), 6000, 'capped')
   })
-  it('the schedule as readable bands and examples', () => {
-    assert.deepEqual(feeBands(fees), [
-      { fromAmd: 0, toAmd: 5000, feeAmd: 0 },
-      { fromAmd: 5001, toAmd: 15000, feeAmd: 1000 },
-    ])
+  it('worked examples above the base band', () => {
     assert.deepEqual(feeExamples(fees), [
       { priceAmd: 20000, feeAmd: 1400 },
       { priceAmd: 30000, feeAmd: 2100 },

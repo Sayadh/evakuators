@@ -35,6 +35,7 @@ import { dismissNoInternetNotification, showNoInternetNotification } from '../pu
 import { onNetFailure, onNetSuccess, type NetAlertState } from './netAlert'
 import type { TrackingPolicyDto } from '../api/types'
 import { addFixes, nextChunk, removeSent, type Fix } from './buffer'
+import { isTaskGone } from './taskErrors'
 import { DEFAULT_POLICY, fixIsDue, jittered, keepFix, needsRestart, osIntervalSeconds, serviceClass, shouldTrack, type ServiceClass, type TrackingPolicy } from './policy'
 
 export const LOCATION_TASK = 'evakuators-location'
@@ -398,7 +399,10 @@ export async function wakeFromPush(): Promise<void> {
 
 export async function stopTracking(): Promise<void> {
   if (await Location.hasStartedLocationUpdatesAsync(LOCATION_TASK).catch(() => false)) {
-    await Location.stopLocationUpdatesAsync(LOCATION_TASK)
+    // Reported started but no longer registered (an app update, a force stop): nothing left to stop
+    await Location.stopLocationUpdatesAsync(LOCATION_TASK).catch((error: unknown) => {
+      if (!isTaskGone(error)) throw error
+    })
   }
   applied = null
 }

@@ -231,13 +231,20 @@ const setPayment = () => run('payment', (k, v) => opsDispatchRepository.action(o
 const cancelReason = ref<CancelReason>('CUSTOMER_DECLINED')
 const cancelComment = ref('')
 /**
- * Driver wallet: before arrival the fee always goes back. After arrival only
- * if the operator called and confirmed the driver came for nothing.
+ * Driver wallet: before arrival the fee always goes back. After arrival it goes
+ * back unless the operator says the driver did part of the job.
  */
-const cancelRefund = ref(false)
+const cancelRefund = ref(true)
 const arrived = computed(() => !!order.value?.timestamps.arrivedAt)
+/** What the attached driver has paid for this order, if anything — what a cancel decides about */
+const cancelFee = computed(() => {
+  const fee = detail.value?.wallet?.netFeeAmd ?? 0
+  return fee > 0 && lastAssignment.value?.active ? { amountAmd: fee, driver: lastAssignment.value.name ?? 'Վարորդ' } : null
+})
 const cancel = async () => {
-  if (!(await confirmDialog({ message: 'Չեղարկե՞լ պատվերը։ Վարորդը (եթե կա) կստանա ծանուցում։', confirmLabel: 'Չեղարկել պատվերը', cancelLabel: 'Ոչ', danger: true }))) return
+  const fee = cancelFee.value
+  const feeLine = !fee ? '' : !arrived.value || cancelRefund.value ? ` ${formatPrice(fee.amountAmd)} միջնորդավճարը կվերադարձվի վարորդին։` : ` ${formatPrice(fee.amountAmd)} միջնորդավճարը կմնա։`
+  if (!(await confirmDialog({ message: `Չեղարկե՞լ պատվերը։ Վարորդը (եթե կա) կստանա ծանուցում։${feeLine}`, confirmLabel: 'Չեղարկել պատվերը', cancelLabel: 'Ոչ', danger: true }))) return
   return run(
     'cancel',
     (k, v) =>
@@ -595,18 +602,40 @@ useSeoMetaData({ title: `Պատվեր #${orderId}`, description: 'Պատվերի
             <AppButton size="sm" variant="outline" :disabled="busy" @click="setPayment">Պահել</AppButton>
           </div>
 
-          <div v-if="!['COMPLETED', 'CANCELLED'].includes(order.status)" id="order-cancel" class="box">
+          <div v-if="!['COMPLETED', 'CANCELLED'].includes(order.status)" id="order-cancel" class="box cancel">
+            <h3 class="cancel__title">Չեղարկել պատվերը</h3>
             <label>
-              Չեղարկման պատճառ
+              Պատճառը
               <select v-model="cancelReason">
                 <template v-for="(label, key) in CANCEL_REASON_LABEL" :key="key"><option v-if="!DRIVER_ONLY_CANCEL_REASONS.includes(key)" :value="key">{{ label }}</option></template>
               </select>
             </label>
             <label v-if="cancelReason === 'OTHER'">Մեկնաբանություն* <input v-model="cancelComment" /></label>
-            <label v-if="arrived && detail?.wallet?.entries.length" class="inline">
-              <input v-model="cancelRefund" type="checkbox" /> Վարորդը տեղ էր հասել․ վերադարձնել միջնորդավճարը (զանգել եմ և հաստատել)
-            </label>
-            <AppButton size="sm" variant="danger" :disabled="busy || (cancelReason === 'OTHER' && !cancelComment.trim())" @click="cancel">Չեղարկել պատվերը</AppButton>
+
+            <div v-if="cancelFee" class="cancel__fee">
+              <p class="cancel__fee-head">
+                Միջնորդավճար՝ <strong>{{ formatPrice(cancelFee.amountAmd) }}</strong> · {{ cancelFee.driver }}
+              </p>
+              <p v-if="!arrived" class="cancel__fee-auto">↩ Վարորդը դեռ տեղ չի հասել․ միջնորդավճարը <strong>ավտոմատ կվերադարձվի</strong> նրան։</p>
+              <div v-else class="cancel__choices" role="radiogroup" aria-label="Միջնորդավճարը">
+                <label class="cancel__choice" :class="{ 'cancel__choice--on': cancelRefund }">
+                  <input v-model="cancelRefund" type="radio" :value="true" name="cancel-refund" />
+                  <span>
+                    <strong>↩ Վերադարձնել {{ formatPrice(cancelFee.amountAmd) }}</strong>
+                    <small>Վարորդը տեղ էր հասել, բայց իզուր էր գնացել</small>
+                  </span>
+                </label>
+                <label class="cancel__choice" :class="{ 'cancel__choice--on': !cancelRefund }">
+                  <input v-model="cancelRefund" type="radio" :value="false" name="cancel-refund" />
+                  <span>
+                    <strong>Պահել միջնորդավճարը</strong>
+                    <small>Վարորդը կատարել է աշխատանքի մի մասը</small>
+                  </span>
+                </label>
+              </div>
+            </div>
+
+            <AppButton variant="danger" block :disabled="busy || (cancelReason === 'OTHER' && !cancelComment.trim())" @click="cancel">Չեղարկել պատվերը</AppButton>
           </div>
         </section>
       </div>
@@ -812,6 +841,56 @@ useSeoMetaData({ title: `Պատվեր #${orderId}`, description: 'Պատվերի
   }
   &--warn {
     background: var(--color-danger-bg);
+  }
+}
+.cancel {
+  &__title {
+    margin: 0;
+    font-size: 1rem;
+    color: var(--color-danger);
+  }
+  &__fee {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border-radius: var(--radius-sm);
+    background: var(--color-bg);
+  }
+  &__fee-head,
+  &__fee-auto {
+    margin: 0;
+  }
+  &__fee-auto {
+    color: var(--color-success);
+  }
+  &__choices {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: var(--space-2);
+  }
+  .cancel__choice {
+    display: flex;
+    gap: var(--space-2);
+    align-items: flex-start;
+    padding: var(--space-2) var(--space-3);
+    border: 2px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    cursor: pointer;
+    input {
+      margin-top: 3px;
+      padding: 0;
+    }
+    span {
+      display: grid;
+      gap: 2px;
+    }
+    small {
+      color: var(--color-text-secondary);
+    }
+    &--on {
+      border-color: var(--color-primary);
+    }
   }
 }
 .actions {

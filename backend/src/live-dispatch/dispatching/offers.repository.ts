@@ -808,6 +808,7 @@ export class OffersRepository {
       overrideReason: string | null
       expectedVersion: number
       route: { meters: number; seconds: number; computedAt: Date } | null
+      straightLineMeters: number | null
     },
     settings: DispatchSettings,
   ): Promise<{ offerId: string; expiresAt: string }> {
@@ -874,8 +875,8 @@ export class OffersRepository {
     try {
       inserted = await tx.query<Record<string, unknown>>(
         `INSERT INTO "OrderOffer" ("orderId", "attemptId", "driverId", "termsVersion", "expiresAt", "manual", "createdByUserId",
-            "roadMeters", "etaSeconds", "routeComputedAt")
-         VALUES ($1::int, $2::int, $3::int, $4::int, now() + make_interval(secs => $5::int), true, $6::int, $7::int, $8::int, $9::timestamptz)
+            "roadMeters", "etaSeconds", "routeComputedAt", "straightLineMeters")
+         VALUES ($1::int, $2::int, $3::int, $4::int, now() + make_interval(secs => $5::int), true, $6::int, $7::int, $8::int, $9::timestamptz, $10::int)
          RETURNING ${OFFER_COLUMNS}`,
         [
           order.id,
@@ -888,6 +889,7 @@ export class OffersRepository {
           input.route ? Math.round(input.route.meters) : null,
           input.route ? Math.round(input.route.seconds) : null,
           input.route?.computedAt ?? null,
+          input.straightLineMeters,
         ],
       )
     } catch (error) {

@@ -143,9 +143,16 @@ export class DispatchEngine {
       })),
       settings.etaTieSeconds,
     )
-    const failedRoutes = matrix.entries.filter((e) => !e.ok).length
-    if (failedRoutes > 0) {
-      this.log.warn('dispatch: routing partially failed', { orderId, failed: failedRoutes, of: found.length, provider: matrix.provider })
+    const failed = matrix.entries.flatMap((e) => (e.ok ? [] : [e.error]))
+    if (failed.length > 0) {
+      // The reasons tell a missing key or a spent quota (BUDGET_EXHAUSTED) from a road that does not exist (NO_ROUTE)
+      this.log.warn('dispatch: routing partially failed', {
+        orderId,
+        failed: failed.length,
+        of: found.length,
+        provider: matrix.provider,
+        reasons: [...new Set(failed)],
+      })
     }
     return this.offers.addCandidates(orderId, attemptId, stage, ranked, { provider: matrix.provider, computedAt: matrix.computedAt })
   }

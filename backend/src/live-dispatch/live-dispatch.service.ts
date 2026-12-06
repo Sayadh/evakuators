@@ -10,7 +10,7 @@
 import { randomUUID } from 'node:crypto'
 import { enqueue, enqueueRealtime } from './notify/outbox'
 import { availabilityOf } from './fleet/fleet.repository'
-import { trackingPolicy, type IncomingFix } from './fleet/domain/gps'
+import { haversineMeters, trackingPolicy, type IncomingFix } from './fleet/domain/gps'
 import { MANUAL_OVERRIDABLE } from './fleet/domain/availability'
 import { cancelSchema, createOrderSchema, driverRequestSchema, ratingSchema, updateOrderSchema } from './orders/domain/order-input'
 import { adminPreOrderView, bidSchema, createPreOrderSchema, orderBodyFromPreOrder } from './pre-orders/pre-orders'
@@ -883,7 +883,10 @@ export class LiveDispatchService {
     if (!order) throw new DispatchError('ORDER_NOT_FOUND')
     const state = await this.rt.fleet.driverState(body.driverId)
     let route: { meters: number; seconds: number; computedAt: Date } | null = null
+    let straightLineMeters: number | null = null
     if (state?.latitude != null && state.longitude != null && order.pickupLatitude !== null && order.pickupLongitude !== null) {
+      // Kept whatever the router says, so a failed route still shows the driver an honest «ուղիղ գծով» figure, not «—»
+      straightLineMeters = Math.round(haversineMeters(state.latitude, state.longitude, order.pickupLatitude, order.pickupLongitude))
       const matrix = await this.rt.routing.matrix([{ latitude: state.latitude, longitude: state.longitude }], {
         latitude: order.pickupLatitude,
         longitude: order.pickupLongitude,
@@ -897,7 +900,7 @@ export class LiveDispatchService {
         async () =>
           this.rt.offers.manualOffer(
             tx,
-            { orderId, driverId: body.driverId, adminUserId, overrideReason: body.overrideReason ?? null, expectedVersion: body.expectedVersion, route },
+            { orderId, driverId: body.driverId, adminUserId, overrideReason: body.overrideReason ?? null, expectedVersion: body.expectedVersion, route, straightLineMeters },
             settings,
           ),
         201,

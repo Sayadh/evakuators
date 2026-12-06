@@ -1,3 +1,5 @@
+import { orsBaseUrl } from '../routing/routing.constants'
+
 export interface AppConfig {
   port: number
   /**
@@ -158,12 +160,7 @@ export default (): AppConfig => ({
   privacyConsentIpSecret: process.env.PRIVACY_CONSENT_IP_SECRET || driverJwtSecret(),
   routeMatrix: {
     apiKey: process.env.ROUTE_MATRIX_API_KEY ?? '',
-    // Trailing slash stripped so the service can concatenate a path without
-    // producing a double slash — same treatment frontendUrl gets above.
-    baseUrl: (process.env.ROUTE_MATRIX_BASE_URL ?? 'https://api.openrouteservice.org').replace(
-      /\/$/,
-      '',
-    ),
+    baseUrl: orsBaseUrl(process.env.ROUTE_MATRIX_BASE_URL),
   },
   idram: {
     // Trimmed, because these are pasted by hand into an ecosystem.config.js or

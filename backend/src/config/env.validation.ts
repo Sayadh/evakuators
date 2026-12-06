@@ -80,7 +80,7 @@ const envSchema = z.object({
   // distances with no times shown — which is the same fallback a routing
   // outage produces, so it is a path that gets exercised either way.
   ROUTE_MATRIX_API_KEY: z.string().optional().default(''),
-  ROUTE_MATRIX_BASE_URL: z.string().optional().default('https://api.openrouteservice.org'),
+  ROUTE_MATRIX_BASE_URL: z.string().optional().default(''),
 
   // Idram merchant credentials. Optional for the same reason the route-matrix
   // key is: an environment without them is one that cannot take payments yet,

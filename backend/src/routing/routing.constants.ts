@@ -59,5 +59,22 @@ export function adminSearchDailyShare(env: NodeJS.ProcessEnv = process.env): num
   return Math.max(0, ROUTE_ORS_ADMIN_DAILY_SHARE - dispatchDailyShare(env))
 }
 
+/**
+ * Where OpenRouteService answers. The old host, api.openrouteservice.org, has
+ * returned 410 Gone since 2026-11-24; the same keys work on the new one.
+ */
+export const ORS_BASE_URL = 'https://api.heigit.org/openrouteservice'
+const RETIRED_ORS_BASE_URL = 'https://api.openrouteservice.org'
+
+/**
+ * The configured base URL, without a trailing slash. The retired host is read
+ * as the new one: it was the documented value, so servers have it written in
+ * their .env, and it can only ever answer 410.
+ */
+export function orsBaseUrl(configured: string | undefined): string {
+  const url = (configured || ORS_BASE_URL).replace(/\/+$/, '')
+  return url === RETIRED_ORS_BASE_URL ? ORS_BASE_URL : url
+}
+
 /** Timeout for the matrix call — past this the straight-line fallback is better than waiting */
 export const ROUTE_MATRIX_TIMEOUT_MS = 4000

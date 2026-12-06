@@ -323,3 +323,14 @@ describe('skipRouting — the answer a visitor gets past their daily allowance',
     expect(result.routed).toBe(true)
   })
 })
+
+describe('orsBaseUrl', () => {
+  it('uses the current host, reads the retired one as it, and keeps a self-hosted one', async () => {
+    const { orsBaseUrl, ORS_BASE_URL } = await import('../src/routing/routing.constants')
+    expect(ORS_BASE_URL).toBe('https://api.heigit.org/openrouteservice')
+    expect(orsBaseUrl(undefined)).toBe(ORS_BASE_URL)
+    expect(orsBaseUrl('')).toBe(ORS_BASE_URL)
+    expect(orsBaseUrl('https://api.openrouteservice.org/')).toBe(ORS_BASE_URL)
+    expect(orsBaseUrl('https://ors.example.am/')).toBe('https://ors.example.am')
+  })
+})

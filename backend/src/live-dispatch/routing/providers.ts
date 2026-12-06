@@ -2,6 +2,7 @@
  * Concrete routing providers. No SDKs — plain `fetch`, so nothing new is added
  * to package.json and the request each one makes is visible right here.
  */
+import { ORS_BASE_URL } from '../../routing/routing.constants'
 import { ProviderHttpError, type LatLng, type MatrixResult, type RouteEntry, type RoutingProvider } from './routing-provider'
 
 // ─── Google Routes API: computeRouteMatrix ──────────────────────────────────
@@ -102,7 +103,7 @@ export class OrsProvider implements RoutingProvider {
 
   constructor(
     private readonly apiKey: string,
-    private readonly baseUrl = 'https://api.openrouteservice.org',
+    private readonly baseUrl = ORS_BASE_URL,
     private readonly fetchImpl: typeof fetch = fetch,
   ) {}
 

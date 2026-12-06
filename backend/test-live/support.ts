@@ -24,6 +24,7 @@ export const TEST_CONFIG: LiveDispatchConfig = {
   googleRoutesApiKey: '',
   googleRoutingPreference: 'TRAFFIC_AWARE',
   orsApiKey: '',
+  orsBaseUrl: 'https://ors.test',
   routingTimeoutMs: 2000,
   routingRetries: 1,
   routingMaxConcurrent: 4,

@@ -27,7 +27,7 @@ import { SettingsRepository } from './platform/settings.repository'
 import type { SqlDatabase } from './platform/sql'
 import { createRoutingProvider, FakeRoutingProvider } from './routing/providers'
 import { GuardedRouting, type RoutingProvider } from './routing/routing-provider'
-import { dispatchDailyShare } from '../routing/routing.constants'
+import { dispatchDailyShare, orsBaseUrl } from '../routing/routing.constants'
 
 import { loadAlertForText, opsAlertText, TelegramOpsChannel, type OpsChannel } from './notify/ops-telegram'
 import { PreOrdersRepository } from './pre-orders/pre-orders'
@@ -39,6 +39,7 @@ export interface LiveDispatchConfig {
   googleRoutesApiKey: string
   googleRoutingPreference: 'TRAFFIC_UNAWARE' | 'TRAFFIC_AWARE' | 'TRAFFIC_AWARE_OPTIMAL'
   orsApiKey: string
+  orsBaseUrl: string
   routingTimeoutMs: number
   routingRetries: number
   routingMaxConcurrent: number
@@ -86,6 +87,7 @@ export function readLiveDispatchConfig(env: NodeJS.ProcessEnv): LiveDispatchConf
     googleRoutesApiKey: env.GOOGLE_ROUTES_API_KEY ?? '',
     googleRoutingPreference: (env.GOOGLE_ROUTING_PREFERENCE ?? 'TRAFFIC_AWARE') as LiveDispatchConfig['googleRoutingPreference'],
     orsApiKey: env.ROUTE_MATRIX_API_KEY ?? '',
+    orsBaseUrl: orsBaseUrl(env.ROUTE_MATRIX_BASE_URL),
     routingTimeoutMs: Number(env.DISPATCH_ROUTING_TIMEOUT_MS ?? 4000),
     routingRetries: Number(env.DISPATCH_ROUTING_RETRIES ?? 1),
     routingMaxConcurrent: Number(env.DISPATCH_ROUTING_MAX_CONCURRENT ?? 4),
@@ -168,6 +170,7 @@ export function createRuntime(
           googleApiKey: config.googleRoutesApiKey,
           googleRoutingPreference: config.googleRoutingPreference,
           orsApiKey: config.orsApiKey,
+          orsBaseUrl: config.orsBaseUrl,
         }))
   let budget = 20_000
   const routing = new GuardedRouting(provider, db, {

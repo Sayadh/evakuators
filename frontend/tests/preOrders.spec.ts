@@ -76,7 +76,7 @@ describe('pre-order form (shared OrderFormState)', () => {
 
   it('same address, precision and weight rules as an order', () => {
     expect(preOrderFormProblem({ ...filled(), pickupAddress: '' })).toMatch(/հասցեն/)
-    expect(preOrderFormProblem({ ...filled(), pickupCoords: '40.17, 44.51' })).toMatch(/հաստատվա/)
+    expect(preOrderFormProblem({ ...filled(), pickupCoords: '40.17, 44.51', pickupPrecision: '' })).toMatch(/հաստատվա/)
     expect(preOrderFormProblem({ ...filled(), weightKg: '50' })).toMatch(/Քաշը/)
   })
 

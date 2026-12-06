@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import type { OpsOrder } from '~/types/opsDispatch'
-import { buildOrderBody, orderEditBody, orderFormFromOrder, orderFormLocks } from '~/utils/orderForm'
+import { blankOrderForm, buildOrderBody, orderEditBody, orderFormFromOrder, orderFormLocks } from '~/utils/orderForm'
 
 function order(overrides: Partial<OpsOrder> = {}): OpsOrder {
   return {
@@ -75,6 +75,13 @@ describe('orderEditBody', () => {
 })
 
 describe('pickup precision (2026-11-17)', () => {
+  it('a new form starts as approximate, so coordinates alone are enough to send', () => {
+    const form = { ...blankOrderForm(), customerPhone: '091000001', pickupAddress: 'Kentron', pickupCoords: '40.173881, 44.518432' }
+    expect(form.pickupPrecision).toBe('APPROXIMATE')
+    const built = buildOrderBody(form)
+    expect(built.ok && built.body.pickup).toMatchObject({ latitude: 40.173881, precision: 'APPROXIMATE' })
+  })
+
   it('coordinates without «exact or approximate» are refused; the choice travels with the point', () => {
     const o = order()
     const form = { ...orderFormFromOrder(o), pickupPrecision: '' as const }

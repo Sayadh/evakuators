@@ -71,7 +71,8 @@ export function blankOrderForm(): OrderFormState {
     customerPhone: '',
     customerName: '',
     pickupCoords: '',
-    pickupPrecision: '',
+    // Approximate unless the operator confirms otherwise: claiming an exact point is the choice that must be made on purpose
+    pickupPrecision: 'APPROXIMATE',
     pickupAddress: '',
     destinationCoords: '',
     destinationAddress: '',

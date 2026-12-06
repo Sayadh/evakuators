@@ -8,7 +8,11 @@ import { formatPrice } from '~/utils/formatPrice'
 import { parseOrderAmount } from '~/utils/referralCommission'
 import { referralMessage } from '~/utils/referralMessage'
 
-const props = defineProps<{ referral: Referral }>()
+/**
+ * `focusTowTruckId`: the driver the page is looking at. His rows then read from
+ * his side — a job we gave him, or one he sent us — each in its own colour.
+ */
+const props = defineProps<{ referral: Referral; focusTowTruckId?: number | null }>()
 const emit = defineEmits<{ changed: [] }>()
 
 const editing = ref(props.referral.orderAmount === undefined)
@@ -17,6 +21,12 @@ const busy = ref(false)
 const error = ref('')
 
 const SOURCE_LABELS = { SITE: 'Կայքից', ADMIN: 'Ադմինից', DRIVER: 'Վարորդից' } as const
+
+const side = computed<'received' | 'sent' | null>(() => {
+  if (!props.focusTowTruckId) return null
+  if (props.referral.referrer?.towTruckId === props.focusTowTruckId) return 'sent'
+  return props.referral.towTruckId === props.focusTowTruckId ? 'received' : null
+})
 
 const parsedAmount = computed(() => parseOrderAmount(amount.value))
 const paid = computed(() => props.referral.commissionPaidAt !== undefined)
@@ -63,8 +73,19 @@ function setSharePaid(value: boolean): void {
 </script>
 
 <template>
-  <article class="referral-row" :class="{ 'referral-row--paid': settled }">
-    <div class="referral-row__who">
+  <article class="referral-row" :class="{ 'referral-row--paid': settled, [`referral-row--${side}`]: side }">
+    <p v-if="side === 'received'" class="referral-row__side">📥 Մենք ենք փոխանցել նրան</p>
+    <p v-else-if="side === 'sent'" class="referral-row__side">📤 Նա է ուղարկել մեզ</p>
+
+    <div v-if="side === 'sent' && referral.referrer" class="referral-row__who">
+      <strong>{{ referral.referrer.name }}</strong>
+      <a :href="getPhoneHref(referral.referrer.phone)">{{ formatLocalPhone(referral.referrer.phone) }}</a>
+      <span class="referral-row__referrer">
+        Կատարել է՝ <strong>{{ referral.driverName }}</strong>
+        <a :href="getPhoneHref(referral.driverPhone)">{{ formatLocalPhone(referral.driverPhone) }}</a>
+      </span>
+    </div>
+    <div v-else class="referral-row__who">
       <strong>{{ referral.driverName }}</strong>
       <a :href="getPhoneHref(referral.driverPhone)">{{ formatLocalPhone(referral.driverPhone) }}</a>
       <span v-if="referral.referrer" class="referral-row__referrer">
@@ -158,6 +179,34 @@ function setSharePaid(value: boolean): void {
 
   &--paid {
     border-left-color: var(--color-success);
+  }
+
+  &--received {
+    border-top-color: #9cc3ea;
+    border-right-color: #9cc3ea;
+    border-bottom-color: #9cc3ea;
+    background: #eef5fc;
+  }
+
+  &--sent {
+    border-top-color: #f0c27a;
+    border-right-color: #f0c27a;
+    border-bottom-color: #f0c27a;
+    background: #fff6e6;
+  }
+
+  &__side {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-weight: 700;
+  }
+
+  &--received &__side {
+    color: #1d5fa3;
+  }
+
+  &--sent &__side {
+    color: #a05f00;
   }
 
   @media (max-width: 900px) {

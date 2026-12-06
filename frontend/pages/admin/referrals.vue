@@ -98,6 +98,9 @@ async function load(): Promise<void> {
   }
 }
 
+/** The one driver the list is narrowed to — his rows are then drawn from his side */
+const focusTowTruckId = computed(() => (search.value.trim() && balances.value.length === 1 ? balances.value[0]!.towTruckId : null))
+
 /** A driver's card opens his jobs, both sides */
 function openDriver(balance: ReferralBalance): void {
   status.value = ''
@@ -182,7 +185,13 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
       <LoadingSkeleton v-if="loading && !result" variant="text" :count="4" />
       <EmptyState v-else-if="result && result.items.length === 0" title="Փոխանցված պատվեր չկա" icon="truck" />
       <div v-else-if="result" class="referrals-page__list" :class="{ 'referrals-page__list--stale': loading }">
-        <ReferralRow v-for="referral in result.items" :key="referral.id" :referral="referral" @changed="load" />
+        <ReferralRow
+          v-for="referral in result.items"
+          :key="referral.id"
+          :referral="referral"
+          :focus-tow-truck-id="focusTowTruckId"
+          @changed="load"
+        />
       </div>
     </template>
   </div>

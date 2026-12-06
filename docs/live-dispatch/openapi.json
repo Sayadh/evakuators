@@ -119,6 +119,7 @@
           "ORDER_CANCELLED",
           "ORDER_NOT_FOUND",
           "PRE_ORDER_NOT_FOUND",
+          "PRE_ORDER_DATE_PAST",
           "PRE_ORDER_CLOSED",
           "PRE_ORDER_NOTIFY_TOO_SOON",
           "ORDER_NOT_SEARCHING",

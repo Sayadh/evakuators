@@ -23,7 +23,6 @@
  * stay whatever their age. Orders made from them keep their own note.
  */
 import { z } from 'zod'
-import { armeniaDateKey } from '../../common/armenia-day'
 import { haversineMeters } from '../fleet/domain/gps'
 import { enqueue, enqueueRealtime } from '../notify/outbox'
 import { ARMENIAN_PHONE, destinationPoint, normaliseArmenianPhone, pickupPoint, skatesCount, triState } from '../orders/domain/order-input'
@@ -273,13 +272,7 @@ export class PreOrdersRepository {
   }
 
   /** Creates it, picks the recipients by what their trucks can do, queues their pushes. Returns the row and how many were told. */
-  async create(
-    tx: Sql,
-    input: CreatePreOrderInput,
-    adminUserId: number,
-    now = new Date(),
-  ): Promise<{ preOrder: PreOrderRow; recipients: number }> {
-    if (input.schedule.from < armeniaDateKey(now)) throw new DispatchError('PRE_ORDER_DATE_PAST')
+  async create(tx: Sql, input: CreatePreOrderInput, adminUserId: number): Promise<{ preOrder: PreOrderRow; recipients: number }> {
     const r = input.requirements
     const [row] = await tx.query<Record<string, unknown>>(
       `INSERT INTO "PreOrder" AS p ("createdByUserId", "pickupLatitude", "pickupLongitude", "pickupAddress", "pickupPrecision",

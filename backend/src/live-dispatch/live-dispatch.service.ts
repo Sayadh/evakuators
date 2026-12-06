@@ -7,6 +7,7 @@
  * and the stored response commit together; the same key with a different
  * body is refused; a retry gets the original business result.
  */
+import { armeniaDateKey } from '../common/armenia-day'
 import { randomUUID } from 'node:crypto'
 import { enqueue, enqueueRealtime } from './notify/outbox'
 import { availabilityOf } from './fleet/fleet.repository'
@@ -706,6 +707,7 @@ export class LiveDispatchService {
     // Refused while dispatch is off (2026-11-18): the worker idles then, so the pushes would sit in the outbox and fire days later
     if (!this.rt.config.enabled) throw new DispatchError('FEATURE_DISABLED')
     const input = parse(createPreOrderSchema, body)
+    if (input.schedule.from < armeniaDateKey(new Date())) throw new DispatchError('PRE_ORDER_DATE_PAST')
     return this.mutate(`admin:${adminUserId}:pre-order-create`, ctx, (tx) =>
       asResponse(
         tx,

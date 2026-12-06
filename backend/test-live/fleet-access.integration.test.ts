@@ -281,7 +281,7 @@ describe('app access: site drivers and app-only drivers (real Postgres)', { skip
     const { access: a, hasher } = access()
     const d = await eligibleDriver(h, offset(YEREVAN, 300, 0))
     const [{ phone }] = await h.db.pool.query<{ phone: string }>(
-      `UPDATE "TowTruck" SET "isActive" = false, "deactivationReason" = 'UNPAID', "passwordHash" = $2 WHERE "id" = $1::int RETURNING "phone"`,
+      `UPDATE "TowTruck" SET "isActive" = false, "passwordHash" = $2 WHERE "id" = $1::int RETURNING "phone"`,
       [d.towTruckId, await hasher.hash('site-pw-1')],
     )
     assert.equal((await a.authenticate(phone, 'site-pw-1')).driverId, d.driverId, 'the website deactivation does not block the app')

@@ -112,6 +112,13 @@ const sentenceEnd = computed(() => (locale.value === 'hy' ? '։' : '.'))
     justify-content: flex-start;
     gap: var(--space-3);
 
+    // In a column the desktop `flex: 1 1 260px` becomes a 260px HEIGHT: a mostly
+    // empty box that also became the page's Largest Contentful Paint
+    &__text {
+      flex: none;
+      font-size: 0.85rem;
+    }
+
     &__actions {
       :deep(.app-button) {
         flex: 1;

@@ -21,7 +21,7 @@ const navLinks = NAV_LINKS
   <header class="header">
     <div class="container header__inner">
       <NuxtLinkLocale to="/" class="header__logo" :aria-label="t('a11y.homeLink')">
-        <img src="/evakuators-logo-light-bg.svg" alt="Evakuators.am" class="header__logo-img">
+        <img src="/evakuators-logo-light-bg.svg" alt="Evakuators.am" class="header__logo-img" width="1335" height="637">
       </NuxtLinkLocale>
 
       <nav class="header__nav" :aria-label="t('a11y.mainNav')">

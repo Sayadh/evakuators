@@ -109,6 +109,11 @@ export default defineNuxtConfig({
     // No SEO cost: every page listed here is noindex and behind a login.
     '/dashboard': { ssr: false },
     '/payment/**': { ssr: false },
+
+    // The logo is on every page but its name carries no hash, so it cannot be
+    // `immutable` like /_nuxt/: a week, and a changed mark reaches everyone within it
+    '/evakuators-logo.svg': { headers: { 'cache-control': 'public, max-age=604800' } },
+    '/evakuators-logo-light-bg.svg': { headers: { 'cache-control': 'public, max-age=604800' } },
   },
 
   app: {

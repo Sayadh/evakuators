@@ -55,7 +55,7 @@ const cookieConsent = useCookieConsentStore()
       <div class="footer__grid">
         <div class="footer__about">
           <NuxtLinkLocale to="/" class="footer__logo">
-            <img src="/evakuators-logo.svg" alt="Evakuators.am" class="footer__logo-img">
+            <img src="/evakuators-logo.svg" alt="Evakuators.am" class="footer__logo-img" width="1335" height="637" loading="lazy">
           </NuxtLinkLocale>
           <p class="footer__description">{{ t('site.description') }}</p>
           <p class="footer__contacts">

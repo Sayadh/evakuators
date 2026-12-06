@@ -31,7 +31,11 @@ const side = computed<'received' | 'sent' | null>(() => {
 const parsedAmount = computed(() => parseOrderAmount(amount.value))
 const paid = computed(() => props.referral.commissionPaidAt !== undefined)
 const sharePaid = computed(() => props.referral.referrerSharePaidAt !== undefined)
-const settled = computed(() => paid.value && (props.referral.referrerShare === undefined || sharePaid.value))
+const settled = computed(() => {
+  if (side.value === 'sent') return sharePaid.value
+  if (side.value === 'received') return paid.value
+  return paid.value && (props.referral.referrerShare === undefined || sharePaid.value)
+})
 const quote = useCommissionQuote(parsedAmount)
 const rule = useCommissionRule()
 
@@ -127,12 +131,13 @@ function setSharePaid(value: boolean): void {
     </div>
 
     <div class="referral-row__paid">
-      <template v-if="paid">
+      <!-- Seen from one driver's side, only his own money is settled: the executor's commission, or the referrer's share -->
+      <template v-if="paid && side !== 'sent'">
         <span class="referral-row__paid-label">✓ Վճարված {{ formatDateNumeric(referral.commissionPaidAt!) }}</span>
         <button type="button" class="referral-row__link" :disabled="busy" @click="setPaid(false)">Չեղարկել</button>
       </template>
       <button
-        v-else-if="referral.commission !== undefined"
+        v-else-if="!paid && side !== 'sent' && referral.commission !== undefined"
         type="button"
         class="referral-row__btn referral-row__btn--pay"
         :disabled="busy"
@@ -140,7 +145,7 @@ function setSharePaid(value: boolean): void {
       >
         Նշել վճարված
       </button>
-      <template v-if="referral.referrerShare !== undefined">
+      <template v-if="referral.referrerShare !== undefined && side !== 'received'">
         <template v-if="sharePaid">
           <span class="referral-row__paid-label">✓ Բաժինը տրված {{ formatDateNumeric(referral.referrerSharePaidAt!) }}</span>
           <button type="button" class="referral-row__link" :disabled="busy" @click="setSharePaid(false)">Չեղարկել</button>

@@ -4,7 +4,7 @@ import { formatLocalPhone } from '~/utils/formatPhone'
 import { formatPrice } from '~/utils/formatPrice'
 
 /** One driver who hands us jobs: the jobs each way and who owes whom */
-const props = defineProps<{ balance: ReferralBalance }>()
+const props = defineProps<{ balance: ReferralBalance; selected?: boolean }>()
 defineEmits<{ open: [] }>()
 
 const verdict = computed(() => {
@@ -16,7 +16,7 @@ const verdict = computed(() => {
 </script>
 
 <template>
-  <button type="button" class="balance" @click="$emit('open')">
+  <button type="button" class="balance" :class="{ 'balance--selected': selected }" :aria-pressed="selected" @click="$emit('open')">
     <span class="balance__who">
       <strong>{{ balance.name }}</strong>
       <span>{{ formatLocalPhone(balance.phone) }}</span>
@@ -49,6 +49,11 @@ const verdict = computed(() => {
   &:hover,
   &:focus-visible {
     border-color: var(--color-primary);
+  }
+
+  &--selected {
+    border: 2px solid var(--color-primary);
+    box-shadow: 0 0 0 3px rgba(20, 48, 79, 0.12);
   }
 
   &__who,

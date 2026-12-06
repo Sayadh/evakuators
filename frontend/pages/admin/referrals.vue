@@ -85,7 +85,7 @@ async function load(): Promise<void> {
   try {
     const [response, accounts] = await Promise.all([
       referralsRepository.list(currentQuery()),
-      referralsRepository.balances(search.value.trim() || undefined),
+      referralsRepository.balances(),
     ])
     if (current === requestId) {
       result.value = response
@@ -98,16 +98,27 @@ async function load(): Promise<void> {
   }
 }
 
-/** The one driver the list is narrowed to — his rows are then drawn from his side */
-const focusTowTruckId = computed(() => (search.value.trim() && balances.value.length === 1 ? balances.value[0]!.towTruckId : null))
+/** The driver picked from the cards — his rows are then drawn from his side */
+const selected = ref<ReferralBalance | null>(null)
+const focusTowTruckId = computed(() => selected.value?.towTruckId ?? null)
 
-/** A driver's card opens his jobs, both sides */
+/** A driver's card opens his jobs, both sides; pressing it again goes back to everyone */
 function openDriver(balance: ReferralBalance): void {
   status.value = ''
   source.value = ''
   role.value = ''
+  if (selected.value?.towTruckId === balance.towTruckId) {
+    selected.value = null
+    search.value = ''
+    return
+  }
+  selected.value = balance
   search.value = balance.phone
 }
+
+watch(search, (value) => {
+  if (selected.value && value.trim() !== selected.value.phone) selected.value = null
+})
 
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 watch(search, () => {
@@ -162,8 +173,14 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
 
       <section v-if="balances.length" class="referrals-page__balances">
         <h2>Վարորդներ, որոնք մեզ պատվեր են ուղարկում</h2>
-        <div class="referrals-page__balance-grid">
-          <ReferralBalanceCard v-for="b in balances" :key="b.towTruckId" :balance="b" @open="openDriver(b)" />
+        <div class="referrals-page__balance-strip">
+          <ReferralBalanceCard
+            v-for="b in balances"
+            :key="b.towTruckId"
+            :balance="b"
+            :selected="b.towTruckId === focusTowTruckId"
+            @open="openDriver(b)"
+          />
         </div>
       </section>
 
@@ -252,10 +269,17 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
     }
   }
 
-  &__balance-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  &__balance-strip {
+    display: flex;
     gap: var(--space-3);
+    overflow-x: auto;
+    padding-bottom: var(--space-2);
+    scroll-snap-type: x proximity;
+
+    > * {
+      flex: 0 0 260px;
+      scroll-snap-align: start;
+    }
   }
 
   &__filters {

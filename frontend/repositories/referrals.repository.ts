@@ -26,8 +26,8 @@ export const referralsRepository = {
   },
 
   /** Drivers who hand us jobs: jobs each way and the open balance */
-  balances(search?: string): Promise<ReferralBalance[]> {
-    return apiFetch<ReferralBalance[]>('/admin/referrals/balances', { query: search ? { search } : {}, headers: authHeader() })
+  balances(): Promise<ReferralBalance[]> {
+    return apiFetch<ReferralBalance[]>('/admin/referrals/balances', { headers: authHeader() })
   },
 
   /** The same filters as `list`, as an Excel-ready CSV with a total row */

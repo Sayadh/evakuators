@@ -132,15 +132,16 @@ export function HomeScreen() {
         </Banner>
       ) : null}
 
+      {/* Off is red, so a driver who stopped and forgot does not mistake the screen for a quiet shift */}
       {s.driver.blocked ? null : (
-      <View style={[styles.power, { backgroundColor: online ? colors.primary : colors.surface, borderColor: online ? colors.primary : colors.border }]}>
+      <View style={[styles.power, { backgroundColor: online ? colors.primary : colors.dangerSoft, borderColor: online ? colors.primary : colors.danger }]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-          <View style={[styles.powerIcon, { backgroundColor: online ? colors.success : colors.bg }]}>
-            <Icon name="power" size={26} color={online ? '#fff' : colors.muted} />
+          <View style={[styles.powerIcon, { backgroundColor: online ? colors.success : colors.danger }]}>
+            <Icon name="power" size={26} color="#fff" />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={[type.heading, { color: online ? '#fff' : colors.text }]}>{online ? t('home.onlineTitle') : t('home.offlineTitle')}</Text>
-            <Text style={[type.small, { color: online ? 'rgba(255,255,255,0.8)' : colors.textSecondary }]}>{online ? t('home.onlineHint') : t('home.offlineHint')}</Text>
+            <Text style={[type.heading, { color: online ? '#fff' : colors.danger }]}>{online ? t('home.onlineTitle') : t('home.offlineTitle')}</Text>
+            <Text style={[type.small, { color: online ? 'rgba(255,255,255,0.8)' : colors.text }]}>{online ? t('home.onlineHint') : t('home.offlineHint')}</Text>
           </View>
         </View>
         <Button

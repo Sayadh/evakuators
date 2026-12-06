@@ -191,6 +191,19 @@ export function formatDateKeyLong(dateKey: string, locale = 'hy'): string {
   return `${Number(day)} ${monthName(Number(month), locale)}`
 }
 
+/**
+ * A span of calendar-day keys: "10 դեկտեմբերի", "10–14 դեկտեմբերի",
+ * "30 դեկտեմբերի – 2 հունվարի". The year is left out — a planned job is
+ * weeks away, never a year. Shared with the driver app.
+ */
+export function formatDayRange(from: string, to: string, locale = 'hy'): string {
+  if (from === to) return formatDateKeyLong(from, locale)
+  const [, fromMonth, fromDay] = from.split('-')
+  const [, toMonth] = to.split('-')
+  if (fromMonth === toMonth) return `${Number(fromDay)}–${formatDateKeyLong(to, locale)}`
+  return `${formatDateKeyLong(from, locale)} – ${formatDateKeyLong(to, locale)}`
+}
+
 /** '2026-07-27' → "27.07" — compact chart axis label */
 export function formatDateKeyShort(dateKey: string): string {
   const [, month, day] = dateKey.split('-')

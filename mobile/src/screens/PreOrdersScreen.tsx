@@ -9,13 +9,13 @@
  */
 import { useEffect, useState } from 'react'
 import { Text, View } from 'react-native'
-import { formatClockTime, formatDateNumeric } from '~/utils/formatters'
+import { formatClockTime, formatDateNumeric, formatDayRange } from '~/utils/formatters'
 import { formatPrice } from '~/utils/formatPrice'
 import { ApiError } from '../api/client'
 import type { PreOrder } from '../api/types'
 import { parseAmd } from '../domain/orderSteps'
 import { requirementKeys, vehicleLine } from '../domain/preOrders'
-import { useT } from '../i18n'
+import { useLanguage, useT } from '../i18n'
 import { useNav } from '../navigation/Navigator'
 import { usePreOrders } from '../state/preOrders'
 import { Icon } from '../ui/Icon'
@@ -58,6 +58,7 @@ function when(iso: string): string {
 
 function PreOrderCard({ item }: { item: PreOrder }) {
   const t = useT()
+  const language = useLanguage()
   const pre = usePreOrders()
   const [editing, setEditing] = useState(false)
   const [price, setPrice] = useState(item.myBidAmd === null ? '' : String(item.myBidAmd))
@@ -108,6 +109,14 @@ function PreOrderCard({ item }: { item: PreOrder }) {
           {item.destination ? ` → ${item.destination.address}` : ''}
         </Text>
       </View>
+      {item.schedule ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Icon name="calendar" size={18} color={colors.primary} />
+          <Text style={[type.bodyStrong, { color: colors.text, flex: 1 }]}>
+            {t('preOrders.when', { days: formatDayRange(item.schedule.from, item.schedule.to, language) })}
+          </Text>
+        </View>
+      ) : null}
       {item.distanceMeters !== null ? (
         <Fact icon="navigation" text={`≈ ${(item.distanceMeters / 1000).toFixed(1)} ${t('common.km')} ${t('preOrders.toPickup')}`} />
       ) : null}

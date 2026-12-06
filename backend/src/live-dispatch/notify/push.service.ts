@@ -12,6 +12,7 @@
  * notification. Never the customer's phone or name. The descriptions are
  * capped in length (an operator may paste a long note there).
  */
+import { scheduleLabel } from '../pre-orders/pre-orders'
 import { toDate, toNullableNumber, toNumber } from '../platform/params'
 import type { SqlDatabase } from '../platform/sql'
 import type { PushSender } from './fcm'
@@ -314,8 +315,17 @@ export class PushService {
    * driver can decide from the lock screen whether to open it.
    */
   async sendPreOrderPush(preOrderId: number, driverId: number, reminder = false): Promise<'sent' | 'skipped' | 'retry'> {
-    const [row] = await this.db.query<{ pickupAddress: string; destinationAddress: string | null; vehicleWeightKg: number | null; status: string }>(
-      `SELECT "pickupAddress", "destinationAddress", "vehicleWeightKg", "status" FROM "PreOrder" WHERE "id" = $1::int`,
+    const [row] = await this.db.query<{
+      pickupAddress: string
+      destinationAddress: string | null
+      vehicleWeightKg: number | null
+      status: string
+      scheduledFrom: string | null
+      scheduledTo: string | null
+    }>(
+      `SELECT "pickupAddress", "destinationAddress", "vehicleWeightKg", "status",
+              "scheduledFrom"::text AS "scheduledFrom", "scheduledTo"::text AS "scheduledTo"
+         FROM "PreOrder" WHERE "id" = $1::int`,
       [preOrderId],
     )
     if (!row || row.status !== 'OPEN') return 'skipped'
@@ -323,7 +333,8 @@ export class PushService {
     if (tokens.length === 0) return 'skipped'
     const short = (s: string | null) => (s && s.length > 40 ? `${s.slice(0, 39)}…` : s)
     const weight = row.vehicleWeightKg ? ` · ${row.vehicleWeightKg} կգ` : ''
-    const body = `${short(row.pickupAddress)}${row.destinationAddress ? ` → ${short(row.destinationAddress)}` : ''}${weight}\nԵթե հարմար է, գրեք ձեր գինը`
+    const day = scheduleLabel(row.scheduledFrom, row.scheduledTo)
+    const body = `${day ? `📅 ${day} · ` : ''}${short(row.pickupAddress)}${row.destinationAddress ? ` → ${short(row.destinationAddress)}` : ''}${weight}\nԵթե հարմար է, գրեք ձեր գինը`
     let sent = false
     let retry = false
     for (const { token } of tokens) {

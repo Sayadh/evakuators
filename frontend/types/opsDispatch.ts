@@ -361,6 +361,8 @@ export interface OpsStats {
 export interface OpsPreOrder {
   id: number
   status: 'OPEN' | 'CLOSED'
+  /** The planned day(s), `YYYY-MM-DD`; null on an older pre-order */
+  schedule: { from: string; to: string } | null
   /** Prices still accepted: until the operator closes it (no deadline) */
   open: boolean
   createdAt: string

@@ -139,6 +139,7 @@ export const ERROR_LABEL: Record<string, string> = {
   FEATURE_DISABLED: 'Ավտոմատ բաշխումը դեռ միացված չէ (LIVE_DISPATCH_ENABLED)։',
   PRE_ORDER_NOT_FOUND: 'Նախապատվերը չի գտնվել։',
   PRE_ORDER_CLOSED: 'Նախապատվերն արդեն փակված է։',
+  PRE_ORDER_DATE_PAST: 'Պլանավորված օրը արդեն անցել է․ ընտրեք այսօր կամ ավելի ուշ։',
   PRE_ORDER_NOTIFY_TOO_SOON: 'Վարորդներին արդեն ծանուցել եք քիչ առաջ․ կրկին կարող եք 2 րոպեից։',
 }
 

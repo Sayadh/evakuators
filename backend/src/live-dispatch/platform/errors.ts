@@ -11,6 +11,7 @@ export const DISPATCH_ERRORS = {
   FEATURE_DISABLED: { status: 404, message: 'Գործառույթը միացված չէ' },
   ORDER_NOT_FOUND: { status: 404, message: 'Պատվերը չի գտնվել' },
   PRE_ORDER_NOT_FOUND: { status: 404, message: 'Նախապատվերը չի գտնվել' },
+  PRE_ORDER_DATE_PAST: { status: 400, message: 'Պլանավորված օրը արդեն անցել է․ ընտրեք այսօր կամ ավելի ուշ' },
   PRE_ORDER_CLOSED: { status: 409, message: 'Նախապատվերն արդեն փակված է, գին այլևս չի ընդունվում' },
   PRE_ORDER_NOTIFY_TOO_SOON: { status: 429, message: 'Վարորդներին արդեն ծանուցել եք քիչ առաջ․ սպասեք մի քանի րոպե' },
   OFFER_NOT_FOUND: { status: 404, message: 'Առաջարկը չի գտնվել' },

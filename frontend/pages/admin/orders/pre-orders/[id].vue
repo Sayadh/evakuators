@@ -14,7 +14,7 @@ import { vehicleTypeLabel } from '~/constants/vehicles'
 import { newIdempotencyKey, opsDispatchRepository } from '~/repositories/opsDispatch.repository'
 import type { OpsPreOrderBid, OpsPreOrderDetail } from '~/types/opsDispatch'
 import { formatDistance } from '~/utils/formatDistance'
-import { formatClockTime, formatDateNumeric } from '~/utils/formatters'
+import { formatClockTime, formatDateNumeric, formatDayRange } from '~/utils/formatters'
 import { formatPrice } from '~/utils/formatPrice'
 import { apiErrorText, ERROR_LABEL, OFFER_STATUS_LABEL, ORDER_STATUS_LABEL } from '~/utils/opsDispatchLabels'
 import { armenianPhone } from '~/utils/orderForm'
@@ -189,6 +189,10 @@ useSeoMetaData({ title: 'Նախապատվեր', description: 'Նախապատվե
 
       <section class="box">
         <dl>
+          <template v-if="pre.schedule">
+            <dt>Ե՞րբ</dt>
+            <dd><strong>{{ formatDayRange(pre.schedule.from, pre.schedule.to) }}</strong></dd>
+          </template>
           <dt>Որտեղից</dt>
           <dd>
             {{ pre.pickup.address }}

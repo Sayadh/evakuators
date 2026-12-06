@@ -7,13 +7,15 @@
  */
 import { computed, onMounted, reactive, ref } from 'vue'
 import OrderFormFields from '~/components/ops/OrderFormFields.vue'
+import PreOrderScheduleField from '~/components/ops/PreOrderScheduleField.vue'
 import { useOpsRealtime } from '~/composables/useOpsRealtime'
 import { newIdempotencyKey, opsDispatchRepository } from '~/repositories/opsDispatch.repository'
 import type { OpsPreOrderListItem } from '~/types/opsDispatch'
-import { formatClockTime, formatDateNumeric } from '~/utils/formatters'
+import { formatClockTime, formatDateNumeric, formatDayRange, yerevanDateKey } from '~/utils/formatters'
 import { formatPrice } from '~/utils/formatPrice'
 import { apiErrorText } from '~/utils/opsDispatchLabels'
 import { blankOrderForm, buildPreOrderBody } from '~/utils/orderForm'
+import { blankPreOrderSchedule } from '~/utils/preOrderSchedule'
 import { preOrderRequirementChips, preOrderStateLabel, preOrderVehicle } from '~/utils/preOrders'
 
 const status = ref<'OPEN' | 'CLOSED'>('OPEN')
@@ -24,6 +26,9 @@ const error = ref<string | null>(null)
 
 const showForm = ref(false)
 const form = reactive(blankOrderForm())
+const schedule = ref(blankPreOrderSchedule())
+/** Read when the form opens and on submit, so a form left open past midnight still judges by today */
+const today = ref(yerevanDateKey(new Date()))
 const triedSubmit = ref(false)
 const formError = ref<string | null>(null)
 const saving = ref(false)
@@ -46,7 +51,8 @@ async function load() {
 async function submit() {
   triedSubmit.value = true
   formError.value = null
-  const built = buildPreOrderBody(form)
+  today.value = yerevanDateKey(new Date())
+  const built = buildPreOrderBody(form, schedule.value, today.value)
   if (!built.ok) {
     formError.value = built.error
     return
@@ -57,6 +63,7 @@ async function submit() {
     const result = await opsDispatchRepository.createPreOrder(built.body, createKey)
     createKey = null
     Object.assign(form, blankOrderForm())
+    schedule.value = blankPreOrderSchedule()
     triedSubmit.value = false
     showForm.value = false
     createdNote.value =
@@ -112,6 +119,7 @@ useSeoMetaData({ title: 'Նախապատվերներ', description: 'Նախապա
     <p v-if="createdNote" class="pre-orders__ok" role="status">{{ createdNote }}</p>
 
     <form v-if="showForm" class="pre-orders__form" novalidate @submit.prevent="submit">
+      <PreOrderScheduleField v-model="schedule" :today="today" :tried-submit="triedSubmit" />
       <OrderFormFields v-model="form" variant="preOrder" :tried-submit="triedSubmit" />
       <p v-if="formError" class="pre-orders__error" role="alert">{{ formError }}</p>
       <div class="pre-orders__form-actions">
@@ -140,6 +148,7 @@ useSeoMetaData({ title: 'Նախապատվերներ', description: 'Նախապա
             <AppBadge :variant="preOrderStateLabel(item).tone">{{ preOrderStateLabel(item).text }}</AppBadge>
           </div>
           <div class="card__meta">
+            <span v-if="item.schedule" class="card__day">📅 {{ formatDayRange(item.schedule.from, item.schedule.to) }}</span>
             <span v-if="preOrderVehicle(item)">{{ preOrderVehicle(item) }}</span>
             <AppBadge v-for="chip in preOrderRequirementChips(item)" :key="chip">{{ chip }}</AppBadge>
           </div>
@@ -246,6 +255,10 @@ useSeoMetaData({ title: 'Նախապատվերներ', description: 'Նախապա
   gap: 6px 14px;
   font-size: 0.85rem;
   color: var(--color-text-secondary);
+}
+.card__day {
+  color: var(--color-text);
+  font-weight: 600;
 }
 .muted {
   color: var(--color-text-muted);

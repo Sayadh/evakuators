@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { blankOrderForm, buildPreOrderBody, preOrderFormProblem } from '~/utils/orderForm'
+import { formatDayRange } from '~/utils/formatters'
+import { blankOrderForm, buildPreOrderBody, preOrderFormProblem, type OrderFormState } from '~/utils/orderForm'
+import { preOrderScheduleBody, preOrderScheduleProblem, type PreOrderScheduleState } from '~/utils/preOrderSchedule'
 import { preOrderRequirementChips, preOrderStateLabel, preOrderVehicle } from '~/utils/preOrders'
 
 const filled = () => ({
@@ -13,9 +15,46 @@ const filled = () => ({
   wheelSkatesCount: '4' as const,
 })
 
+const TODAY = '2026-12-06'
+const DAY: PreOrderScheduleState = { span: 'day', from: '2026-12-10', to: '' }
+const build = (form: OrderFormState, schedule = DAY) => buildPreOrderBody(form, schedule, TODAY)
+
+describe('pre-order schedule', () => {
+  const problem = (state: Partial<PreOrderScheduleState>) => preOrderScheduleProblem({ ...DAY, ...state }, TODAY)
+
+  it('sends one day as a span of one, and a span as chosen', () => {
+    expect(preOrderScheduleBody({ span: 'day', from: '2026-12-10', to: '2026-12-20' })).toEqual({ from: '2026-12-10', to: '2026-12-10' })
+    expect(preOrderScheduleBody({ span: 'range', from: '2026-12-10', to: '2026-12-14' })).toEqual({ from: '2026-12-10', to: '2026-12-14' })
+  })
+
+  it('requires the day(s), never in the past, a span in order and at most 31 days', () => {
+    expect(problem({})).toBeNull()
+    expect(problem({ from: TODAY })).toBeNull()
+    expect(problem({ from: '' })).toMatch(/Ընտրեք օրը/)
+    expect(problem({ from: '2026-12-05' })).toMatch(/անցել/)
+    expect(problem({ span: 'range', to: '' })).toMatch(/վերջին օրը/)
+    expect(problem({ span: 'range', to: '2026-12-09' })).toMatch(/առաջինից առաջ/)
+    expect(problem({ span: 'range', to: '2027-01-09' })).toBeNull() // 31 days, counting both ends
+    expect(problem({ span: 'range', to: '2027-01-10' })).toMatch(/31 օր/)
+  })
+
+  it('the form refuses to build without a day', () => {
+    expect(build(filled(), { span: 'day', from: '', to: '' }).ok).toBe(false)
+    const built = build(filled())
+    expect(built.ok && built.body.schedule).toEqual({ from: '2026-12-10', to: '2026-12-10' })
+  })
+
+  it('reads as one day, a span inside a month, or across months', () => {
+    expect(formatDayRange('2026-12-10', '2026-12-10')).toBe('10 դեկտեմբերի')
+    expect(formatDayRange('2026-12-10', '2026-12-14')).toBe('10–14 դեկտեմբերի')
+    expect(formatDayRange('2026-12-30', '2027-01-02')).toBe('30 դեկտեմբերի – 2 հունվարի')
+    expect(formatDayRange('2026-12-10', '2026-12-14', 'ru')).toBe('10–14 декабря')
+  })
+})
+
 describe('pre-order form (shared OrderFormState)', () => {
   it('needs no phone, and never sends plate, price or referrer', () => {
-    const built = buildPreOrderBody({ ...filled(), plate: '01AA001', pricingMode: 'FIXED', quotedPriceAmd: '9000', referrerDriverId: 3 })
+    const built = build({ ...filled(), plate: '01AA001', pricingMode: 'FIXED', quotedPriceAmd: '9000', referrerDriverId: 3 })
     expect(built.ok).toBe(true)
     if (!built.ok) return
     expect(built.body).toMatchObject({
@@ -30,7 +69,7 @@ describe('pre-order form (shared OrderFormState)', () => {
   })
 
   it('normalises an optional phone and rejects a wrong one', () => {
-    const ok = buildPreOrderBody({ ...filled(), customerPhone: '091 00 00 01' })
+    const ok = build({ ...filled(), customerPhone: '091 00 00 01' })
     expect(ok.ok && ok.body.customerPhone).toBe('+37491000001')
     expect(preOrderFormProblem({ ...filled(), customerPhone: '12' })).toMatch(/հեռախոսը սխալ/)
   })
@@ -44,25 +83,25 @@ describe('pre-order form (shared OrderFormState)', () => {
   it('where it goes is required — the description, coordinates alone are not enough', () => {
     expect(preOrderFormProblem({ ...filled(), destinationAddress: '' })).toMatch(/ուր պետք է տանել/)
     expect(preOrderFormProblem({ ...filled(), destinationAddress: ' ', destinationCoords: '40.2, 44.6' })).toMatch(/ուր պետք է տանել/)
-    expect(buildPreOrderBody({ ...filled(), destinationAddress: '' }).ok).toBe(false)
-    expect(buildPreOrderBody({ ...filled(), pickupCoords: 'abc', pickupPrecision: 'EXACT' }).ok).toBe(false)
+    expect(build({ ...filled(), destinationAddress: '' }).ok).toBe(false)
+    expect(build({ ...filled(), pickupCoords: 'abc', pickupPrecision: 'EXACT' }).ok).toBe(false)
   })
 })
 
 describe('wheels that do not roll = wheel skates (2026-11-17)', () => {
   it('«Ոչ» asks for skates (strict) and keeps the optional count; anything else sends neither', () => {
-    const no = buildPreOrderBody({ ...filled(), wheelsRoll: false, wheelSkatesCount: '' })
+    const no = build({ ...filled(), wheelsRoll: false, wheelSkatesCount: '' })
     expect(no.ok && no.body.requirements).toMatchObject({ wheelsRoll: false, needsWheelSkates: true, wheelSkatesCount: null })
     for (const wheelsRoll of [true, null] as const) {
-      const built = buildPreOrderBody({ ...filled(), wheelsRoll, wheelSkatesCount: '4' })
+      const built = build({ ...filled(), wheelsRoll, wheelSkatesCount: '4' })
       expect(built.ok && built.body.requirements).toMatchObject({ wheelsRoll, needsWheelSkates: null, wheelSkatesCount: null })
     }
   })
 
   it('a locked gearbox asks for skates too, with the optional count', () => {
-    const built = buildPreOrderBody({ ...filled(), wheelsRoll: true, gearboxLocked: true, wheelSkatesCount: '2' })
+    const built = build({ ...filled(), wheelsRoll: true, gearboxLocked: true, wheelSkatesCount: '2' })
     expect(built.ok && built.body.requirements).toMatchObject({ gearboxLocked: true, needsWheelSkates: true, wheelSkatesCount: 2 })
-    const free = buildPreOrderBody({ ...filled(), wheelsRoll: true, gearboxLocked: false, wheelSkatesCount: '2' })
+    const free = build({ ...filled(), wheelsRoll: true, gearboxLocked: false, wheelSkatesCount: '2' })
     expect(free.ok && free.body.requirements).toMatchObject({ needsWheelSkates: null, wheelSkatesCount: null })
   })
 })

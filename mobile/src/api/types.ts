@@ -244,6 +244,8 @@ export interface PreOrder {
   /** Prices are still accepted — until the operator closes it (no deadline) */
   open: boolean
   createdAt: string
+  /** The planned day(s), `YYYY-MM-DD`; null on an older pre-order */
+  schedule: { from: string; to: string } | null
   pickup: { latitude: number | null; longitude: number | null; address: string; precision: 'EXACT' | 'APPROXIMATE' | null }
   /** Required since 2026-11-17; null only on an older pre-order */
   destination: { latitude: number | null; longitude: number | null; address: string } | null

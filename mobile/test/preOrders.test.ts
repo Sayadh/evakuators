@@ -9,6 +9,7 @@ function pre(id: number, overrides: Partial<PreOrder> = {}): PreOrder {
     id,
     open: true,
     createdAt: `2026-11-17T10:0${id}:00Z`,
+    schedule: null,
     pickup: { latitude: null, longitude: null, address: 'Վորտեքս', precision: null },
     destination: null,
     vehicle: { make: 'Toyota', model: null, weightKg: 1600 },

@@ -10,6 +10,7 @@ import { integrationSkip, offset, useTestDatabase, YEREVAN } from './helpers'
 import { ctx, drain, eligibleDriver, harness, orderRow, pendingOffer, type Harness } from './support'
 
 const BODY = {
+  schedule: { from: '2099-01-10', to: '2099-01-12' },
   pickup: { ...YEREVAN, address: 'Վորտեքս', precision: 'APPROXIMATE' },
   destination: { ...offset(YEREVAN, 8000, 0), address: 'Աբովյան' },
   vehicle: { make: 'Toyota', model: 'Camry', weightKg: 1600 },
@@ -49,6 +50,7 @@ describe('Pre-orders (real Postgres)', { skip: integrationSkip }, () => {
     const pushes = h.push.sent.filter((m) => m.data?.type === 'pre_order')
     assert.deepEqual(pushes.map((m) => m.token.match(/token-(\d+)-/)?.[1]).sort(), [String(ok.driverId), String(noSkates.driverId)].sort())
     assert.equal(pushes[0].title, 'Նոր նախապատվեր')
+    assert.match(pushes[0].body, /^📅 10\.01–12\.01 · /)
     assert.doesNotMatch(`${pushes[0].title} ${pushes[0].body}`, /37491000002/)
     assert.equal((await h.service.driverPreOrders(noSkates.driverId)).length, 1)
     const [seen] = await h.service.driverPreOrders(ok.driverId)
@@ -56,6 +58,7 @@ describe('Pre-orders (real Postgres)', { skip: integrationSkip }, () => {
     assert.equal(seen.open, true)
     assert.equal(seen.myBidAmd, null)
     assert.ok(seen.distanceMeters !== null && seen.distanceMeters > 400 && seen.distanceMeters < 600)
+    assert.deepEqual(seen.schedule, { from: '2099-01-10', to: '2099-01-12' })
     const json = JSON.stringify(seen)
     assert.doesNotMatch(json, /37491000002|Միայն ադմինի/)
   })
@@ -97,6 +100,11 @@ describe('Pre-orders (real Postgres)', { skip: integrationSkip }, () => {
     await assert.rejects(h.service.createPreOrder(h.adminId, noDestination, ctx({ d: 2 })), (e: DispatchError) => e.code === 'VALIDATION_FAILED')
     await assert.rejects(h.service.createPreOrder(h.adminId, { ...BODY, destination: null }, ctx({ d: 3 })), (e: DispatchError) => e.code === 'VALIDATION_FAILED')
     await assert.rejects(h.service.createPreOrder(h.adminId, { ...BODY, destination: { latitude: null, longitude: null, address: ' ' } }, ctx({ d: 4 })), (e: DispatchError) => e.code === 'VALIDATION_FAILED')
+    // The planned day is required, and never in the past
+    const { schedule: _s, ...noSchedule } = BODY
+    await assert.rejects(h.service.createPreOrder(h.adminId, noSchedule, ctx({ d: 5 })), (e: DispatchError) => e.code === 'VALIDATION_FAILED')
+    const past = { ...BODY, schedule: { from: '2020-01-01', to: '2020-01-01' } }
+    await assert.rejects(h.service.createPreOrder(h.adminId, past, ctx({ d: 6 })), (e: DispatchError) => e.code === 'PRE_ORDER_DATE_PAST')
     const { preOrder } = await create()
     await h.db.pool.query(`UPDATE "PreOrder" SET "createdAt" = now() - interval '10 days' WHERE "id" = $1::int`, [preOrder.id])
     await h.service.driverPreOrderBid(a.driverId, preOrder.id, { priceAmd: 9000 })

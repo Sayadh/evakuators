@@ -12,6 +12,7 @@
  */
 import type { OpsOrder, PickupPrecision, PricingMode } from '~/types/opsDispatch'
 import { formatCoordinates, parseCoordinates } from '~/utils/coordinates'
+import { preOrderScheduleBody, preOrderScheduleProblem, type PreOrderScheduleState } from '~/utils/preOrderSchedule'
 
 export type TriState = boolean | null
 export type SkatesCount = '' | '1' | '2' | '3' | '4'
@@ -225,8 +226,8 @@ export function preOrderFormProblem(form: OrderFormState): string | null {
 export const isPreOrderDestinationMissing = (form: OrderFormState) => form.destinationAddress.trim().length < 2
 
 /** No deadline (2026-11-17): a pre-order takes prices until the operator closes it */
-export function buildPreOrderBody(form: OrderFormState): OrderBodyResult {
-  const problem = preOrderFormProblem(form)
+export function buildPreOrderBody(form: OrderFormState, schedule: PreOrderScheduleState, today: string): OrderBodyResult {
+  const problem = preOrderScheduleProblem(schedule, today) ?? preOrderFormProblem(form)
   if (problem) return { ok: false, error: problem }
   // Same coordinate/description rules as an order: reuse the order body with a placeholder phone and pick the shared parts
   const built = buildOrderBody({ ...form, customerPhone: '+37400000000', pricingMode: 'NEGOTIATION_REQUIRED', quotedPriceAmd: '' })
@@ -235,6 +236,7 @@ export function buildPreOrderBody(form: OrderFormState): OrderBodyResult {
   return {
     ok: true,
     body: {
+      schedule: preOrderScheduleBody(schedule),
       pickup: b.pickup,
       destination: b.destination,
       vehicle: { make: b.vehicle.make, model: b.vehicle.model, weightKg: b.vehicle.weightKg },

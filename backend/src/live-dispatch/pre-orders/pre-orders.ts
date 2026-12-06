@@ -23,6 +23,7 @@
  * stay whatever their age. Orders made from them keep their own note.
  */
 import { z } from 'zod'
+import { armeniaDateKey } from '../../common/armenia-day'
 import { haversineMeters } from '../fleet/domain/gps'
 import { enqueue, enqueueRealtime } from '../notify/outbox'
 import { ARMENIAN_PHONE, destinationPoint, normaliseArmenianPhone, pickupPoint, skatesCount, triState } from '../orders/domain/order-input'
@@ -30,8 +31,29 @@ import { DispatchError } from '../platform/errors'
 import { toNullableNumber, toNumber } from '../platform/params'
 import type { Sql, SqlDatabase } from '../platform/sql'
 
+/** The longest planned window a pre-order may name */
+export const MAX_SCHEDULE_DAYS = 31
+
+const DAY_MS = 86_400_000
+const isoDay = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((day) => !Number.isNaN(Date.parse(`${day}T00:00:00Z`)) && new Date(`${day}T00:00:00Z`).toISOString().startsWith(day))
+
+const daysBetween = (from: string, to: string): number =>
+  Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS)
+
+/** One day (`from === to`) or a span of days, Armenian calendar days, at most MAX_SCHEDULE_DAYS long */
+export const scheduleSchema = z
+  .object({ from: isoDay, to: isoDay })
+  .strict()
+  .refine((s) => s.from <= s.to, { message: 'The last day is before the first' })
+  .refine((s) => daysBetween(s.from, s.to) < MAX_SCHEDULE_DAYS, { message: `At most ${MAX_SCHEDULE_DAYS} days` })
+
 export const createPreOrderSchema = z
   .object({
+    /** When the job is planned — what a driver checks his calendar against */
+    schedule: scheduleSchema,
     pickup: pickupPoint,
     /** Required (2026-11-17): a driver cannot price a job without knowing where it goes */
     destination: destinationPoint,
@@ -97,12 +119,16 @@ export interface PreOrderRow {
   notifiedDrivers: number
   notifiedAt: Date | null
   createdAt: Date
+  /** `YYYY-MM-DD`, Armenian calendar days; null on pre-orders older than the field */
+  scheduledFrom: string | null
+  scheduledTo: string | null
 }
 
 const COLUMNS = `p."id", p."status", p."pickupLatitude", p."pickupLongitude", p."pickupAddress", p."pickupPrecision",
   p."destinationLatitude", p."destinationLongitude", p."destinationAddress", p."vehicleMake", p."vehicleModel", p."vehicleWeightKg",
   p."wheelsRoll", p."steeringLocked", p."gearboxLocked", p."needsManipulator", p."needsWheelSkates", p."wheelSkatesCount",
-  p."comment", p."customerPhone", p."customerName", p."internalNote", p."closedAt", p."notifyRounds", p."notifiedDrivers", p."notifiedAt", p."createdAt"`
+  p."comment", p."customerPhone", p."customerName", p."internalNote", p."closedAt", p."notifyRounds", p."notifiedDrivers", p."notifiedAt", p."createdAt",
+  p."scheduledFrom"::text AS "scheduledFrom", p."scheduledTo"::text AS "scheduledTo"`
 
 const bool = (v: unknown) => (v === null || v === undefined ? null : Boolean(v))
 const str = (v: unknown) => (v === null || v === undefined ? null : String(v))
@@ -137,7 +163,16 @@ function mapRow(r: Record<string, unknown>): PreOrderRow {
     notifiedDrivers: toNumber(r.notifiedDrivers ?? 0),
     notifiedAt: date(r.notifiedAt),
     createdAt: new Date(r.createdAt as string),
+    scheduledFrom: str(r.scheduledFrom),
+    scheduledTo: str(r.scheduledTo),
   }
+}
+
+/** «06.12» or «06.12–09.12» — the push text; screens format it themselves */
+export function scheduleLabel(from: string | null, to: string | null): string | null {
+  if (!from || !to) return null
+  const short = (day: string) => `${day.slice(8, 10)}.${day.slice(5, 7)}`
+  return from === to ? short(from) : `${short(from)}–${short(to)}`
 }
 
 /** Prices are taken until the operator closes it */
@@ -151,6 +186,8 @@ export function driverPreOrderView(p: PreOrderRow, extra: { myBidAmd: number | n
     id: p.id,
     open: isOpen(p),
     createdAt: p.createdAt.toISOString(),
+    /** The planned day(s); null on an older pre-order */
+    schedule: p.scheduledFrom && p.scheduledTo ? { from: p.scheduledFrom, to: p.scheduledTo } : null,
     pickup: { latitude: p.pickupLatitude, longitude: p.pickupLongitude, address: p.pickupAddress, precision: p.pickupPrecision },
     destination:
       p.destinationAddress === null && p.destinationLatitude === null
@@ -219,7 +256,11 @@ export function orderBodyFromPreOrder(p: PreOrderRow, chosen: { priceAmd: number
     },
     pricing: { mode: 'FIXED', quotedPriceAmd: chosen.priceAmd },
     // Capped at 2 000 like the order's own note: the prefix must not push a long operator note over it
-    internalNote: [`Նախապատվեր #${p.id}-ից (վարորդի գինը՝ ${chosen.priceAmd} ֏)`, p.internalNote].filter(Boolean).join('\n').slice(0, 2000),
+    internalNote: [
+      `Նախապատվեր #${p.id}-ից (վարորդի գինը՝ ${chosen.priceAmd} ֏)`,
+      p.scheduledFrom ? `Պլանավորված օրը՝ ${scheduleLabel(p.scheduledFrom, p.scheduledTo)}` : null,
+      p.internalNote,
+    ].filter(Boolean).join('\n').slice(0, 2000),
   }
 }
 
@@ -232,16 +273,22 @@ export class PreOrdersRepository {
   }
 
   /** Creates it, picks the recipients by what their trucks can do, queues their pushes. Returns the row and how many were told. */
-  async create(tx: Sql, input: CreatePreOrderInput, adminUserId: number): Promise<{ preOrder: PreOrderRow; recipients: number }> {
+  async create(
+    tx: Sql,
+    input: CreatePreOrderInput,
+    adminUserId: number,
+    now = new Date(),
+  ): Promise<{ preOrder: PreOrderRow; recipients: number }> {
+    if (input.schedule.from < armeniaDateKey(now)) throw new DispatchError('PRE_ORDER_DATE_PAST')
     const r = input.requirements
     const [row] = await tx.query<Record<string, unknown>>(
       `INSERT INTO "PreOrder" AS p ("createdByUserId", "pickupLatitude", "pickupLongitude", "pickupAddress", "pickupPrecision",
           "destinationLatitude", "destinationLongitude", "destinationAddress", "vehicleMake", "vehicleModel", "vehicleWeightKg",
           "wheelsRoll", "steeringLocked", "gearboxLocked", "needsManipulator", "needsWheelSkates", "wheelSkatesCount",
-          "comment", "customerPhone", "customerName", "internalNote")
+          "comment", "customerPhone", "customerName", "internalNote", "scheduledFrom", "scheduledTo")
        VALUES ($1::int, $2::numeric, $3::numeric, $4, $5, $6::numeric, $7::numeric, $8, $9, $10, $11::int,
           $12::boolean, $13::boolean, $14::boolean, $15::boolean, $16::boolean, $17::smallint,
-          $18, $19, $20, $21)
+          $18, $19, $20, $21, $22::date, $23::date)
        RETURNING ${COLUMNS}`,
       [
         adminUserId,
@@ -265,6 +312,8 @@ export class PreOrdersRepository {
         input.customerPhone ?? null,
         input.customerName ?? null,
         input.internalNote ?? null,
+        input.schedule.from,
+        input.schedule.to,
       ],
     )
     const preOrder = mapRow(row)

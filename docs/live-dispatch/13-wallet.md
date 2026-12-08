@@ -135,8 +135,10 @@ to `NEEDS_ATTENTION / CUSTOMER_PENDING` with the driver free at once; every
 other reason redispatches automatically. The one exception is an order with no
 pickup coordinates: the assignment is kept for the operator, and the refund
 then follows the operator's release (before arrival → refunded).
-An operator's cancel is unchanged: refunded before arrival, after arrival only
-with «the driver came for nothing».
+An operator's cancel: refunded before arrival; after arrival the API refunds
+only with «the driver came for nothing», and the order page sends that by
+default — the operator picks «Պահել միջնորդավճարը» when the driver did part of
+the job.
 Tested in `test-live/wallet.integration.test.ts`.
 
 ### Referred orders — the referrer's share (2026-11-17)

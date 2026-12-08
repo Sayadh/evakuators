@@ -352,8 +352,7 @@ describe('ReferralsService.balances', () => {
       { towTruckId: 2, name: 'Գոռ', phone: '+37491000002', received: 0, sent: 4, owesUs: 0, weOwe: 3200 },
     ])
     const service = new ReferralsService({ driverBalances } as never, COMMISSION)
-    const result = await service.balances('  Գոռ ')
-    expect(driverBalances).toHaveBeenCalledWith('Գոռ')
+    const result = await service.balances()
     expect(result.map((r) => [r.name, r.net])).toEqual([
       ['Գոռ', -3200],
       ['Արամ', 1200],

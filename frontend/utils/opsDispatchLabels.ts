@@ -110,7 +110,6 @@ export const ALERT_LABEL: Record<string, string> = {
   DRIVER_CANCEL_REQUEST: 'Վարորդը խնդրում է չեղարկել',
   DRIVER_CANCELLED_REDISPATCHED: 'Վարորդը հրաժարվեց, պատվերն ավտոմատ փոխանցվեց այլ վարորդի',
   DRIVER_PROBLEM: 'Վարորդը խնդիր է հայտնել',
-  PRICE_REVIEW: 'Վարորդը գրել է նվազագույն գինը — զանգեք հաճախորդին',
   DRIVER_CANCEL_STALLED: 'Վարորդը 3 րոպե է բացել է չեղարկման էջը և չի ուղարկում — զանգեք վարորդին',
 }
 

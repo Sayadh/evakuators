@@ -124,8 +124,8 @@ export class ReferralsService {
   }
 
   /** Drivers who hand us jobs, the biggest open balance first */
-  async balances(search?: string): Promise<ReferralBalanceApi[]> {
-    const rows = await this.referralsRepository.driverBalances(search?.trim() || undefined)
+  async balances(): Promise<ReferralBalanceApi[]> {
+    const rows = await this.referralsRepository.driverBalances()
     return rows
       .map((row) => ({ ...row, net: row.owesUs - row.weOwe }))
       .sort((a, b) => Math.abs(b.net) - Math.abs(a.net) || a.name.localeCompare(b.name, 'hy'))

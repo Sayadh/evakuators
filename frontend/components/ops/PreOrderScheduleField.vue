@@ -66,7 +66,7 @@ const error = computed(() => (props.triedSubmit ? (problem.value ?? '') : ''))
 
   &__error {
     margin: 0;
-    color: var(--color-danger, #b42318);
+    color: var(--color-danger);
   }
 
   &__summary {

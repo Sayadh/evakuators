@@ -243,7 +243,8 @@ const cancelFee = computed(() => {
 })
 const cancel = async () => {
   const fee = cancelFee.value
-  const feeLine = !fee ? '' : !arrived.value || cancelRefund.value ? ` ${formatPrice(fee.amountAmd)} միջնորդավճարը կվերադարձվի վարորդին։` : ` ${formatPrice(fee.amountAmd)} միջնորդավճարը կմնա։`
+  const refunded = !arrived.value || cancelRefund.value
+  const feeLine = fee ? ` ${formatPrice(fee.amountAmd)} միջնորդավճարը ${refunded ? 'կվերադարձվի վարորդին' : 'կմնա'}։` : ''
   if (!(await confirmDialog({ message: `Չեղարկե՞լ պատվերը։ Վարորդը (եթե կա) կստանա ծանուցում։${feeLine}`, confirmLabel: 'Չեղարկել պատվերը', cancelLabel: 'Ոչ', danger: true }))) return
   return run(
     'cancel',

@@ -53,7 +53,6 @@ export const ARMENIAN_PUSH_TEXTS: PushTexts = {
       ASSIGNMENT_RELEASED: 'Պատվերը հանվել է ձեզնից',
       TERMS_CHANGED: 'Պատվերի պայմանները փոխվել են',
       RESUMED: 'Պատվերը շարունակվում է',
-      PRICE_CORRECTED: 'Օպերատորը ճշգրտեց պատվերի գինը',
     })[kind] ?? 'Բացեք հավելվածը',
   problemTitle: (reason) => (reason === 'GPS' ? '⚠️ GPS-ը չի աշխատում' : '⚠️ Կապ չկա սերվերի հետ'),
   problemBody: (reason) =>

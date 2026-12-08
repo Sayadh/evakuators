@@ -173,57 +173,42 @@ export class ReferralsRepository {
   /**
    * Every driver who has handed us a job, with both sides of the account: how
    * many jobs went each way, the commission he still owes us and the shares we
-   * still owe him. `search` narrows to drivers by name or phone.
+   * still owe him.
    */
-  async driverBalances(search?: string): Promise<ReferralBalanceRow[]> {
+  async driverBalances(): Promise<ReferralBalanceRow[]> {
     const referrers = await this.prisma.dispatchReferral.groupBy({
       by: ['referrerTowTruckId'],
-      where: {
-        referrerTowTruckId: { not: null },
-        ...(search
-          ? {
-              referrer: {
-                OR: [
-                  { driverName: { contains: search, mode: 'insensitive' } },
-                  { companyName: { contains: search, mode: 'insensitive' } },
-                  { phone: { contains: search } },
-                ],
-              },
-            }
-          : {}),
-      },
+      where: { referrerTowTruckId: { not: null } },
       _count: { _all: true },
     })
-    const ids = referrers.flatMap((row) => (row.referrerTowTruckId === null ? [] : [row.referrerTowTruckId]))
+    const sent = new Map(referrers.flatMap((row) => (row.referrerTowTruckId === null ? [] : [[row.referrerTowTruckId, row._count._all] as const])))
+    const ids = [...sent.keys()]
     if (ids.length === 0) return []
     const [received, owed, shares, drivers] = await Promise.all([
       this.prisma.dispatchReferral.groupBy({ by: ['towTruckId'], where: { towTruckId: { in: ids } }, _count: { _all: true } }),
       this.prisma.dispatchReferral.groupBy({
         by: ['towTruckId'],
-        where: { towTruckId: { in: ids }, ...COMMISSION_OWED },
+        where: { AND: [{ towTruckId: { in: ids } }, COMMISSION_OWED] },
         _sum: { commission: true },
       }),
       this.prisma.dispatchReferral.groupBy({
         by: ['referrerTowTruckId'],
-        where: { referrerTowTruckId: { in: ids }, ...SHARE_OWED },
+        where: { AND: [{ referrerTowTruckId: { in: ids } }, SHARE_OWED] },
         _sum: { referrerShare: true },
       }),
       this.prisma.towTruck.findMany({ where: { id: { in: ids } }, select: { id: true, driverName: true, companyName: true, phone: true } }),
     ])
-    const byId = <T extends { towTruckId?: number; referrerTowTruckId?: number | null }>(rows: T[], key: 'towTruckId' | 'referrerTowTruckId') =>
-      new Map(rows.map((row) => [row[key] as number, row]))
-    const receivedBy = byId(received, 'towTruckId')
-    const owedBy = byId(owed, 'towTruckId')
-    const sharesBy = byId(shares, 'referrerTowTruckId')
-    const sentBy = byId(referrers, 'referrerTowTruckId')
+    const receivedBy = new Map(received.map((row) => [row.towTruckId, row._count._all]))
+    const owedBy = new Map(owed.map((row) => [row.towTruckId, row._sum.commission ?? 0]))
+    const sharesBy = new Map(shares.map((row) => [row.referrerTowTruckId, row._sum.referrerShare ?? 0]))
     return drivers.map((driver) => ({
       towTruckId: driver.id,
       name: driver.companyName ?? driver.driverName,
       phone: driver.phone,
-      received: receivedBy.get(driver.id)?._count._all ?? 0,
-      sent: sentBy.get(driver.id)?._count._all ?? 0,
-      owesUs: owedBy.get(driver.id)?._sum.commission ?? 0,
-      weOwe: sharesBy.get(driver.id)?._sum.referrerShare ?? 0,
+      received: receivedBy.get(driver.id) ?? 0,
+      sent: sent.get(driver.id) ?? 0,
+      owesUs: owedBy.get(driver.id) ?? 0,
+      weOwe: sharesBy.get(driver.id) ?? 0,
     }))
   }
 

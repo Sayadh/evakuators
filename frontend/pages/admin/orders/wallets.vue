@@ -449,11 +449,4 @@ useSeoMetaData({ title: 'Վարորդների հաշիվներ', description: '�
     border-radius: var(--radius-sm);
   }
 }
-.count {
-  background: var(--color-warning, #d97706);
-  color: #fff;
-  border-radius: 999px;
-  padding: 0 8px;
-  font-size: 0.85rem;
-}
 </style>

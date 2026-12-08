@@ -116,12 +116,10 @@ function openDriver(balance: ReferralBalance): void {
   search.value = balance.phone
 }
 
-watch(search, (value) => {
-  if (selected.value && value.trim() !== selected.value.phone) selected.value = null
-})
-
 let searchTimer: ReturnType<typeof setTimeout> | undefined
-watch(search, () => {
+watch(search, (value) => {
+  // Typing anything but the picked driver's phone lets go of him
+  if (selected.value && value.trim() !== selected.value.phone) selected.value = null
   clearTimeout(searchTimer)
   searchTimer = setTimeout(() => void load(), SEARCH_DEBOUNCE_MS)
 })

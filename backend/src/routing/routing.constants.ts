@@ -59,10 +59,7 @@ export function adminSearchDailyShare(env: NodeJS.ProcessEnv = process.env): num
   return Math.max(0, ROUTE_ORS_ADMIN_DAILY_SHARE - dispatchDailyShare(env))
 }
 
-/**
- * Where OpenRouteService answers. The old host, api.openrouteservice.org, has
- * returned 410 Gone since 2026-11-24; the same keys work on the new one.
- */
+/** Where OpenRouteService answers; the retired host below only returns 410 Gone, and the same keys work here */
 export const ORS_BASE_URL = 'https://api.heigit.org/openrouteservice'
 const RETIRED_ORS_BASE_URL = 'https://api.openrouteservice.org'
 

@@ -51,10 +51,3 @@ export class SetReferralPaidDto {
   @IsBoolean()
   paid!: boolean
 }
-
-export class ReferralBalancesQuery {
-  @IsOptional()
-  @IsString()
-  @MaxLength(100)
-  search?: string
-}

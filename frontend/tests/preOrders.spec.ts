@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { formatDayRange } from '~/utils/formatters'
 import { blankOrderForm, buildPreOrderBody, preOrderFormProblem, type OrderFormState } from '~/utils/orderForm'
-import { preOrderScheduleBody, preOrderScheduleProblem, type PreOrderScheduleState } from '~/utils/preOrderSchedule'
+import { MAX_SCHEDULE_DAYS, preOrderScheduleBody, preOrderScheduleProblem, type PreOrderScheduleState } from '~/utils/preOrderSchedule'
 import { preOrderRequirementChips, preOrderStateLabel, preOrderVehicle } from '~/utils/preOrders'
 
 const filled = () => ({
@@ -20,6 +22,11 @@ const DAY: PreOrderScheduleState = { span: 'day', from: '2026-12-10', to: '' }
 const build = (form: OrderFormState, schedule = DAY) => buildPreOrderBody(form, schedule, TODAY)
 
 describe('pre-order schedule', () => {
+  it('allows the same longest span as the backend schema', () => {
+    const backend = readFileSync(fileURLToPath(new URL('../../backend/src/live-dispatch/pre-orders/pre-orders.ts', import.meta.url)), 'utf8')
+    expect(backend).toContain(`MAX_SCHEDULE_DAYS = ${MAX_SCHEDULE_DAYS}`)
+  })
+
   const problem = (state: Partial<PreOrderScheduleState>) => preOrderScheduleProblem({ ...DAY, ...state }, TODAY)
 
   it('sends one day as a span of one, and a span as chosen', () => {

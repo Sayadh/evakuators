@@ -4314,7 +4314,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Wallet money over the last `days` (default 30): totals {topupsAmd, topupsCount, bonusesAmd, feesNetAmd, feeOrders, refundsAmd, adminCreditsAmd, adminDebitsAmd}, balances {heldAmd, owedAmd, inDebt, belowBaseFee}, pendingPriceReviews, daily [{day, topupsAmd, feesNetAmd, feeOrders}]"
+            "description": "Wallet money over the last `days` (default 30): totals {topupsAmd, topupsCount, bonusesAmd, feesNetAmd, feeOrders, refundsAmd, adminCreditsAmd, adminDebitsAmd}, balances {heldAmd, owedAmd, inDebt, belowBaseFee}, daily [{day, topupsAmd, feesNetAmd, feeOrders}]"
           }
         },
         "parameters": [

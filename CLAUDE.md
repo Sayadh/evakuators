@@ -231,6 +231,10 @@ assume one is unused:
   answer discarded at the moment a profile goes live.
   `frontend/tests/registrationFormParity.spec.ts` fails if either page stops
   using the shared component, state or validator.
+- `MAX_SCHEDULE_DAYS` in `backend/src/live-dispatch/pre-orders/pre-orders.ts`
+  ↔ the same constant in `frontend/utils/preOrderSchedule.ts`. The backend
+  schema is the authority; the frontend copy only lets the operator see a too
+  long span before submitting. Checked by `frontend/tests/preOrders.spec.ts`.
 - `PLATFORM_CONTACT_PHONE` (`backend/src/tow-trucks/contact-visibility.ts`)
   ↔ `CONTACT_PHONE` (`frontend/constants/site.ts`). Checked by
   `backend/test/contact-visibility.spec.ts`.

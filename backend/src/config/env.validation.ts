@@ -15,6 +15,8 @@ const envSchema = z.object({
   // non-empty string is), which would make "false" mean "true". Compared
   // literally against 'true' in configuration.ts instead.
   MEDIA_READ_ONLY: z.string().optional().default('false'),
+  // "false" publishes every driver's own contacts; nothing else follows it (see contact-visibility.ts)
+  CONTACTS_PAID_ONLY: z.enum(['true', 'false']).optional().default('true'),
   PORT: z.coerce.number().int().positive().default(4002),
   // Loopback by default: nginx is the only intended entry point (see main.ts).
   // Set 0.0.0.0 only if the API must be reachable without nginx.

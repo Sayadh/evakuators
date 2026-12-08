@@ -359,8 +359,10 @@ own contacts are public only while a PAID subscription runs; everyone else gets
 the operator's number. The backend masks every public read
 (`ContactVisibilityService`) — a new public read path that returns a phone must
 use it. Anything on the frontend that shows or dials a driver's number goes
-through `useDriverContacts`, which lets an admin see the real one. Details:
-`docs/api-reference.md` § "Whose phone the public site shows".
+through `useDriverContacts`, which lets an admin see the real one.
+`CONTACTS_PAID_ONLY=false` (backend env) publishes everyone's own contacts and
+nothing more — anything else tied to payment asks `paidIds`, never the public
+visibility. Details: `docs/api-reference.md` § "Whose phone the public site shows".
 
 ## One commission rule
 

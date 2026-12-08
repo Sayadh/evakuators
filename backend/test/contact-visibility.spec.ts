@@ -17,10 +17,10 @@ import { TowTrucksService } from '../src/tow-trucks/tow-trucks.service'
 const PAID_ID = 1
 const UNPAID_ID = 2
 
-function visibility(paidIds: number[] = [PAID_ID]) {
+function visibility(paidIds: number[] = [PAID_ID], paidOnly = true) {
   const findPaidThroughAfter = vi.fn(async (ids: number[]) => new Set(ids.filter((id) => paidIds.includes(id))))
   return {
-    service: new ContactVisibilityService({ findPaidThroughAfter } as never),
+    service: new ContactVisibilityService({ findPaidThroughAfter } as never, { getOrThrow: () => paidOnly } as never),
     findPaidThroughAfter,
   }
 }
@@ -53,6 +53,24 @@ describe('withPublicContacts', () => {
     withPublicContacts(profile, false)
     expect(profile.phone).toBe('+37491000002')
     expect(profile.whatsapp).toBe('+37491000004')
+  })
+})
+
+describe('ContactVisibilityService with CONTACTS_PAID_ONLY=false', () => {
+  const contacts = (id: number) => ({ id, phone: `+3749100000${id}`, whatsapp: `+3749100001${id}` })
+
+  it('publishes an unpaid driver\'s own contacts untouched', async () => {
+    const { service } = visibility([PAID_ID], false)
+    const unpaid = contacts(UNPAID_ID)
+    expect(await service.apply([unpaid], (item) => item.id)).toEqual([unpaid])
+    expect(await service.isVisible(UNPAID_ID)).toBe(true)
+  })
+
+  it('still knows who paid, for everything that follows payment', async () => {
+    const { service } = visibility([PAID_ID], false)
+    expect(await service.isPaid(PAID_ID)).toBe(true)
+    expect(await service.isPaid(UNPAID_ID)).toBe(false)
+    expect(service.paidOnly).toBe(false)
   })
 })
 

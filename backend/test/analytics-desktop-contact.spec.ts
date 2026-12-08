@@ -32,10 +32,10 @@ describe('contactDeviceFromUserAgent', () => {
   })
 })
 
-function setup(options: { paid?: boolean; duplicate?: boolean } = {}) {
+function setup(options: { paid?: boolean; duplicate?: boolean; paidOnly?: boolean } = {}) {
   const recordEvent = vi.fn().mockResolvedValue(!options.duplicate)
   const notifyContactIntent = vi.fn().mockResolvedValue(undefined)
-  const isVisible = vi.fn().mockResolvedValue(options.paid ?? true)
+  const isPaid = vi.fn().mockResolvedValue(options.paid ?? true)
   const notifyCardCall = vi.fn().mockResolvedValue(undefined)
   const driver = { driverName: 'Արամ Պետրոսյան', companyName: null, phone: '+37499500001' }
   const service = new AnalyticsTrackingService(
@@ -48,7 +48,7 @@ function setup(options: { paid?: boolean; duplicate?: boolean } = {}) {
     { create: vi.fn().mockReturnValue({ statDate: '2026-11-27' }) } as never,
     {} as never,
     { notifyContactIntent } as never,
-    { isVisible } as never,
+    { isPaid, paidOnly: options.paidOnly ?? true } as never,
     { notifyCardCall } as never,
   )
   return { service, recordEvent, notifyContactIntent, notifyCardCall, driver }
@@ -118,6 +118,22 @@ describe('AnalyticsTrackingService.track — device rules', () => {
     await flush()
     expect(paid.notifyCardCall).not.toHaveBeenCalled()
     expect(unpaid.notifyCardCall).not.toHaveBeenCalled()
+  })
+
+  it('with every number public, an unpaid driver\'s call notifies neither the operator nor the driver', async () => {
+    const { service, recordEvent, notifyCardCall, notifyContactIntent } = setup({ paid: false, paidOnly: false })
+    expect(await service.track(dto(AnalyticsEventType.PHONE_CLICK), 'mobile')).toBe(true)
+    await flush()
+    expect(recordEvent).toHaveBeenCalledOnce()
+    expect(notifyCardCall).not.toHaveBeenCalled()
+    expect(notifyContactIntent).not.toHaveBeenCalled()
+  })
+
+  it('with every number public, a paid driver is notified exactly as before', async () => {
+    const { service, notifyContactIntent } = setup({ paidOnly: false })
+    await service.track(dto(AnalyticsEventType.PHONE_CLICK), 'mobile')
+    await flush()
+    expect(notifyContactIntent).toHaveBeenCalledWith(7, AnalyticsEventType.PHONE_CLICK)
   })
 
   it('desktop page view: still counted', async () => {

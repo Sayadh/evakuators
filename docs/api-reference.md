@@ -373,6 +373,13 @@ or lapsed, «Մեր վարորդ» included — stays listed, but every public r
 - **An admin** sees the real numbers on the public site through
   `POST /admin/tow-trucks/contacts` (below), never through a variant of the
   public endpoints.
+- **`CONTACTS_PAID_ONLY=false`** (backend env, default `true`) publishes every
+  driver's own contacts and the dashboard's `contactVisible` reads `true`.
+  Nothing else follows it: the contact notices still ask whether the driver
+  paid (`ContactVisibilityService.paidIds`), so an unpaid driver gets no
+  Telegram notice and, since nobody dialled the operator, the operator gets
+  none either. Tested in `contact-visibility.spec.ts`,
+  `analytics-desktop-contact.spec.ts` and `subscription-timeline.spec.ts`.
 
 ### Paying through Idram
 

@@ -1,4 +1,6 @@
 import { BadRequestException, Inject, Injectable, Logger, forwardRef } from '@nestjs/common'
+import { ConfigService } from '@nestjs/config'
+import type { AppConfig } from '../config/configuration'
 import { UNKNOWN_PLAN_MESSAGE } from './dto/create-subscription-payment.dto'
 import { renewalPeriod, subscriptionPeriod } from './subscription-period'
 import { findSubscriptionPlan, SUBSCRIPTION_PLANS } from './subscription-plans'
@@ -28,6 +30,7 @@ function daysUntil(until: Date | null): number {
 @Injectable()
 export class SubscriptionsService {
   private readonly logger = new Logger(SubscriptionsService.name)
+  private readonly contactsPaidOnly: boolean
 
   constructor(
     private readonly subscriptionsRepository: SubscriptionsRepository,
@@ -36,7 +39,10 @@ export class SubscriptionsService {
     // needs confirmPayment() here.
     @Inject(forwardRef(() => IdramService))
     private readonly idram: IdramService,
-  ) {}
+    config: ConfigService,
+  ) {
+    this.contactsPaidOnly = config.getOrThrow<AppConfig['contactsPaidOnly']>('contactsPaidOnly')
+  }
 
   /** Synchronous on purpose — the plans are constants, there is nothing to await (see subscription-plans.ts) */
   listPlans(): SubscriptionPlansApi {
@@ -54,7 +60,7 @@ export class SubscriptionsService {
     const coverage = await this.subscriptionsRepository.findCoverage([towTruckId])
     const paidThrough = coverage.get(towTruckId)?.paidThrough ?? null
     return {
-      contactVisible: derivePaymentStatus(paidThrough) === 'paid',
+      contactVisible: !this.contactsPaidOnly || derivePaymentStatus(paidThrough) === 'paid',
       paidUntil: paidThrough?.toISOString(),
       daysLeft: daysUntil(paidThrough),
       paymentsEnabled: this.idram.isConfigured,

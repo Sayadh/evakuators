@@ -122,6 +122,8 @@ export class AnalyticsTrackingService {
    *
    * For an unpaid driver the visitor dialled the operator, so the operator is
    * told whose card it was instead — once per customer per driver per day (the dedup above), no cap.
+   * With CONTACTS_PAID_ONLY off nobody dialled the operator, and an unpaid
+   * driver still gets no notice: the notices follow payment, not visibility.
    */
   private async notifyWithinDailyLimit(
     towTruckId: number,
@@ -129,8 +131,10 @@ export class AnalyticsTrackingService {
     eventType: TrackEventDto['eventType'],
   ): Promise<void> {
     try {
-      if (!(await this.contactVisibility.isVisible(towTruckId))) {
-        if (eventType === AnalyticsEventType.PHONE_CLICK) await this.notifyOperatorOfCardCall(towTruckId)
+      if (!(await this.contactVisibility.isPaid(towTruckId))) {
+        if (this.contactVisibility.paidOnly && eventType === AnalyticsEventType.PHONE_CLICK) {
+          await this.notifyOperatorOfCardCall(towTruckId)
+        }
         return
       }
 

@@ -1,4 +1,6 @@
 import { Injectable } from '@nestjs/common'
+import { ConfigService } from '@nestjs/config'
+import type { AppConfig } from '../config/configuration'
 import { SubscriptionsRepository } from '../subscriptions/subscriptions.repository'
 
 /**
@@ -7,6 +9,10 @@ import { SubscriptionsRepository } from '../subscriptions/subscriptions.reposito
  * public read before any cache sees it. Admins read real contacts through
  * `POST /admin/tow-trucks/contacts`. See docs/api-reference.md
  * § "Whose phone the public site shows".
+ *
+ * `CONTACTS_PAID_ONLY=false` publishes every driver's own contacts and changes
+ * nothing else: whatever follows payment (the Telegram contact notices) asks
+ * `paidIds`, never the public visibility.
  */
 
 /** Sync point: `CONTACT_PHONE` in frontend/constants/site.ts (checked by contact-visibility.spec.ts). */
@@ -31,10 +37,27 @@ export function withPublicContacts<T extends PublicContacts>(value: T, visible: 
 
 @Injectable()
 export class ContactVisibilityService {
-  constructor(private readonly subscriptionsRepository: SubscriptionsRepository) {}
+  readonly paidOnly: boolean
 
-  visibleIds(towTruckIds: number[], now: Date = new Date()): Promise<Set<number>> {
+  constructor(
+    private readonly subscriptionsRepository: SubscriptionsRepository,
+    config: ConfigService,
+  ) {
+    this.paidOnly = config.getOrThrow<AppConfig['contactsPaidOnly']>('contactsPaidOnly')
+  }
+
+  /** Drivers whose PAID subscription runs now — whatever the site happens to publish */
+  paidIds(towTruckIds: number[], now: Date = new Date()): Promise<Set<number>> {
     return this.subscriptionsRepository.findPaidThroughAfter([...new Set(towTruckIds)], now)
+  }
+
+  async isPaid(towTruckId: number, now: Date = new Date()): Promise<boolean> {
+    return (await this.paidIds([towTruckId], now)).has(towTruckId)
+  }
+
+  /** Drivers whose own contacts the public reads show */
+  async visibleIds(towTruckIds: number[], now: Date = new Date()): Promise<Set<number>> {
+    return this.paidOnly ? this.paidIds(towTruckIds, now) : new Set(towTruckIds)
   }
 
   async isVisible(towTruckId: number, now: Date = new Date()): Promise<boolean> {

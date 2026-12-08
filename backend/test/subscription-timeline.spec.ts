@@ -117,9 +117,9 @@ function timelineRepository(): { repository: SubscriptionsRepository; rows: Row[
   return { repository: repository as unknown as SubscriptionsRepository, rows }
 }
 
-function buildService(repository: SubscriptionsRepository): SubscriptionsService {
+function buildService(repository: SubscriptionsRepository, contactsPaidOnly = true): SubscriptionsService {
   const idram = { isConfigured: true, paymentForm: () => undefined } as unknown as IdramService
-  return new SubscriptionsService(repository, idram)
+  return new SubscriptionsService(repository, idram, { getOrThrow: () => contactsPaidOnly } as never)
 }
 
 /** Move the whole system clock, the way the service reads it (`new Date()`) */
@@ -179,6 +179,16 @@ describe('a driver’s year', () => {
     status = await service.getMyStatus(TOW_TRUCK)
     expect(status.paidUntil && label(new Date(status.paidUntil))).toBe('20.05.2026')
     expect(status.contactVisible).toBe(true)
+  })
+})
+
+describe('with CONTACTS_PAID_ONLY=false', () => {
+  it('tells a driver who never paid that the site shows his number', async () => {
+    const { repository } = timelineRepository()
+    at('2026-04-20T09:00:00.000Z')
+    const status = await buildService(repository, false).getMyStatus(TOW_TRUCK)
+    expect(status.contactVisible).toBe(true)
+    expect(status.paidUntil).toBeUndefined()
   })
 })
 

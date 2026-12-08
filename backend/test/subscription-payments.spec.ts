@@ -20,7 +20,7 @@ import type { IdramService } from '../src/idram/idram.service'
 const noGateway = { isConfigured: false, paymentForm: () => undefined } as unknown as IdramService
 
 function buildService(repository: SubscriptionsRepository): SubscriptionsService {
-  return new SubscriptionsService(repository, noGateway)
+  return new SubscriptionsService(repository, noGateway, { getOrThrow: () => true } as never)
 }
 
 /**

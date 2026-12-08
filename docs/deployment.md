@@ -736,6 +736,7 @@ wrong link in Telegram messages.
 | `MEDIA_DIR` | yes, absolute | Where photos are written; created at boot if missing (the backend refuses to start if it cannot write there). Must match nginx's `/media/` alias — § "Image storage" |
 | `MEDIA_PUBLIC_URL` | yes | Public address of `MEDIA_DIR`, no trailing slash. Written into every new image row |
 | `MEDIA_READ_ONLY` | no, default `false` | `true` refuses every upload/delete before it touches the disk. Only ever `true` on a deploy whose database is a copy of production's — staging and local, see § "Staging environment" |
+| `CONTACTS_PAID_ONLY` | no, default `true` | `false` publishes every driver's own contacts, paid or not, and changes nothing else — docs/api-reference.md § "Whose phone the public site shows" |
 | `PORT` | no, default `4002` | Never `3002` |
 | `HOST` | no, default `127.0.0.1` | Interface to bind. Loopback by default so nginx is the only way in — see "Why the API binds loopback" below. Set `0.0.0.0` only if something must reach the API without nginx |
 | `CORS_ORIGIN` | no, default `http://localhost:3002` | Comma-separated; a prod-only value silently blocks local dev — see `docs/local-development.md` |

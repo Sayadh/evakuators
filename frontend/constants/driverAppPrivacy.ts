@@ -20,4 +20,4 @@
 export const DRIVER_APP_PRIVACY_VERSION = '1.1'
 export const DRIVER_APP_PRIVACY_EFFECTIVE_DATE = '2026-11-11'
 /** The app's name exactly as on the store listings — Google requires the page to name it */
-export const DRIVER_APP_NAME = 'Evakuators Driver'
+export const DRIVER_APP_NAME = 'Evakuators Վարորդ'

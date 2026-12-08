@@ -82,7 +82,7 @@ const hasSplashScreenPackage = (() => {
 })()
 
 const config: ExpoConfig = {
-  name: 'Evakuators Driver',
+  name: 'Evakuators Վարորդ',
   slug: 'evakuators-driver',
   scheme: 'evakuators-driver',
   // 1.0.1 (2026-11-18): native change (REQUEST_IGNORE_BATTERY_OPTIMIZATIONS) — a new
@@ -165,13 +165,16 @@ const config: ExpoConfig = {
     /**
      * Added by templates/libraries, unused by this app — and SYSTEM_ALERT_WINDOW
      * is a sensitive permission Play reviewers ask about. Data minimisation:
-     * request only what the app uses (Play & App Store policy).
+     * request only what the app uses (Play & App Store policy). AD_ID: the Play
+     * Console declares "no advertising ID", and a release whose merged manifest
+     * still carries it (pulled in by an SDK) is refused.
      */
     adaptiveIcon: { foregroundImage: './assets/adaptive-icon.png', backgroundColor: BRAND_NAVY },
     blockedPermissions: [
       'android.permission.SYSTEM_ALERT_WINDOW',
       'android.permission.READ_EXTERNAL_STORAGE',
       'android.permission.WRITE_EXTERNAL_STORAGE',
+      'com.google.android.gms.permission.AD_ID',
     ],
   },
   plugins: [

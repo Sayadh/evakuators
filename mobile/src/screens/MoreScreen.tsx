@@ -82,7 +82,7 @@ export function MoreScreen() {
         <ListItem icon="logout" title={t('settings.logout')} subtitle={t('settings.logoutNote')} danger onPress={() => void app.logout()} last />
       </ListGroup>
       <Text style={[type.small, { color: colors.muted, textAlign: 'center', marginTop: space.sm }]}>
-        Evakuators Driver · {t('settings.version')} {Constants.expoConfig?.version ?? '—'}
+        {Constants.expoConfig?.name} · {t('settings.version')} {Constants.expoConfig?.version ?? '—'}
       </Text>
     </Screen>
   )

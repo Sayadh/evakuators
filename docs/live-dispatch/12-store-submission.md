@@ -1,4 +1,4 @@
-# Evakuators Driver — Google Play / App Store ներկայացում (գաղտնիություն)
+# Evakuators Վարորդ — Google Play / App Store ներկայացում (գաղտնիություն)
 
 > Սա տեխնիկական checklist է, **ոչ իրավական եզրակացություն**։ Գաղտնիության
 > քաղաքականությունը (`/driver-app/privacy`) և ջնջման էջը (`/driver-app/delete-account`)
@@ -54,7 +54,7 @@
 4. **Demo account** (§ «App Review account») + backend-ը review-ի ընթացքում **միացված** (`LIVE_DISPATCH_*` flag-երը staging/production-ում) + test պատվեր, որը կարող եք ուղարկել reviewer-ին։
 5. ATT (App Tracking Transparency) **պետք չէ**՝ tracking չկա։
 5a. **Critical Alerts** (ըստ ցանկության)․ դիմում՝ developer.apple.com/contact/request/notifications-critical-alerts-entitlement — հիմնավորում՝ ճանապարհին մնացած մարդկանց էվակուացիայի ժամկետով պատվերներ։ Հաստատումից հետո՝ `IOS_CRITICAL_ALERTS=true` (build) և `APNS_CRITICAL_ALERTS=true` (backend)։
-6. Հավելվածի անունը store-ում = «Evakuators Driver» (նույնը, ինչ քաղաքականության մեջ)։
+6. Հավելվածի անունը store-ում = «Evakuators Վարորդ» (նույնը, ինչ քաղաքականության մեջ և հեռախոսում՝ `app.config.ts` `name`, `DRIVER_APP_NAME`)։
 
 ## App Review account (2026-11-12)
 

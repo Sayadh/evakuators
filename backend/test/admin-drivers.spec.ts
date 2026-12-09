@@ -5,7 +5,13 @@ import { validateSync } from 'class-validator'
 import { describe, expect, it, vi } from 'vitest'
 import { AdminJwtGuard } from '../src/admin-auth/admin-jwt.guard'
 import { AdminDriversController } from '../src/admin/admin-drivers.controller'
-import { AdminDriversService, callOrder, toAdminDriverApi, type AdminDriverApi } from '../src/admin/admin-drivers.service'
+import {
+  AdminDriversService,
+  callOrder,
+  isBasedIn,
+  toAdminDriverApi,
+  type AdminDriverApi,
+} from '../src/admin/admin-drivers.service'
 import { AdminDriversQuery } from '../src/admin/dto/admin-drivers.query'
 import { TowTrucksRepository, type AdminDriverRow } from '../src/tow-trucks/tow-trucks.repository'
 
@@ -75,7 +81,7 @@ describe('TowTrucksRepository.findDriversForAdmin', () => {
   })
 })
 
-function row(id: number, periodEnd?: Date): AdminDriverRow {
+function row(id: number, periodEnd?: Date, base: Partial<AdminDriverRow> = {}): AdminDriverRow {
   return {
     id,
     slug: `driver-${id}`,
@@ -90,10 +96,14 @@ function row(id: number, periodEnd?: Date): AdminDriverRow {
     capacityTons: 3,
     wheelSkates: true,
     locationName: 'Աշտարակ',
+    regionSlug: 'aragatsotn',
+    citySlug: 'ashtarak',
+    districtSlug: null,
     serviceAreas: [{ slug: 'ashtarak', name: 'Աշտարակ', type: 'city' }],
     works24Hours: false,
     isPartner: false,
     subscriptionPayments: periodEnd ? [{ periodEnd }] : [],
+    ...base,
   } as AdminDriverRow
 }
 
@@ -111,7 +121,43 @@ describe('toAdminDriverApi', () => {
   })
 })
 
+describe('isBasedIn', () => {
+  const yerevan = { regionSlug: 'yerevan', citySlug: null, districtSlug: 'arabkir' }
+  const ashtarak = { regionSlug: 'aragatsotn', citySlug: 'ashtarak', districtSlug: null }
+  const corridor = { regionSlug: 'aragatsotn', citySlug: null, districtSlug: null }
+
+  it('matches a district, a city and Yerevan as a whole by the base columns', () => {
+    expect(isBasedIn(yerevan, { districtSlug: 'arabkir' })).toBe(true)
+    expect(isBasedIn(yerevan, { districtSlug: 'kentron' })).toBe(false)
+    expect(isBasedIn(ashtarak, { citySlug: 'ashtarak' })).toBe(true)
+    expect(isBasedIn(yerevan, { yerevan: true })).toBe(true)
+    expect(isBasedIn(ashtarak, { yerevan: true })).toBe(false)
+  })
+
+  it('matches a marz by its slug or by one of its cities', () => {
+    expect(isBasedIn(corridor, { regionSlug: 'aragatsotn' })).toBe(true)
+    expect(isBasedIn({ ...ashtarak, regionSlug: null }, { regionSlug: 'aragatsotn', regionCitySlugs: ['ashtarak'] })).toBe(true)
+    expect(isBasedIn(ashtarak, { regionSlug: 'kotayk', regionCitySlugs: ['abovyan'] })).toBe(false)
+  })
+
+  it('separates nobody without a place, or on a corridor', () => {
+    expect(isBasedIn(ashtarak, {})).toBe(false)
+    expect(isBasedIn(corridor, { zoneSlug: 'aragats-tsaghkahovit' })).toBe(false)
+  })
+})
+
 describe('callOrder', () => {
+  it('puts drivers based in the filtered place before those who only cover it', () => {
+    const driver = (id: number, extra: Partial<AdminDriverApi>) => ({ id, isPartner: false, ...extra }) as AdminDriverApi
+    const sorted = [
+      driver(1, { isPartner: true, appStatus: 'FREE' }),
+      driver(2, { basedHere: true }),
+      driver(3, { paidUntil: 'x' }),
+      driver(4, { basedHere: true, isPartner: true }),
+    ].sort(callOrder)
+    expect(sorted.map((item) => item.id)).toEqual([4, 2, 1, 3])
+  })
+
   it('puts «Մեր վարորդ» before everyone else, whatever their status', () => {
     const driver = (id: number, extra: Partial<AdminDriverApi>) => ({ id, isPartner: false, ...extra }) as AdminDriverApi
     const sorted = [
@@ -137,6 +183,24 @@ describe('callOrder', () => {
 })
 
 describe('AdminDriversService.list', () => {
+  it('lists the drivers based in the filtered district first', async () => {
+    const repository = {
+      findDriversForAdmin: vi.fn(async () => [
+        row(1, undefined, { isPartner: true, citySlug: null, districtSlug: 'kentron' }),
+        row(2, undefined, { citySlug: null, districtSlug: 'arabkir' }),
+      ]),
+      countDriversForAdmin: vi.fn(async () => ({ all: 2, visible: 0, hidden: 2 })),
+      findAppPresence: vi.fn(async () => []),
+    }
+    const debts = { unpaidCommissionByTowTruck: vi.fn(async () => new Map()) }
+    const service = new AdminDriversService(repository as never, debts as never)
+    const { items } = await service.list({ district: 'arabkir' })
+    expect(items.map((item) => [item.id, item.basedHere])).toEqual([
+      [2, true],
+      [1, undefined],
+    ])
+  })
+
   it('flags a list cut short by the limit', async () => {
     const repository = {
       findDriversForAdmin: vi.fn(async () => [row(1)]),

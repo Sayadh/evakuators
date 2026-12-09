@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common'
 import { ReferralsRepository } from '../referrals/referrals.repository'
 import { appStatusEnabled, appStatusOf, type AppStatus } from '../tow-trucks/app-status'
-import type { ServiceAreaJson } from '../tow-trucks/tow-truck.types'
+import type { ServiceAreaJson, TowTruckFilters } from '../tow-trucks/tow-truck.types'
 import { TowTrucksRepository, type AdminDriverRow } from '../tow-trucks/tow-trucks.repository'
 import type { AdminDriversQuery } from './dto/admin-drivers.query'
 
@@ -20,6 +20,8 @@ export interface AdminDriverApi {
   serviceAreaCount: number
   works24Hours: boolean
   isPartner: boolean
+  /** The driver's own base is the place filtered on — absent when it is not, or no place is filtered */
+  basedHere?: true
   appStatus?: AppStatus
   /** Present only while a paid subscription runs — i.e. the site shows this driver's own phone */
   paidUntil?: string
@@ -34,17 +36,48 @@ export interface AdminDriversApi {
   truncated: boolean
 }
 
-/** «Մեր վարորդ» first; within each half free in the app, then paying, then the rest; newest first within each */
+/**
+ * Drivers based in the filtered place first, then those who only cover it;
+ * inside each, «Մեր վարորդ» first, then free in the app, paying, the rest — newest first within each
+ */
 export function callOrder(a: AdminDriverApi, b: AdminDriverApi): number {
   const rank = (driver: AdminDriverApi): number => (driver.appStatus === 'FREE' ? 0 : driver.paidUntil ? 1 : 2)
-  return Number(b.isPartner) - Number(a.isPartner) || rank(a) - rank(b)
+  return (
+    Number(Boolean(b.basedHere)) - Number(Boolean(a.basedHere)) ||
+    Number(b.isPartner) - Number(a.isPartner) ||
+    rank(a) - rank(b)
+  )
+}
+
+type BasePlacement = Pick<AdminDriverRow, 'regionSlug' | 'citySlug' | 'districtSlug'>
+
+/**
+ * Whether the driver's own base — not merely their coverage — is the place filtered on.
+ * A corridor base is stored as an empty placement, so a corridor filter separates nobody.
+ */
+export function isBasedIn(base: BasePlacement, place: TowTruckFilters): boolean {
+  if (place.districtSlug) return base.districtSlug === place.districtSlug
+  if (place.citySlug) return base.citySlug === place.citySlug
+  if (place.yerevan) return base.districtSlug !== null
+  if (place.regionSlug) {
+    return (
+      base.regionSlug === place.regionSlug ||
+      (base.citySlug !== null && (place.regionCitySlugs ?? []).includes(base.citySlug))
+    )
+  }
+  return false
+}
+
+interface AdminDriverExtras {
+  appStatus?: AppStatus
+  commissionDue?: number
+  basedHere?: boolean
 }
 
 export function toAdminDriverApi(
   row: AdminDriverRow,
   now: Date,
-  appStatus?: AppStatus,
-  commissionDue?: number,
+  { appStatus, commissionDue, basedHere }: AdminDriverExtras = {},
 ): AdminDriverApi {
   const paidUntil = row.subscriptionPayments[0]?.periodEnd
   const running = paidUntil !== null && paidUntil !== undefined && paidUntil > now
@@ -67,6 +100,7 @@ export function toAdminDriverApi(
     serviceAreaCount: ((row.serviceAreas as unknown as ServiceAreaJson[]) ?? []).length,
     works24Hours: row.works24Hours,
     isPartner: row.isPartner,
+    ...(basedHere ? { basedHere: true as const } : {}),
     ...(appStatus ? { appStatus } : {}),
     ...(running ? { paidUntil: paidUntil.toISOString() } : {}),
     ...(commissionDue ? { commissionDue } : {}),
@@ -111,7 +145,11 @@ export class AdminDriversService {
     ])
     const items = rows
       .map((row) =>
-        toAdminDriverApi(row, now, statuses.get(row.id), debts.get(row.id)),
+        toAdminDriverApi(row, now, {
+          appStatus: statuses.get(row.id),
+          commissionDue: debts.get(row.id),
+          basedHere: isBasedIn(row, filters),
+        }),
       )
       .sort(callOrder)
     const matching = query.contact ? counts[query.contact] : counts.all
@@ -127,7 +165,12 @@ export class AdminDriversService {
       this.appStatuses(ids),
       this.referralsRepository.unpaidCommissionByTowTruck(ids),
     ])
-    return new Map(rows.map((row) => [row.id, toAdminDriverApi(row, now, statuses.get(row.id), debts.get(row.id))]))
+    return new Map(
+      rows.map((row) => [
+        row.id,
+        toAdminDriverApi(row, now, { appStatus: statuses.get(row.id), commissionDue: debts.get(row.id) }),
+      ]),
+    )
   }
 
   /** Never fails the list: without live dispatch the cards simply carry no status */

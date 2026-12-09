@@ -14,6 +14,8 @@ export interface AdminDriver {
   serviceAreaCount: number
   works24Hours: boolean
   isPartner: boolean
+  /** The driver's own base is the place filtered on */
+  basedHere?: true
   appStatus?: AppStatus
   /** Present only while the site shows the driver's own phone */
   paidUntil?: string

@@ -88,6 +88,21 @@ watch(
   },
 )
 
+/** The list arrives based-here first; with any such driver it reads as two lists */
+const driverGroups = computed(() => {
+  const items = result.value?.items ?? []
+  const based = items.filter((driver) => driver.basedHere)
+  if (based.length === 0) return [{ key: 'all', title: '', drivers: items }]
+  return [
+    { key: 'based', title: `Հիմնական տարածքը այստեղ է · ${based.length}`, drivers: based },
+    {
+      key: 'covering',
+      title: `Սպասարկում են նաև այստեղ · ${items.length - based.length}`,
+      drivers: items.filter((driver) => !driver.basedHere),
+    },
+  ].filter((group) => group.drivers.length > 0)
+})
+
 const referTarget = ref<AdminDriver | null>(null)
 
 function closeReferral(recorded: boolean): void {
@@ -163,14 +178,17 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
         <p v-if="result.truncated" class="drivers-page__hint">
           Ցույց է տրված առաջին {{ result.items.length }}-ը. նեղացրեք ֆիլտրերը։
         </p>
-        <div class="drivers-page__grid" :class="{ 'drivers-page__grid--stale': loading }">
-          <AdminDriverCard
-            v-for="driver in result.items"
-            :key="driver.id"
-            :driver="driver"
-            @refer="referTarget = driver"
-          />
-        </div>
+        <section v-for="group in driverGroups" :key="group.key" class="drivers-page__group">
+          <h2 v-if="group.title" class="drivers-page__group-title">{{ group.title }}</h2>
+          <div class="drivers-page__grid" :class="{ 'drivers-page__grid--stale': loading }">
+            <AdminDriverCard
+              v-for="driver in group.drivers"
+              :key="driver.id"
+              :driver="driver"
+              @refer="referTarget = driver"
+            />
+          </div>
+        </section>
       </template>
     </template>
 
@@ -223,6 +241,16 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
     align-items: center;
     gap: var(--space-3);
     margin-bottom: var(--space-4);
+  }
+
+  &__group + &__group {
+    margin-top: var(--space-5);
+  }
+
+  &__group-title {
+    margin: 0 0 var(--space-2);
+    font-size: 1rem;
+    color: var(--color-text-secondary);
   }
 
   &__grid {

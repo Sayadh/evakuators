@@ -86,6 +86,10 @@ export interface MySubscriptionStatus {
   daysLeft: number
   /** Whether this deployment can take payments (Idram credentials set) */
   paymentsEnabled: boolean
+  /** False: the driver works by the monthly payment only */
+  worksOnCommission: boolean
+  /** Whether the site lists the driver now — false for a by-payment-only driver whose period is over */
+  listedOnSite: boolean
 }
 
 /**

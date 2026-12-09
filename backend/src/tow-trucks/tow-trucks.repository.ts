@@ -4,6 +4,7 @@ import { IMAGE_ORDER } from '../images/image-order'
 import { pgArray } from '../live-dispatch/platform/sql'
 import { APP_PRESENCE_SQL, APP_STATUS_MAX_SILENCE_SECONDS, type AppPresenceRow } from './app-status'
 import { sqlUtc } from '../common/sql-utc'
+import { paidSubscriptionNow, publiclyListed } from './public-listing'
 import { PrismaService } from '../prisma/prisma.service'
 import { PRIVACY_POLICY_VERSION } from '../privacy-consent/privacy-consent.text'
 import type {
@@ -186,7 +187,7 @@ export class TowTrucksRepository {
       // The counters have to count what the listing lists. A coverage record
       // for a truck the city page will not show is a «3 վարորդ» badge over a
       // page with two — and the badge is what a visitor decides to click on.
-      where: { isActive: true, vehicleType: GENERAL_DISCOVERY_VEHICLE_TYPE },
+      where: { ...publiclyListed(new Date()), vehicleType: GENERAL_DISCOVERY_VEHICLE_TYPE },
       select: COVERAGE_SELECT,
     })
   }
@@ -204,21 +205,21 @@ export class TowTrucksRepository {
    * caller. Postgres has no reason to know about it, and an `ORDER BY` here
    * would be a second, silently-disagreeing opinion about the result order.
    *
-   * `isActive` is re-checked even though the caller already filtered on it —
-   * this is a public read path and every other one in this file states the rule
-   * rather than inheriting it.
+   * The listing rule is re-checked even though the caller already filtered on
+   * it — this is a public read path and every other one in this file states the
+   * rule rather than inheriting it.
    */
   findCardsByIds(ids: number[]): Promise<TowTruckCardRow[]> {
     if (ids.length === 0) return Promise.resolve([])
     return this.prisma.towTruck.findMany({
-      where: { id: { in: ids }, isActive: true, vehicleType: GENERAL_DISCOVERY_VEHICLE_TYPE },
+      where: { id: { in: ids }, ...publiclyListed(new Date()), vehicleType: GENERAL_DISCOVERY_VEHICLE_TYPE },
       select: CARD_SELECT,
     })
   }
 
   findBySlug(slug: string): Promise<TowTruckWithImages | null> {
     return this.prisma.towTruck.findFirst({
-      where: { slug, isActive: true },
+      where: { slug, ...publiclyListed(new Date()) },
       include: { images: { orderBy: IMAGE_ORDER } },
     })
   }
@@ -238,12 +239,13 @@ export class TowTrucksRepository {
   }
 
   /**
-   * Where a deactivated truck's visitors should go instead. Selects only the
-   * public geography, and matches nothing for an active truck.
+   * Where the visitors of a truck the site does not list should go instead —
+   * deactivated, or by payment only with the period over. Selects only the
+   * public geography, and matches nothing for a listed truck.
    */
   findInactivePlacement(slug: string): Promise<TowTruckInactivePlacementApi | null> {
     return this.prisma.towTruck.findFirst({
-      where: { slug, isActive: false },
+      where: { slug, NOT: publiclyListed(new Date()) },
       select: { regionSlug: true, citySlug: true, districtSlug: true, vehicleType: true },
     })
   }
@@ -415,7 +417,8 @@ export class TowTrucksRepository {
   }
 
   private adminDriverWhere(filters: AdminDriverFilters, now: Date): Prisma.TowTruckWhereInput {
-    const and: Prisma.TowTruckWhereInput[] = [{ isActive: true }]
+    // The call list is who we hand jobs to: a driver who works by payment only is never on it
+    const and: Prisma.TowTruckWhereInput[] = [{ isActive: true, worksOnCommission: true }]
 
     const coverage = this.coverageClauses(filters)
     if (coverage.length > 0) and.push({ OR: coverage })
@@ -433,7 +436,7 @@ export class TowTrucksRepository {
       })
     }
     if (filters.contact) {
-      const paidNow = { kind: 'SUBSCRIPTION', status: 'PAID', periodEnd: { gt: now } } as const
+      const paidNow = paidSubscriptionNow(now)
       and.push({ subscriptionPayments: filters.contact === 'visible' ? { some: paidNow } : { none: paidNow } })
     }
 
@@ -455,7 +458,9 @@ export class TowTrucksRepository {
   findAllForAdmin(
     page: { limit: number; offset: number },
     filters: AdminTowTruckFilters = {},
-  ): Promise<(TowTruckWithImages & { privacyConsents: DriverPrivacyConsent[] })[]> {
+  ): Promise<
+    (TowTruckWithImages & { privacyConsents: DriverPrivacyConsent[]; subscriptionPayments: { periodEnd: Date | null }[] })[]
+  > {
     const where: Prisma.TowTruckWhereInput = {}
     if (filters.vehicleType) where.vehicleType = filters.vehicleType
     if (filters.regionSlug) where.regionSlug = filters.regionSlug
@@ -495,6 +500,13 @@ export class TowTrucksRepository {
         privacyConsents: {
           where: { revokedAt: null, policyVersion: PRIVACY_POLICY_VERSION },
           take: 1,
+        },
+        // The latest paid period — whether a by-payment-only driver is on the site
+        subscriptionPayments: {
+          where: { kind: 'SUBSCRIPTION', status: 'PAID' },
+          orderBy: { periodEnd: 'desc' },
+          take: 1,
+          select: { periodEnd: true },
         },
       },
       orderBy: { createdAt: 'desc' },
@@ -853,6 +865,11 @@ export class TowTrucksRepository {
     return this.prisma.towTruck.update({ where: { id }, data: { heavyEquipment } })
   }
 
+  /** Admin-set: on commission, or by the monthly payment only — see public-listing.ts */
+  setWorksOnCommission(id: number, worksOnCommission: boolean): Promise<TowTruck> {
+    return this.prisma.towTruck.update({ where: { id }, data: { worksOnCommission } })
+  }
+
   /* setPayment() lived here, writing the "paid this month" marker an admin
      clicked. Payments are SubscriptionPayment rows now — see
      subscriptions/admin-subscriptions.service.ts — and TowTruck.lastPaymentAt
@@ -1076,7 +1093,8 @@ export class TowTrucksRepository {
   }
 
   private buildWhere(filters: TowTruckFilters): TowTruckWhere {
-    const where: TowTruckWhere = { isActive: true }
+    const and: TowTruckWhere[] = [publiclyListed(new Date())]
+    const where: TowTruckWhere = { AND: and }
     const or = this.coverageClauses(filters)
 
     if (or.length > 0) where.OR = or
@@ -1094,9 +1112,7 @@ export class TowTrucksRepository {
       // type and the equipment checkbox — and either counts (see
       // vehicle-types.ts). Writes derive the column now, so new rows agree; rows
       // written before that do not, and nothing migrated them.
-      where.AND = [
-        { OR: [{ vehicleType: MANIPULATOR_VEHICLE_TYPE }, { manipulator: true }] },
-      ]
+      and.push({ OR: [{ vehicleType: MANIPULATOR_VEHICLE_TYPE }, { manipulator: true }] })
     } else if (filters.vehicleType === HEAVY_DUTY_VEHICLE_TYPE) {
       // Same union, different question, and note the nesting is identical: this
       // OR lives INSIDE `AND`, never next to the geography `or` above. «Ծանր
@@ -1109,9 +1125,7 @@ export class TowTrucksRepository {
       // is never backfilled from the type (see the migration), so without the
       // first term every `heavy-duty` truck would vanish from its own page.
       // Without the second, no admin decision would have any effect at all.
-      where.AND = [
-        { OR: [{ vehicleType: HEAVY_DUTY_VEHICLE_TYPE }, { heavyEquipment: true }] },
-      ]
+      and.push({ OR: [{ vehicleType: HEAVY_DUTY_VEHICLE_TYPE }, { heavyEquipment: true }] })
     } else if (filters.vehicleType) {
       where.vehicleType = filters.vehicleType
     } else {

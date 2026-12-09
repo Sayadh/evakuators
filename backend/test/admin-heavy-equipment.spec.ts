@@ -179,6 +179,7 @@ describe('the admin summary reports the derived value', () => {
     passwordHash: null,
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     images: [],
+    subscriptionPayments: [],
   }
 
   it('ticks the box for a heavy-duty truck, whose column always says false', () => {

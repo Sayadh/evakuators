@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common'
 import type { Prisma, Review } from '@prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
+import { publiclyListed } from '../tow-trucks/public-listing'
 
 export type ReviewWithTruck = Review & { towTruck: { slug: string; driverName: string } }
 
@@ -48,15 +49,15 @@ export class ReviewsRepository {
    * - `rating >= LATEST_REVIEW_MIN_RATING`: the strip is a showcase, not the
    *   record. Every review, low ones included, stays on the driver's profile,
    *   where it is read in context.
-   * - `towTruck.isActive`: each card links to the driver's profile, and a
-   *   deactivated driver's profile is a 404.
+   * - the listing rule: each card links to the driver's profile, and an
+   *   unlisted driver's profile is a 404.
    */
   findLatestApproved(limit: number): Promise<ReviewWithTruck[]> {
     return this.prisma.review.findMany({
       where: {
         isApproved: true,
         rating: { gte: LATEST_REVIEW_MIN_RATING },
-        towTruck: { isActive: true },
+        towTruck: publiclyListed(new Date()),
       },
       include: { towTruck: { select: { slug: true, driverName: true } } },
       orderBy: { createdAt: 'desc' },
@@ -69,7 +70,7 @@ export class ReviewsRepository {
   }
 
   towTruckExists(towTruckId: number): Promise<number> {
-    return this.prisma.towTruck.count({ where: { id: towTruckId, isActive: true } })
+    return this.prisma.towTruck.count({ where: { id: towTruckId, ...publiclyListed(new Date()) } })
   }
 
   findById(id: number): Promise<Review | null> {

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common'
 import { FreeRouteStatus, Prisma, type FreeRoute } from '@prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
+import { publiclyListed } from '../tow-trucks/public-listing'
 import type { FreeRouteWithTruck } from './free-route.types'
 
 /** Only what a public free-route card needs — never the driver's full profile */
@@ -34,10 +35,10 @@ interface FreeRouteUpdateData extends Partial<FreeRouteCreateData> {
 export class FreeRoutesRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Public listing — only active routes, and only from drivers still active/visible */
+  /** Public listing — only active routes, and only from drivers the site lists */
   findActive(): Promise<FreeRouteWithTruck[]> {
     return this.prisma.freeRoute.findMany({
-      where: { status: FreeRouteStatus.ACTIVE, towTruck: { isActive: true } },
+      where: { status: FreeRouteStatus.ACTIVE, towTruck: publiclyListed(new Date()) },
       include: { towTruck: { select: DRIVER_CARD_SELECT } },
       orderBy: { departureAt: 'asc' },
       // Bounded like the tow truck listing (TOW_TRUCK_LIST_MAX_LIMIT). Nothing

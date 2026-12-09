@@ -284,7 +284,7 @@ assume one is unused:
 | Change how often a visitor may run the nearest search | `docs/nearest-search.md` § "How often one person may search" — 2/day per browser (`NEAREST_DAILY_SEARCH_LIMIT`) buys **road distances and times**, not searches: past it the page keeps searching, unlimited, sending `skipRouting: true` for a straight-line-only answer, because the PostGIS half is free and an empty screen is the wrong thing to hand someone next to a broken car. **Nothing on this page ever refuses to answer** — a test asserts there is no early exit between reading the limit and calling the API. It is unrelated to `ROUTE_ORS_DAILY_QUOTA` (500, `backend/src/routing/routing.constants.ts`), the real daily cap on the OpenRouteService key — 50 for visitors, the rest for the admin side (`/admin/nearest`, dispatch) — tracked **globally, not per IP** — a former per-IP ceiling was removed because a modest number of distinct addresses could collectively exceed a platform-wide budget that a per-IP number couldn't see. Running out of the ORS budget silently degrades the search to straight-line distances (`routed: false`); it never refuses a request or returns a 429. Both the browser allowance and the ORS budget charge for *work done*, never requests received, so a cache hit is free. The browser stores the **answer** and a counter, never the coordinates |
 | Find what a specific page/route does | `docs/pages-and-routes.md` |
 | Hide a vehicle type from the listings, or work out why one is missing | `docs/taxonomies.md` § "Landing-page-only vehicle types" — `manipulator` and `heavy-duty` are excluded from every general listing, and the exclusion is by the **type column only**, never by `hasManipulator`/`heavyEquipment`; naming a type in `?vehicleType=` is what lifts it |
-| Add a general listing, counter or search over tow trucks | It must exclude `SPECIALIST_VEHICLE_TYPES`, the same way it must state `isActive` — see the section above and the five existing call sites |
+| Add a general listing, counter or search over tow trucks | It must exclude `SPECIALIST_VEHICLE_TYPES`, the same way it must apply `publiclyListed(now)` (never a bare `isActive: true`) — see "Who the public site lists" and the five existing call sites |
 | Change who appears on `/tsanr-tehnika` | `docs/taxonomies.md` § «Ծանր տեխնիկա» — the page is a **union**: `vehicleType === 'heavy-duty'` OR the admin-set `TowTruck.heavyEquipment` flag, so a long-platform flatbed or a big manipulator can be listed there too. The flag is admin-only (`PATCH /admin/tow-trucks/:id/heavy-equipment`), deliberately never driver-editable, and **derived** — a `heavy-duty` truck is always `true` and the admin checkbox is ticked-and-disabled. The union must stay inside `AND` in `buildWhere`, never joined to the geography `OR` |
 | Add or change the SEO copy of a vehicle-type page | `frontend/utils/vehicleTypeSeo.ts` builds every title, description, keyword list, `<h1>` and paragraph for all 24 URLs from two inputs: the type's `seo` vocabulary in `vehicleTypePages.ts` and a `VehicleTypeGeo`. Change the words in the config, never in the builder — the builder knows the shape of a title, only the config knows what a manipulator is |
 | Add a marz (or change how one is named on a vehicle-type page) | `VEHICLE_TYPE_GEOS` + `REGION_LOCATIVES` in `frontend/constants/vehicleTypePages.ts`. The list is derived from `staticRegions`, so a new marz appears automatically — but its **locative** («Լոռու մարզում», not «Լոռիի») is hand-written, and a missing entry silently falls back to concatenation in an `<h1>`. Guarded by `tests/vehicleTypeGeoPages.spec.ts` |
@@ -353,8 +353,10 @@ accepts a profile but not the reverse.
 
 ## Only paying drivers show their own phone
 
-Paying is optional and never restricts a driver — there is no paywall or
-"overdue"; a deactivated driver is the only one who cannot sign in. A driver's
+For a driver on commission (`worksOnCommission`, the default) paying is
+optional and never restricts them. A driver who works by the monthly payment
+only is listed only while a paid period runs — see "Who the public site lists"
+below. Either way a deactivated driver is the only one who cannot sign in. A driver's
 own contacts are public only while a PAID subscription runs; everyone else gets
 the operator's number. The backend masks every public read
 (`ContactVisibilityService`) — a new public read path that returns a phone must
@@ -363,6 +365,18 @@ through `useDriverContacts`, which lets an admin see the real one.
 `CONTACTS_PAID_ONLY=false` (backend env) publishes everyone's own contacts and
 nothing more — anything else tied to payment asks `paidIds`, never the public
 visibility. Details: `docs/api-reference.md` § "Whose phone the public site shows".
+
+## Who the public site lists
+
+`publiclyListed(now)` in `backend/src/tow-trucks/public-listing.ts` (and
+`publiclyListedSql` for raw SQL): `isActive`, AND either `worksOnCommission` or a
+PAID subscription running now. Every public read uses it instead of a bare
+`isActive: true` — the listings, counters, nearest search, profile, free routes,
+homepage reviews. Nothing is written when a period ends: a by-payment-only
+driver drops off by himself and returns the moment a payment lands, and can
+still sign in and pay. `worksOnCommission` is admin-set (`/admin`, «Ինչպես է
+աշխատում մեզ հետ»); off also takes the driver off `/admin/drivers`, the list we
+hand jobs from. Details: `docs/api-reference.md` § "Drivers who work by payment only".
 
 ## One commission rule
 
@@ -395,8 +409,8 @@ Three things to hold on to before touching any listing:
   discovery, so both landing pages keep their union. That is why the exclusion
   is the LAST branch of `TowTrucksRepository.buildWhere` rather than a line at
   the top.
-- **A new general read path has to state it**, the same way it has to state
-  `isActive`. There are five today (`buildWhere`, `findCoverage`,
+- **A new general read path has to state it**, the same way it has to apply
+  `publiclyListed`. There are five today (`buildWhere`, `findCoverage`,
   `findFeaturedCards`, `findCardsByIds`, and the PostGIS query in
   `NearestRepository` — that last one *inside* the SQL, before `LIMIT`, or the
   search silently returns fewer than N drivers). `GET /tow-trucks/:slug` and

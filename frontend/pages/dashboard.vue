@@ -1077,6 +1077,18 @@ async function logout(): Promise<void> {
         </p>
       </section>
 
+      <!-- A by-payment-only driver whose period is over: off the site, back the moment he pays -->
+      <section
+        v-if="subscription && !subscription.worksOnCommission && !subscription.listedOnSite"
+        class="dashboard-review dashboard-review--rejected"
+        role="alert"
+      >
+        <h2 class="dashboard-review__title">Ձեր քարտը կայքում թաքցված է</h2>
+        <p class="dashboard-review__text">
+          Վճարման ժամկետն ավարտվել է։ Վճարելուց անմիջապես հետո քարտը կրկին կերևա կայքում։
+        </p>
+      </section>
+
       <!-- First on the page, and the only section with its own colour: it is
            the one thing here a driver has to act on rather than read, and it
            has no other entry point in the app. Still collapsed like every
@@ -1088,7 +1100,7 @@ async function logout(): Promise<void> {
       <details
         v-if="subscription?.paymentsEnabled"
         class="dashboard-section dashboard-section--payments"
-        :open="subscription.contactVisible === false"
+        :open="subscription.contactVisible === false || !subscription.listedOnSite"
       >
         <summary class="dashboard-summary">Վճարումներ</summary>
         <div class="dashboard-details-content">

@@ -225,6 +225,10 @@ export interface AdminTowTruck {
   serviceAreas: AdminServiceArea[]
   /** "Our driver" — a standing relationship, not a bought placement */
   isPartner: boolean
+  /** On commission (on `/admin/drivers`), or by the monthly payment only */
+  worksOnCommission: boolean
+  /** Whether the public site lists the driver now — false for a by-payment-only driver whose period is over */
+  listedOnSite: boolean
   /** Structural placement — at most one of the two, both unset for corridor-only coverage */
   citySlug?: string
   districtSlug?: string
@@ -651,6 +655,15 @@ export const adminRepository = {
     return apiFetch<{ id: number; isPartner: boolean }>(`/admin/tow-trucks/${id}/partner`, {
       method: 'PATCH',
       body: { isPartner },
+      headers: authHeader(),
+    })
+  },
+
+  /** On commission, or by the monthly payment only — see backend tow-trucks/public-listing.ts */
+  setTowTruckWorksOnCommission(id: number, worksOnCommission: boolean): Promise<{ id: number; worksOnCommission: boolean }> {
+    return apiFetch<{ id: number; worksOnCommission: boolean }>(`/admin/tow-trucks/${id}/works-on-commission`, {
+      method: 'PATCH',
+      body: { worksOnCommission },
       headers: authHeader(),
     })
   },

@@ -51,6 +51,15 @@ function capturedWhere(call: (repository: TowTrucksRepository) => unknown): TowT
 /** What every general listing must carry — see SPECIALIST_VEHICLE_TYPES */
 const HIDDEN = { notIn: [MANIPULATOR_VEHICLE_TYPE, HEAVY_DUTY_VEHICLE_TYPE] }
 
+/** The listing rule (tow-trucks/public-listing.ts): active, and on commission or paid up */
+function isListingRule(where: TowTruckWhere | undefined): boolean {
+  return where?.isActive === true && JSON.stringify(where.OR).includes('worksOnCommission')
+}
+
+/** `buildWhere` puts the listing rule first in `AND`; the rest are the type's own terms */
+const listingRuleOf = (where: TowTruckWhere) => (where.AND as TowTruckWhere[])[0]
+const typeTermsOf = (where: TowTruckWhere) => (where.AND as TowTruckWhere[]).slice(1)
+
 describe('vehicle type narrows, never widens', () => {
   it('ANDs with the geography clause instead of joining it', () => {
     // The bug this prevents: pushing the type into `or` turns "flatbeds in
@@ -70,16 +79,16 @@ describe('vehicle type narrows, never widens', () => {
 
     expect(where.vehicleType).toBe('flatbed')
     expect(where.OR).toBeUndefined()
-    expect(where.isActive).toBe(true)
+    expect(isListingRule(listingRuleOf(where))).toBe(true)
   })
 
-  it('never returns deactivated trucks, for either union type', () => {
-    // `isActive` is the only publication flag this system has, and a union
-    // branch that forgot it would publish every deactivated truck on a landing
-    // page — the one place the extra `AND` makes it easy to forget.
-    expect(buildWhere({ vehicleType: 'flatbed' }).isActive).toBe(true)
-    expect(buildWhere({ vehicleType: MANIPULATOR_VEHICLE_TYPE }).isActive).toBe(true)
-    expect(buildWhere({ vehicleType: HEAVY_DUTY_VEHICLE_TYPE }).isActive).toBe(true)
+  it('never returns an unlisted truck, for either union type', () => {
+    // A union branch that dropped the listing rule would publish every
+    // deactivated or lapsed by-payment-only truck on a landing page — the one
+    // place the extra `AND` makes it easy to forget.
+    for (const vehicleType of ['flatbed', MANIPULATOR_VEHICLE_TYPE, HEAVY_DUTY_VEHICLE_TYPE]) {
+      expect(isListingRule(listingRuleOf(buildWhere({ vehicleType })))).toBe(true)
+    }
   })
 
   it('hides the specialist types when no type is asked for', () => {
@@ -88,7 +97,7 @@ describe('vehicle type narrows, never widens', () => {
     // Աբովյան was offered a crane truck for a broken hatchback.
     const where = buildWhere({ citySlug: 'abovyan' })
     expect(where.vehicleType).toEqual(HIDDEN)
-    expect(where.AND).toBeUndefined()
+    expect(typeTermsOf(where)).toEqual([])
   })
 
   it('excludes by TYPE, never by the equipment flags', () => {
@@ -122,7 +131,7 @@ describe('manipulator is a union, not an equality', () => {
     const where = buildWhere({ vehicleType: MANIPULATOR_VEHICLE_TYPE })
 
     expect(where.vehicleType).toBeUndefined()
-    expect(where.AND).toEqual([
+    expect(typeTermsOf(where)).toEqual([
       { OR: [{ vehicleType: MANIPULATOR_VEHICLE_TYPE }, { manipulator: true }] },
     ])
   })
@@ -141,7 +150,7 @@ describe('manipulator is a union, not an equality', () => {
     // Guards against the union leaking into every vehicle type, which would
     // silently put manipulator-equipped flatbeds on the heavy-duty page.
     const where = buildWhere({ vehicleType: 'flatbed' })
-    expect(where.AND).toBeUndefined()
+    expect(typeTermsOf(where)).toEqual([])
     expect(where.vehicleType).toBe('flatbed')
   })
 
@@ -168,7 +177,7 @@ describe('heavy duty is a union too — the admin flag, not just the type', () =
     const where = buildWhere({ vehicleType: HEAVY_DUTY_VEHICLE_TYPE })
 
     expect(where.vehicleType).toBeUndefined()
-    expect(where.AND).toEqual([
+    expect(typeTermsOf(where)).toEqual([
       { OR: [{ vehicleType: HEAVY_DUTY_VEHICLE_TYPE }, { heavyEquipment: true }] },
     ])
   })
@@ -233,16 +242,16 @@ describe('the specialist types are landing-page-only', () => {
     // The counters have to count what the listing lists, or a «3 վարորդ» badge
     // opens a page with two — and the badge is what the visitor clicked.
     const where = capturedWhere((repository) => repository.findCoverage())
-    expect(where.isActive).toBe(true)
+    expect(isListingRule(where)).toBe(true)
     expect(where.vehicleType).toEqual(HIDDEN)
   })
 
   it('hides them from the nearest-driver card fetch', () => {
     // Belt and braces: the PostGIS query already filters them before LIMIT (see
-    // NearestRepository), and this states the rule again the way `isActive`
-    // is stated again — every public read path in the repository says it.
+    // NearestRepository), and this states the rule again the way the listing
+    // rule is stated again — every public read path in the repository says it.
     const where = capturedWhere((repository) => repository.findCardsByIds([1, 2]))
-    expect(where.isActive).toBe(true)
+    expect(isListingRule(where)).toBe(true)
     expect(where.vehicleType).toEqual(HIDDEN)
   })
 })

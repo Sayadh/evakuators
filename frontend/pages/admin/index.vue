@@ -711,6 +711,29 @@ async function togglePartner(truck: AdminTowTruck): Promise<void> {
   }
 }
 
+const WORK_TERMS_OPTIONS = [
+  { value: 'commission', label: 'Տոկոսով' },
+  { value: 'payment', label: 'Միայն ամսական վճարով' },
+]
+
+/** Same discipline as the toggles above: the row takes what the server answered */
+async function setWorkTerms(truck: AdminTowTruck, value: string): Promise<void> {
+  const worksOnCommission = value === 'commission'
+  if (worksOnCommission === truck.worksOnCommission) return
+  actioningId.value = truck.id
+  towTrucksError.value = ''
+  try {
+    const updated = await adminRepository.setTowTruckWorksOnCommission(truck.id, worksOnCommission)
+    truck.worksOnCommission = updated.worksOnCommission
+    // Listing follows the terms and the paid period; the next list load restates it exactly
+    if (updated.worksOnCommission) truck.listedOnSite = truck.isActive
+  } catch (error) {
+    towTrucksError.value = extractErrorMessage(error, 'Կարգավիճակը փոխել չհաջողվեց։')
+  } finally {
+    actioningId.value = null
+  }
+}
+
 function isPromotionLive(truck: AdminTowTruck): boolean {
   if (!truck.isFeatured) return false
   if (!truck.featuredUntil) return true
@@ -1795,6 +1818,10 @@ async function rejectReview(review: AdminReview): Promise<void> {
                      the promotion badges beside it describe a term that is
                      currently running. -->
                 <AppBadge v-if="truck.isPartner" variant="primary">Մեր վարորդ</AppBadge>
+                <AppBadge v-if="!truck.worksOnCommission" variant="neutral">Միայն վճարով</AppBadge>
+                <AppBadge v-if="truck.isActive && !truck.listedOnSite" variant="danger">
+                  Կայքում թաքցված է՝ վճարման ժամկետն ավարտվել է
+                </AppBadge>
                 <AppBadge v-if="isPromotionLive(truck)" variant="accent">
                   Առաջխաղացում · Իմ քաղաքում{{
                     featuredDaysLeft(truck) === null ? '' : ` · ${featuredDaysLeft(truck)} օր`
@@ -1833,6 +1860,26 @@ async function rejectReview(review: AdminReview): Promise<void> {
                 <template v-else>
                   Միացնելիս այս էվակուատորը կհայտնվի «Ծանր տեխնիկա» էջում
                   (<NuxtLink to="/tsanr-tehnika">/tsanr-tehnika</NuxtLink>)։
+                </template>
+              </p>
+            </div>
+
+            <div class="admin-card__heavy">
+              <AppChoiceChips
+                :model-value="truck.worksOnCommission ? 'commission' : 'payment'"
+                :options="WORK_TERMS_OPTIONS"
+                :name="`work-terms-${truck.id}`"
+                label="Ինչպես է աշխատում մեզ հետ"
+                @update:model-value="setWorkTerms(truck, $event)"
+              />
+              <p class="admin-card__hint admin-card__hint--flush">
+                <template v-if="truck.worksOnCommission">
+                  Երևում է «Վարորդներ» էջում (<NuxtLink to="/admin/drivers">/admin/drivers</NuxtLink>),
+                  պատվերներ ենք փոխանցում և վերցնում միջնորդավճար։
+                </template>
+                <template v-else>
+                  Չի երևում «Վարորդներ» էջում։ Կայքում նրա քարտը երևում է միայն վճարված ժամկետի ընթացքում,
+                  ժամկետն ավարտվելիս թաքցվում է և վերադառնում է վճարելու պահին։
                 </template>
               </p>
             </div>
@@ -2755,6 +2802,11 @@ async function rejectReview(review: AdminReview): Promise<void> {
     font-size: 0.8rem;
     line-height: 1.5;
     color: var(--color-text-secondary);
+
+    &--flush {
+      margin-top: var(--space-2);
+      padding-left: 0;
+    }
   }
 
   &__text {

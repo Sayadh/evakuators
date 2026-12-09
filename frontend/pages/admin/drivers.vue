@@ -127,6 +127,10 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
           <NuxtLink to="/admin">← Ադմին վահանակ</NuxtLink>
         </nav>
       </header>
+      <p class="drivers-page__note">
+        Միայն տոկոսով աշխատող վարորդները։ «Միայն ամսական վճարով» աշխատողները այստեղ չեն երևում՝
+        փոխել կարելի է <NuxtLink to="/admin">ադմին վահանակում</NuxtLink>։
+      </p>
 
       <section class="drivers-page__filters">
         <AppInput v-model="filters.search" placeholder="Անուն կամ հեռախոս" class="drivers-page__search" />
@@ -198,6 +202,12 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
   &__nav {
     display: flex;
     gap: var(--space-4);
+  }
+
+  &__note {
+    margin: calc(-1 * var(--space-2)) 0 var(--space-4);
+    font-size: 0.875rem;
+    color: var(--color-text-secondary);
   }
 
   &__filters {

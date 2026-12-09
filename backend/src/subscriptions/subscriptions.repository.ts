@@ -353,6 +353,11 @@ export class SubscriptionsRepository {
   }
 
   /** Ids whose PAID subscription runs past `now` */
+  /** The two columns that decide, with the paid period, whether the site lists this driver */
+  findListingTerms(towTruckId: number): Promise<{ isActive: boolean; worksOnCommission: boolean } | null> {
+    return this.prisma.towTruck.findUnique({ where: { id: towTruckId }, select: { isActive: true, worksOnCommission: true } })
+  }
+
   async findPaidThroughAfter(towTruckIds: number[], now: Date): Promise<Set<number>> {
     if (towTruckIds.length === 0) return new Set()
     const rows = await this.prisma.subscriptionPayment.groupBy({

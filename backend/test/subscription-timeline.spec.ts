@@ -49,7 +49,9 @@ interface Row {
  * rows (not the newest row), and `confirm` only touches a row that is still
  * PENDING.
  */
-function timelineRepository(): { repository: SubscriptionsRepository; rows: Row[] } {
+function timelineRepository(
+  terms = { isActive: true, worksOnCommission: true },
+): { repository: SubscriptionsRepository; rows: Row[] } {
   const rows: Row[] = []
   let nextId = 1
 
@@ -69,6 +71,8 @@ function timelineRepository(): { repository: SubscriptionsRepository; rows: Row[
     },
 
     findById: async (id: number) => rows.find((row) => row.id === id) ?? null,
+
+    findListingTerms: async () => terms,
 
     findCoverage: async (ids: number[]) => {
       const map = new Map()
@@ -179,6 +183,29 @@ describe('a driver’s year', () => {
     status = await service.getMyStatus(TOW_TRUCK)
     expect(status.paidUntil && label(new Date(status.paidUntil))).toBe('20.05.2026')
     expect(status.contactVisible).toBe(true)
+  })
+})
+
+describe('a driver who works by payment only', () => {
+  it('is off the site until he pays, on it while the month runs, and off again when it ends', async () => {
+    const { repository } = timelineRepository({ isActive: true, worksOnCommission: false })
+    const service = buildService(repository)
+
+    at('2026-03-01T09:00:00.000Z')
+    expect(await service.getMyStatus(TOW_TRUCK)).toMatchObject({ worksOnCommission: false, listedOnSite: false })
+
+    const payment = await service.createPayment(TOW_TRUCK, 'ONE_MONTH')
+    await service.confirmPayment(payment.id)
+    expect((await service.getMyStatus(TOW_TRUCK)).listedOnSite).toBe(true)
+
+    at('2026-04-02T09:00:00.000Z')
+    expect((await service.getMyStatus(TOW_TRUCK)).listedOnSite).toBe(false)
+  })
+
+  it('a driver on commission stays listed whether he pays or not', async () => {
+    const { repository } = timelineRepository()
+    at('2026-03-01T09:00:00.000Z')
+    expect((await buildService(repository).getMyStatus(TOW_TRUCK)).listedOnSite).toBe(true)
   })
 })
 

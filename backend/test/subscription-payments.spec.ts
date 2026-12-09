@@ -64,6 +64,7 @@ function fakeRepository(paidUntil: Date | null = null): {
       }
     }),
     findOwn: vi.fn(async () => []),
+    findListingTerms: vi.fn(async () => ({ isActive: true, worksOnCommission: true })),
   }
   return { repository: repository as unknown as SubscriptionsRepository, created }
 }

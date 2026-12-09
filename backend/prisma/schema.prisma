@@ -388,6 +388,11 @@ model TowTruck {
   /// nobody buys it. Revoking a placement must not end the relationship, and
   /// the hourly expiry sweep must never see this field.
   isPartner          Boolean             @default(false)
+  /// How the driver works with us. True: on commission — we hand them jobs
+  /// (`/admin/drivers`) and they pay a share. False: by the monthly payment
+  /// only — never offered a job by us, and listed on the site only while a
+  /// PAID subscription runs (see tow-trucks/public-listing.ts). Admin-set.
+  worksOnCommission  Boolean             @default(true)
 
   /// When the placement was granted — the ORDER among drivers holding one in
   /// the same town, newest first. Not decoration: a driver who pays today is

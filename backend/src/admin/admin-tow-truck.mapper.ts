@@ -4,6 +4,7 @@ import { toAdminConsentSummary, type AdminConsentSummary } from '../privacy-cons
 import type { ServiceAreaJson, TowTruckWithImages } from '../tow-trucks/tow-truck.types'
 import { derivesHeavyEquipment } from '../tow-trucks/vehicle-types'
 import { isAreaFeaturedNow } from '../tow-trucks/featured'
+import { isPubliclyListed } from '../tow-trucks/public-listing'
 
 /**
  * Admin-list shape — deliberately NOT the raw Prisma row. Two reasons:
@@ -26,6 +27,14 @@ export interface AdminTowTruckSummary {
    * listing, and first on /admin/drivers. See schema.prisma.
    */
   isPartner: boolean
+  /** On commission, or by the monthly payment only — see TowTruck.worksOnCommission */
+  worksOnCommission: boolean
+  /**
+   * Whether the public site lists this driver right now. Differs from
+   * `isActive` for a by-payment-only driver whose period is over: still able
+   * to sign in and pay, off the site until they do.
+   */
+  listedOnSite: boolean
   /**
    * When the paid placement runs out — ISO, absent when there is none or when
    * it is one of the open-ended grants that predate durations.
@@ -129,7 +138,12 @@ export interface AdminTowTruckSummary {
 }
 
 export function toAdminTowTruckSummary(
-  truck: TowTruckWithImages & { privacyConsents: Pick<DriverPrivacyConsent, 'policyVersion' | 'acceptedAt' | 'revokedAt'>[] }): AdminTowTruckSummary {
+  truck: TowTruckWithImages & {
+    privacyConsents: Pick<DriverPrivacyConsent, 'policyVersion' | 'acceptedAt' | 'revokedAt'>[]
+    subscriptionPayments: { periodEnd: Date | null }[]
+  },
+  now: Date = new Date(),
+): AdminTowTruckSummary {
   return {
     id: truck.id,
     slug: truck.slug,
@@ -143,8 +157,10 @@ export function toAdminTowTruckSummary(
     // needs when a driver rings to ask why they are no longer on top.
     isFeatured: truck.isFeatured,
     isPartner: truck.isPartner,
+    worksOnCommission: truck.worksOnCommission,
+    listedOnSite: isPubliclyListed(truck, truck.subscriptionPayments[0]?.periodEnd, now),
     ...(truck.featuredUntil ? { featuredUntil: truck.featuredUntil.toISOString() } : {}),
-    ...(isAreaFeaturedNow(truck, new Date()) && truck.areaFeaturedUntil
+    ...(isAreaFeaturedNow(truck, now) && truck.areaFeaturedUntil
       ? { areaFeaturedUntil: truck.areaFeaturedUntil.toISOString() }
       : {}),
     vehicleBrand: truck.vehicleBrand,

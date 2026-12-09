@@ -381,6 +381,36 @@ or lapsed, «Մեր վարորդ» included — stays listed, but every public r
   none either. Tested in `contact-visibility.spec.ts`,
   `analytics-desktop-contact.spec.ts` and `subscription-timeline.spec.ts`.
 
+### Drivers who work by payment only
+
+`TowTruck.worksOnCommission` (default `true`, admin-set through
+`PATCH /admin/tow-trucks/:id/works-on-commission` `{ worksOnCommission }`) says how
+a driver works with us:
+
+| | On commission (`true`) | By payment only (`false`) |
+| --- | --- | --- |
+| `/admin/drivers` (we hand them jobs) | listed | never |
+| Public site | always, while `isActive` | only while a PAID subscription runs |
+| Sign-in, dashboard, app | yes | yes — so he can pay |
+
+- **The rule is one function**, `publiclyListed(now)` in
+  `backend/src/tow-trucks/public-listing.ts`, with `publiclyListedSql` for the
+  PostGIS query. It replaces `isActive: true` on every public read: the
+  listings (`buildWhere`), the counters (`findCoverage`), the nearest search and
+  its card fetch, `GET /tow-trucks/:slug`, the public free routes and the
+  homepage reviews. A profile that is not listed answers like a deactivated one
+  (`findInactivePlacement` matches it), so its visitors are sent to its area.
+- **Nothing is written** when a period ends or a payment lands: the listing is
+  derived at read time from the same `periodEnd > now` the contact rule uses.
+  No sweep can run late and no row can be left hidden after a payment.
+- **No message is sent** (Telegram or otherwise); it is shown where each side looks. The admin card shows «Միայն վճարով»
+  and, while hidden, «Կայքում թաքցված է» (`AdminTowTruckSummary.listedOnSite`);
+  the driver's dashboard shows a banner and opens «Վճարումներ»
+  (`worksOnCommission`, `listedOnSite` on `GET /my/subscription-payments/status`).
+- Tested against real Postgres in `migrations.pglite.spec.ts` (the SQL rule),
+  in `subscription-timeline.spec.ts` (a by-payment-only driver's month) and in
+  `vehicle-type-filter.spec.ts` / `admin-drivers.spec.ts` (the WHEREs).
+
 ### Paying through Idram
 
 Three URLs are registered with Idram, and which host each one lives on is the

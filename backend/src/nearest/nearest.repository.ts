@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common'
 import { Prisma } from '@prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
+import { publiclyListedSql } from '../tow-trucks/public-listing'
 import { SPECIALIST_VEHICLE_TYPES } from '../tow-trucks/vehicle-types'
 import type { NearestCandidateRow } from './nearest.types'
 
@@ -34,7 +35,7 @@ export class NearestRepository {
    * «Մանիպուլյատոր» and «Ծանր տեխնիկա» are landing-page-only
    * (`SPECIALIST_VEHICLE_TYPES`), and someone pressing "find the nearest
    * evacuator" next to a broken car is the clearest case of general discovery
-   * there is. The clause sits inside this query for the same reason `isActive`
+   * there is. The clause sits inside this query for the same reason the listing rule
    * does: dropping them from the result afterwards would silently return fewer
    * than N drivers — and on this page N is small and the visitor is stranded.
    *
@@ -44,11 +45,11 @@ export class NearestRepository {
    *
    * ## The filters are the publication rule, restated
    *
-   * `isActive` is the only publication flag this system has: a `TowTruck` row
-   * exists only because an admin approved a registration, and `isActive: false`
-   * is what hides one again. Both halves are enforced here rather than left to a
-   * later filter, because a search that fetched deactivated drivers and dropped
-   * them afterwards would silently return fewer than N results.
+   * `publiclyListedSql` is the same rule every listing applies (active, and on
+   * commission or paid up — see tow-trucks/public-listing.ts). It is enforced
+   * here rather than left to a later filter, because a search that fetched
+   * unlisted drivers and dropped them afterwards would silently return fewer
+   * than N results.
    *
    * `location IS NOT NULL` excludes every driver approved before coordinates
    * existed. It is not strictly needed — the operators below never match NULL —
@@ -84,7 +85,7 @@ export class NearestRepository {
         t."latitude",
         t."longitude"
       FROM "TowTruck" t, origin o
-      WHERE t."isActive" = true
+      WHERE ${publiclyListedSql(new Date())}
         AND t."vehicleType" NOT IN (${Prisma.join([...SPECIALIST_VEHICLE_TYPES])})
         AND t."location" IS NOT NULL
         AND ST_DWithin(t."location", o.point, ${radiusMeters}::double precision)

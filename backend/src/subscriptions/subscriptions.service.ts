@@ -6,6 +6,7 @@ import { renewalPeriod, subscriptionPeriod } from './subscription-period'
 import { findSubscriptionPlan, SUBSCRIPTION_PLANS } from './subscription-plans'
 import { toSubscriptionPaymentApi, toSubscriptionPlanApi } from './subscription.mapper'
 import { derivePaymentStatus } from './subscription-status'
+import { isPubliclyListed } from '../tow-trucks/public-listing'
 import type {
   CreatedSubscriptionPaymentApi,
   MySubscriptionStatusApi,
@@ -57,13 +58,19 @@ export class SubscriptionsService {
 
   /** Whether the site shows this driver's own phone, and until when */
   async getMyStatus(towTruckId: number): Promise<MySubscriptionStatusApi> {
-    const coverage = await this.subscriptionsRepository.findCoverage([towTruckId])
+    const [coverage, terms] = await Promise.all([
+      this.subscriptionsRepository.findCoverage([towTruckId]),
+      this.subscriptionsRepository.findListingTerms(towTruckId),
+    ])
     const paidThrough = coverage.get(towTruckId)?.paidThrough ?? null
+    const worksOnCommission = terms?.worksOnCommission ?? true
     return {
       contactVisible: !this.contactsPaidOnly || derivePaymentStatus(paidThrough) === 'paid',
       paidUntil: paidThrough?.toISOString(),
       daysLeft: daysUntil(paidThrough),
       paymentsEnabled: this.idram.isConfigured,
+      worksOnCommission,
+      listedOnSite: terms ? isPubliclyListed(terms, paidThrough, new Date()) : false,
     }
   }
 

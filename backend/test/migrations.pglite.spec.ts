@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { PGlite } from '@electric-sql/pglite'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { publiclyListedSql } from '../src/tow-trucks/public-listing'
 
 /**
  * Every migration, applied in order, against a real Postgres.
@@ -387,5 +388,46 @@ describe('DriverPrivacyConsent', () => {
       `SELECT count(*) FROM "DriverPrivacyConsent" WHERE "towTruckId" = 14`,
     )
     expect(Number(rows[0]!.count)).toBe(0)
+  })
+})
+
+describe('the public listing rule, in SQL', () => {
+  const NOW = new Date('2026-12-09T12:00:00.000Z')
+
+  async function pay(towTruckId: number, periodEnd: string, status: 'PAID' | 'PENDING' = 'PAID'): Promise<void> {
+    await db.query(
+      `INSERT INTO "SubscriptionPayment" ("towTruckId", kind, "planCode", amount, currency, "durationMonths",
+         "periodStart", "periodEnd", status, "updatedAt")
+       VALUES ($1, 'SUBSCRIPTION', 'ONE_MONTH', 5000, 'AMD', 1, $2::timestamp - interval '1 month', $2::timestamp, $3, now())`,
+      [towTruckId, periodEnd, status],
+    )
+  }
+
+  beforeAll(async () => {
+    await seedTruck(9101, 'commission-unpaid', '+37499910101')
+    await seedTruck(9102, 'payment-only-paid', '+37499910102')
+    await seedTruck(9103, 'payment-only-lapsed', '+37499910103')
+    await seedTruck(9104, 'payment-only-pending', '+37499910104')
+    await seedTruck(9105, 'commission-deactivated', '+37499910105')
+    await seedTruck(9106, 'payment-only-never-paid', '+37499910106')
+    await db.query(`UPDATE "TowTruck" SET "worksOnCommission" = false WHERE id IN (9102, 9103, 9104, 9106)`)
+    await db.query(`UPDATE "TowTruck" SET "isActive" = false WHERE id = 9105`)
+    await pay(9102, '2026-12-20T00:00:00')
+    await pay(9103, '2026-12-01T00:00:00')
+    await pay(9104, '2026-12-20T00:00:00', 'PENDING')
+  })
+
+  it('starts every existing driver on commission', async () => {
+    const { rows } = await db.query<{ worksOnCommission: boolean }>(`SELECT "worksOnCommission" FROM "TowTruck" WHERE id = 9101`)
+    expect(rows[0]!.worksOnCommission).toBe(true)
+  })
+
+  it('lists a driver on commission, and a by-payment-only driver only while a PAID period runs', async () => {
+    const rule = publiclyListedSql(NOW)
+    const { rows } = await db.query<{ id: number }>(
+      `SELECT t.id FROM "TowTruck" t WHERE ${rule.text} AND t.id BETWEEN 9101 AND 9106 ORDER BY t.id`,
+      rule.values,
+    )
+    expect(rows.map((row) => row.id)).toEqual([9101, 9102])
   })
 })

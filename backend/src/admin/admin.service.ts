@@ -796,7 +796,8 @@ export class AdminService {
       yerevan: query.yerevan,
       search: query.search,
     })
-    return trucks.map((truck) => toAdminTowTruckSummary(truck))
+    const now = new Date()
+    return trucks.map((truck) => toAdminTowTruckSummary(truck, now))
   }
 
   /**
@@ -1257,6 +1258,16 @@ export class AdminService {
 
     const updated = await this.towTrucksRepository.setPartner(id, isPartner)
     return { id: updated.id, isPartner: updated.isPartner }
+  }
+
+  async setTowTruckWorksOnCommission(
+    id: number,
+    worksOnCommission: boolean,
+  ): Promise<{ id: number; worksOnCommission: boolean }> {
+    const towTruck = await this.towTrucksRepository.findStatusById(id)
+    if (!towTruck) throw new NotFoundException(`Էվակուատոր #${id}-ը չի գտնվել`)
+    const updated = await this.towTrucksRepository.setWorksOnCommission(id, worksOnCommission)
+    return { id: updated.id, worksOnCommission: updated.worksOnCommission }
   }
 
   async setTowTruckHeavyEquipment(

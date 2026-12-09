@@ -21,10 +21,10 @@ function prismaSpy() {
 const whereOf = (spy: ReturnType<typeof vi.fn>) => (spy.mock.calls[0] as [{ where: unknown }])[0].where
 
 describe('TowTrucksRepository.findDriversForAdmin', () => {
-  it('lists active drivers only', async () => {
+  it('lists active drivers who work on commission only', async () => {
     const { repository, findMany } = prismaSpy()
     await repository.findDriversForAdmin({}, NOW, 10)
-    expect(whereOf(findMany)).toEqual({ AND: [{ isActive: true }] })
+    expect(whereOf(findMany)).toEqual({ AND: [{ isActive: true, worksOnCommission: true }] })
   })
 
   it('filters a city by coverage, exactly like the public listing', async () => {

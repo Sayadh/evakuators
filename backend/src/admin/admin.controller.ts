@@ -37,6 +37,7 @@ import type { AdminFeaturedResult } from './admin-tow-truck.mapper'
 import { SetTowTruckFeaturedDto } from './dto/set-tow-truck-featured.dto'
 import { SetTowTruckPartnerDto } from './dto/set-tow-truck-partner.dto'
 import { SetTowTruckHeavyEquipmentDto } from './dto/set-tow-truck-heavy-equipment.dto'
+import { SetTowTruckWorksOnCommissionDto } from './dto/set-tow-truck-works-on-commission.dto'
 import { SetTowTruckPhoneDto } from './dto/set-tow-truck-phone.dto'
 
 /** Moderation endpoints — every route requires a valid admin JWT (see AdminAuthModule) */
@@ -292,6 +293,19 @@ export class AdminController {
     @Body() dto: SetTowTruckPartnerDto,
   ): Promise<{ id: number; isPartner: boolean }> {
     return this.adminService.setTowTruckPartner(id, dto.isPartner)
+  }
+
+  /**
+   * On commission, or by the monthly payment only. Off takes the driver off
+   * `/admin/drivers` at once, and off the public site whenever no paid period
+   * runs — see tow-trucks/public-listing.ts.
+   */
+  @Patch('tow-trucks/:id/works-on-commission')
+  setWorksOnCommission(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: SetTowTruckWorksOnCommissionDto,
+  ): Promise<{ id: number; worksOnCommission: boolean }> {
+    return this.adminService.setTowTruckWorksOnCommission(id, dto.worksOnCommission)
   }
 
   /**

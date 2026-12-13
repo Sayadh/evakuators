@@ -13,6 +13,7 @@
       "env": { "EXPO_PUBLIC_API_BASE_URL": "https://staging-api.evakuators.am/api/v1" }
     },
     "production": {
+      "environment": "production",
       "autoIncrement": true,
       "channel": "production",
       "env": { "EXPO_PUBLIC_API_BASE_URL": "https://api.evakuators.am/api/v1" }

@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { ANALYTICS_OVERVIEW_CARDS, type AnalyticsCardDefinition } from '~/constants/analytics'
+import { overviewCardsFor, type AnalyticsCardDefinition } from '~/constants/analytics'
 import type { AnalyticsOverview } from '~/types/analytics'
 import { cardAllTimeValue, cardPeriodValue } from '~/utils/analyticsCardValues'
 import { formatCount } from '~/utils/formatters'
 
 /**
  * The overview numbers. Markup is driven entirely by
- * ANALYTICS_OVERVIEW_CARDS — adding or reordering a metric is a change to that
- * constant, never to this template.
+ * overviewCardsFor() — adding or reordering a metric is a change there, never
+ * to this template. The second card depends on whose number the public card
+ * shows (`overview.contactVisible`); absent (an older API) keeps the old row.
  *
  * Each card declares where its numbers come from (`source`), and both readers
  * below switch on that exhaustively. The `never` in the default arm is what
@@ -19,6 +20,8 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+
+const cards = computed(() => overviewCardsFor(props.overview.contactVisible === true))
 
 /**
  * Both readers live in `utils/analyticsCardValues.ts` as pure functions — they
@@ -37,7 +40,7 @@ function allTimeValue(card: AnalyticsCardDefinition): number {
 
 <template>
   <div class="analytics-cards">
-    <article v-for="card in ANALYTICS_OVERVIEW_CARDS" :key="card.id" class="analytics-card">
+    <article v-for="card in cards" :key="card.id" class="analytics-card">
       <header class="analytics-card__head">
         <span class="analytics-card__icon"><AppIcon :name="card.icon" :size="18" /></span>
         <h4 class="analytics-card__label">{{ card.label }}</h4>

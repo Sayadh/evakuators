@@ -195,6 +195,7 @@ export enum AnalyticsReviewStatus {
 /** The cards on the analytics overview — a presentation list, not the event taxonomy */
 export enum AnalyticsCard {
   PageViews = 'PAGE_VIEWS',
+  PhoneClicks = 'PHONE_CLICKS',
   ReferralsSite = 'REFERRALS_SITE',
   ReferralsAdmin = 'REFERRALS_ADMIN',
 }

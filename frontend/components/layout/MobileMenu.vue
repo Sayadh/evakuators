@@ -11,7 +11,6 @@ interface Props {
 defineProps<Props>()
 
 const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>()
-// The nav is the same in both site designs (owner's call, 2026-11-18)
 const navLinks = NAV_LINKS
 </script>
 

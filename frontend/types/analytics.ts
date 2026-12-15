@@ -46,6 +46,12 @@ export interface AnalyticsOverview {
    * may briefly talk to an API that predates the field, and that must read as 0.
    */
   referrals?: AnalyticsReferralCounters
+  /**
+   * True while the public card shows the driver's own number — the second card
+   * is then their calls, not jobs referred from the site. Optional for an API
+   * that predates it; absent reads as false (the card the driver had before).
+   */
+  contactVisible?: boolean
 }
 
 /** Mirrors backend `AnalyticsReferralCountersApi` */

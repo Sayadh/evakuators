@@ -110,8 +110,9 @@ function setSharePaid(value: boolean): void {
         <input
           v-model="amount"
           class="referral-row__input"
-          type="number"
+          type="text"
           inputmode="numeric"
+          autocomplete="off"
           placeholder="Գումար, ֏"
           @keyup.enter="saveAmount"
         >

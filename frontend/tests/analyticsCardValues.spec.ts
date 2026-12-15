@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ANALYTICS_OVERVIEW_CARDS } from '~/constants/analytics'
+import { ALL_ANALYTICS_OVERVIEW_CARDS, chartMetricsFor, overviewCardsFor } from '~/constants/analytics'
 import type { AnalyticsOverview } from '~/types/analytics'
 import { AnalyticsCard, AnalyticsEventType } from '~/types/enums'
 import { cardAllTimeValue, cardPeriodValue } from '~/utils/analyticsCardValues'
@@ -24,15 +24,44 @@ function overview(patch: Partial<AnalyticsOverview> = {}): AnalyticsOverview {
   } as AnalyticsOverview
 }
 
-const card = (id: AnalyticsCard) => ANALYTICS_OVERVIEW_CARDS.find((item) => item.id === id)!
+const card = (id: AnalyticsCard) => ALL_ANALYTICS_OVERVIEW_CARDS.find((item) => item.id === id)!
 
 describe('overview cards', () => {
-  it('are views, referrals from the site and referrals from the admin — in that order', () => {
-    expect(ANALYTICS_OVERVIEW_CARDS.map((item) => item.id)).toEqual([
+  it('platform number on the card (unpaid): views, referrals from the site, referrals from the admin', () => {
+    expect(overviewCardsFor(false).map((item) => item.id)).toEqual([
       AnalyticsCard.PageViews,
       AnalyticsCard.ReferralsSite,
       AnalyticsCard.ReferralsAdmin,
     ])
+  })
+
+  it('own number on the card (paid): calls are the second card and there is no «orders from the site»', () => {
+    expect(overviewCardsFor(true).map((item) => item.id)).toEqual([
+      AnalyticsCard.PageViews,
+      AnalyticsCard.PhoneClicks,
+      AnalyticsCard.ReferralsAdmin,
+    ])
+  })
+
+  it('cards and chart agree: calls appear in both or in neither', () => {
+    for (const visible of [true, false]) {
+      const cardHasCalls = overviewCardsFor(visible).some((item) => item.id === AnalyticsCard.PhoneClicks)
+      const chartHasCalls = chartMetricsFor(visible).some((m) => m.eventType === AnalyticsEventType.PhoneClick)
+      expect(cardHasCalls).toBe(chartHasCalls)
+    }
+  })
+
+  it('read calls from the PHONE_CLICK counters', () => {
+    const o = overview({
+      totals: { ...zeroTotals, [AnalyticsEventType.PhoneClick]: 4 },
+      allTimeTotals: { ...zeroTotals, [AnalyticsEventType.PhoneClick]: 70 },
+    })
+    expect(cardPeriodValue(card(AnalyticsCard.PhoneClicks), o)).toBe(4)
+    expect(cardAllTimeValue(card(AnalyticsCard.PhoneClicks), o)).toBe(70)
+  })
+
+  it('the calls hint says «pressed», never that a call took place', () => {
+    expect(card(AnalyticsCard.PhoneClicks).hint).toContain('սեղմել')
   })
 
   it('read views from totals and allTimeTotals', () => {

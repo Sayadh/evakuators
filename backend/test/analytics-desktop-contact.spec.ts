@@ -48,7 +48,7 @@ function setup(options: { paid?: boolean; duplicate?: boolean; paidOnly?: boolea
     { create: vi.fn().mockReturnValue({ statDate: '2026-11-27' }) } as never,
     {} as never,
     { notifyContactIntent } as never,
-    { isPaid, paidOnly: options.paidOnly ?? true } as never,
+    { isPaid, paidOnly: async () => options.paidOnly ?? true } as never,
     { notifyCardCall } as never,
   )
   return { service, recordEvent, notifyContactIntent, notifyCardCall, driver }

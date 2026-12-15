@@ -3,10 +3,11 @@ import type { CreateReferralDto } from './dto/create-referral.dto'
 import type { ListReferralsQuery } from './dto/referral-updates.dto'
 import { ReferralsRepository, type ReferralFilters, type ReferralWithDriver } from './referrals.repository'
 import type { CommissionQuoteApi, ReferralApi, ReferralBalanceApi, ReferralsApi } from './referrals.types'
-import { toExcelCsv } from '../common/csv'
 import { commissionFor, isPercentCommission, referrerShareFor, type CommissionRule } from '../commission/commission-rule'
 import { CommissionService } from '../commission/commission.service'
-import { referralExportRows } from './referral-export.rows'
+import { referralReportWorkbook } from './referral-report.workbook'
+import type { ExportReferralsQuery } from './dto/export-referrals.query'
+import { dateKeyRangeToInstants, dateKeyToDate, dateToDateKey } from '../analytics/analytics.utils'
 
 export const REFERRALS_LIST_LIMIT = 300
 export const REFERRALS_EXPORT_LIMIT = 10_000
@@ -48,6 +49,18 @@ export function toReferralApi(referral: ReferralWithDriver, rule: CommissionRule
     ...(referral.referrerSharePaidAt ? { referrerSharePaidAt: referral.referrerSharePaidAt.toISOString() } : {}),
     createdAt: referral.createdAt.toISOString(),
   }
+}
+
+/** Both days or neither; real calendar days, in order. The DTO only checks the shape. */
+export function reportPeriod(from?: string, to?: string): { from: string; to: string } | undefined {
+  if (from === undefined && to === undefined) return undefined
+  if (from === undefined || to === undefined) throw new BadRequestException('Նշեք և սկիզբը, և ավարտը')
+  for (const key of [from, to]) {
+    const day = dateKeyToDate(key)
+    if (Number.isNaN(day.getTime()) || dateToDateKey(day) !== key) throw new BadRequestException(`Սխալ ամսաթիվ՝ ${key}`)
+  }
+  if (from > to) throw new BadRequestException('Սկիզբը չի կարող լինել ավարտից հետո')
+  return { from, to }
 }
 
 @Injectable()
@@ -102,13 +115,18 @@ export class ReferralsService {
     return { items: rows.map((row) => toReferralApi(row, rule)), summary }
   }
 
-  /** The filtered referrals as an Excel-ready CSV, oldest first, with a total row */
-  async exportCsv(query: ListReferralsQuery): Promise<string> {
+  /** The report the dialog asked for, as an .xlsx: a summary sheet, then a sheet per driver */
+  async exportReport(query: ExportReferralsQuery): Promise<Buffer> {
+    const period = reportPeriod(query.from, query.to)
     const rows = await this.referralsRepository.list(
-      { ...this.filters(query), status: query.status },
+      {
+        status: query.status,
+        towTruckId: query.towTruckId,
+        ...(period ? { createdAt: dateKeyRangeToInstants(period.from, period.to) } : {}),
+      },
       REFERRALS_EXPORT_LIMIT,
     )
-    return toExcelCsv(referralExportRows(rows.reverse()))
+    return referralReportWorkbook(rows.reverse(), { period, status: query.status, towTruckId: query.towTruckId })
   }
 
   async setAmount(id: number, orderAmount: number): Promise<ReferralApi> {
@@ -124,6 +142,11 @@ export class ReferralsService {
   }
 
   /** Drivers who hand us jobs, the biggest open balance first */
+  /** «Archive the ones with no amount» — returns how many were set aside */
+  async archiveWithoutAmount(): Promise<{ archived: number }> {
+    return { archived: await this.referralsRepository.archiveWithoutAmount(new Date()) }
+  }
+
   async balances(): Promise<ReferralBalanceApi[]> {
     const rows = await this.referralsRepository.driverBalances()
     return rows

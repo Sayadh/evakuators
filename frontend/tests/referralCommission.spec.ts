@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { referralPlace } from '~/utils/adminDriverFilters'
 import * as commission from '~/utils/referralCommission'
@@ -12,6 +14,15 @@ describe('parseOrderAmount', () => {
     expect(commission.parseOrderAmount('')).toBeNull()
     expect(commission.parseOrderAmount('0')).toBeNull()
     expect(commission.parseOrderAmount('1500.5')).toBeNull()
+  })
+})
+
+describe('the referral list amount field', () => {
+  it('is a text input, because v-model on type="number" hands parseOrderAmount a number', () => {
+    const row = readFileSync(fileURLToPath(new URL('../components/admin/ReferralRow.vue', import.meta.url)), 'utf8')
+    const input = row.match(/<input[^>]*v-model="amount"[^>]*>/)?.[0] ?? ''
+    expect(input).toContain('type="text"')
+    expect(input).not.toContain('type="number"')
   })
 })
 

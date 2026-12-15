@@ -7,10 +7,13 @@ import { describe, expect, it, vi } from 'vitest'
 import { AdminJwtGuard } from '../src/admin-auth/admin-jwt.guard'
 import { CreateReferralDto } from '../src/referrals/dto/create-referral.dto'
 import { commissionFor, DEFAULT_COMMISSION_RULE, referrerShareFor } from '../src/commission/commission-rule'
-import { REFERRAL_EXPORT_HEADER, referralExportRows, referralSettlement, settlementVerdict } from '../src/referrals/referral-export.rows'
+import ExcelJS from 'exceljs'
+import { adminVerdict, driverAccounts, driverVerdict, executedJob, sentJob, totalVerdict } from '../src/referrals/referral-report'
+import { referralReportWorkbook } from '../src/referrals/referral-report.workbook'
+import { ExportReferralsQuery } from '../src/referrals/dto/export-referrals.query'
 import { ReferralsController } from '../src/referrals/referrals.controller'
 import { ReferralsRepository } from '../src/referrals/referrals.repository'
-import { ReferralsService } from '../src/referrals/referrals.service'
+import { ReferralsService, reportPeriod } from '../src/referrals/referrals.service'
 
 describe('the shared commission rule', () => {
   const fee = (amount: number) => commissionFor(amount, DEFAULT_COMMISSION_RULE)
@@ -249,55 +252,138 @@ describe('ReferralsController', () => {
   })
 })
 
-describe('referralExportRows', () => {
-  it('writes one row per referral and totals the amounts and the commission still owed', () => {
-    const rows = referralExportRows([
-      referralRow({ orderAmount: 15000, commission: 1200, routeFrom: 'Կոմիտաս 5', routeTo: 'Աբովյան' }),
-      referralRow({ orderAmount: 9000, commission: 1000, commissionPaidAt: new Date('2026-12-03T12:00:00Z') }),
-      referralRow({ source: 'ADMIN' }),
-    ] as never)
+describe('referral report', () => {
+  const gor = { driverName: 'Գոռ', companyName: null, phone: '+37491000005' }
+  // Aram did a job Gor sent us: Aram owes 1 600, the admin owes Gor 1 280.
+  const shared = referralRow({ id: 1, source: 'DRIVER', orderAmount: 20000, commission: 1600, referrerTowTruckId: 5, referrerShare: 1280, referrer: gor, routeFrom: 'Կոմիտաս 5', routeTo: 'Աբովյան' })
+  // Gor did a job the admin gave him and already paid its 1 000.
+  const gorsJob = referralRow({ id: 2, towTruckId: 5, towTruck: gor, source: 'ADMIN', orderAmount: 10000, commission: 1000, commissionPaidAt: new Date('2026-12-04T08:00:00Z') })
+  // A job still waiting for its amount.
+  const noAmount = referralRow({ id: 3, source: 'ADMIN' })
+  const referrals = [shared, gorsJob, noAmount] as never
 
-    expect(rows[0]).toEqual(REFERRAL_EXPORT_HEADER)
-    expect(rows[1]).toEqual([
-      '03.12.2026, 14:00',
-      'Արամ',
-      '+37491000001',
-      'Կոմիտաս 5',
-      'Աբովյան',
-      'Կայքից',
-      '',
-      '15000',
-      '1200',
-      'Ոչ',
-      '',
-      '',
+  const sheetRows = async (scope = {}) => {
+    const workbook = new ExcelJS.Workbook()
+    await workbook.xlsx.load(await referralReportWorkbook(referrals, scope))
+    return Object.fromEntries(
+      workbook.worksheets.map((sheet) => {
+        const rows: unknown[][] = []
+        sheet.eachRow((row) => rows.push((row.values as unknown[]).slice(1)))
+        return [sheet.name, rows]
+      }),
+    )
+  }
+
+  it('puts each job in the account of whoever owes money on it', () => {
+    const accounts = driverAccounts(referrals)
+    expect(accounts.map((a) => [a.driver.driverName, a.executed.map((r) => r.id), a.sent.map((r) => r.id), a.owesAdmin, a.adminOwes])).toEqual([
+      ['Արամ', [1, 3], [], 1600, 0],
+      ['Գոռ', [2], [1], 0, 1280],
     ])
-    expect(rows[2]![9]).toBe('03.12.2026, 16:00')
-    expect(rows[3]!.slice(3, 10)).toEqual(['Աշտարակ', '', 'Ադմինից', '', '', '', ''])
-    expect(rows[4]!.slice(0, 1)).toEqual(['Ընդամենը'])
-    expect(rows[4]!.slice(7, 9)).toEqual(['24000', '1200'])
   })
 
-  it('nets what each driver owes us against the shares we owe them', () => {
-    const gor = { driverName: 'Գոռ', companyName: null, phone: '+37491000005' }
-    const referrals = [
-      // Aram did a job and owes 1 600; Gor sent it and is owed 1 280.
-      referralRow({ source: 'DRIVER', commission: 1600, referrerTowTruckId: 5, referrerShare: 1280, referrer: gor }),
-      // Gor did a job and owes 1 000.
-      referralRow({ towTruckId: 5, towTruck: gor, commission: 1000 }),
-      // A share already settled counts for nothing.
-      referralRow({ source: 'DRIVER', commission: 1000, commissionPaidAt: new Date(), referrerTowTruckId: 5, referrerShare: 800, referrerSharePaidAt: new Date(), referrer: gor }),
-    ] as never
+  it('reads a job from the driver side: when it was sent, the route, what is due and whether it is settled', () => {
+    expect(executedJob(shared as never)).toEqual({
+      sentAt: '03.12.2026, 14:00',
+      route: 'Կոմիտաս 5 → Աբովյան',
+      source: 'Վարորդ',
+      orderAmount: 20000,
+      due: 1600,
+      status: 'Չվճարված',
+      state: 'open',
+    })
+    expect(executedJob(gorsJob as never).status).toBe('Վճարված 04.12.2026')
+    expect(executedJob(noAmount as never)).toMatchObject({ orderAmount: null, due: null, status: 'Գումար չկա', state: 'no-amount' })
+    expect(sentJob(shared as never)).toMatchObject({ due: 1280, status: 'Չտրված' })
+  })
 
-    expect(referralSettlement(referrals).map(({ driver, owesUs, weOwe }) => [driver.driverName, owesUs, weOwe])).toEqual([
-      ['Արամ', 1600, 0],
-      ['Գոռ', 1000, 1280],
-    ])
-    expect(settlementVerdict(1600, 0)).toBe('Վարորդը պետք է վճարի 1600 ֏')
-    expect(settlementVerdict(1000, 1280)).toBe('Ադմինը պետք է վճարի 280 ֏')
+  it('tells the driver and the admin who pays whom', () => {
+    expect(driverVerdict(1600, 0)).toBe('Դու պետք է վճարես ադմինին 1600 ֏')
+    expect(driverVerdict(1000, 1280)).toBe('Ադմինը պետք է վճարի քեզ 280 ֏')
+    expect(driverVerdict(500, 500)).toBe('Հաշվարկը փակ է')
+    expect(adminVerdict(1600, 0)).toBe('Վարորդը պետք է վճարի 1600 ֏')
+    expect(totalVerdict(1600, 1280)).toBe('Վարորդները պետք է վճարեն 320 ֏')
+  })
 
-    const rows = referralExportRows(referrals)
-    expect(rows.at(-1)).toEqual(['Ընդամենը', '', '2600', '1280', 'Ընդհանուր՝ վարորդները պետք է վճարեն 1320 ֏'])
+  it('writes a summary sheet first, then one sheet per driver', async () => {
+    const sheets = await sheetRows({ period: { from: '2026-12-01', to: '2026-12-31' }, status: 'open' })
+    expect(Object.keys(sheets)).toEqual(['Ամփոփում', 'Արամ', 'Գոռ'])
+    const summary = sheets['Ամփոփում']!
+    expect(summary[1]).toEqual(['Ժամանակահատված', '01.12.2026 – 31.12.2026'])
+    expect(summary.find((row) => row[0] === 'Արամ')).toEqual(['Արամ', '+37491000001', 2, 1600, 0, 0, 'Վարորդը պետք է վճարի 1600 ֏'])
+    expect(summary.find((row) => row[0] === 'Գոռ')).toEqual(['Գոռ', '+37491000005', 1, 0, 1, 1280, 'Ադմինը պետք է վճարի 1280 ֏'])
+    expect(summary.at(-1)).toEqual(['Ընդամենը', '', '', 1600, '', 1280, 'Վարորդները պետք է վճարեն 320 ֏'])
+  })
+
+  it('shows the driver his name and phone once, his two sides, and the net only when both exist', async () => {
+    const sheets = await sheetRows()
+    const gorSheet = sheets['Գոռ']!
+    expect(gorSheet.slice(0, 2)).toEqual([['Գոռ'], ['+37491000005']])
+    const flat = gorSheet.map((row) => row[0])
+    expect(flat).toContain('Ադմինը ուղարկել է քեզ')
+    expect(flat).toContain('Դու ուղարկել ես ադմինին')
+    // His sent job does not say who did it.
+    expect(gorSheet.some((row) => row.includes('Արամ'))).toBe(false)
+    expect(gorSheet.find((row) => row[0] === 'Դու պետք է վճարես ադմինին, ֏')?.[4]).toBe(0)
+    expect(gorSheet.find((row) => row[0] === 'Ադմինը պետք է վճարի քեզ, ֏')?.[4]).toBe(1280)
+    expect(flat.at(-1)).toBe('Արդյունք՝ Ադմինը պետք է վճարի քեզ 1280 ֏')
+
+    const aramSheet = sheets['Արամ']!
+    expect(aramSheet.map((row) => row[0])).not.toContain('Դու ուղարկել ես ադմինին')
+    expect(aramSheet.at(-1)).toEqual(['Դու պետք է վճարես ադմինին, ֏', '', '', '', 1600])
+  })
+
+  it('gives one driver only his own sheet, with no summary', async () => {
+    expect(Object.keys(await sheetRows({ towTruckId: 5 }))).toEqual(['Գոռ'])
+  })
+})
+
+describe('reportPeriod', () => {
+  it('is all time when no day is given', () => {
+    expect(reportPeriod()).toBeUndefined()
+  })
+
+  it('takes both days, in order', () => {
+    expect(reportPeriod('2026-11-01', '2026-11-30')).toEqual({ from: '2026-11-01', to: '2026-11-30' })
+    expect(reportPeriod('2026-11-05', '2026-11-05')).toEqual({ from: '2026-11-05', to: '2026-11-05' })
+  })
+
+  it('refuses one day alone, a day that does not exist, and a reversed range', () => {
+    expect(() => reportPeriod('2026-11-01')).toThrow(BadRequestException)
+    expect(() => reportPeriod('2026-02-30', '2026-03-01')).toThrow(BadRequestException)
+    expect(() => reportPeriod('2026-13-01', '2026-13-02')).toThrow(BadRequestException)
+    expect(() => reportPeriod('2026-11-30', '2026-11-01')).toThrow(BadRequestException)
+  })
+})
+
+describe('ExportReferralsQuery', () => {
+  const errors = (input: Record<string, unknown>) =>
+    validateSync(plainToInstance(ExportReferralsQuery, input)).map((error) => error.property)
+
+  it('accepts the dialog choices', () => {
+    expect(errors({ status: 'open', from: '2026-11-01', to: '2026-11-30', towTruckId: '5' })).toEqual([])
+    expect(errors({})).toEqual([])
+  })
+
+  it('refuses an unknown status and a day in another shape', () => {
+    expect(errors({ status: 'unpaid' })).toContain('status')
+    expect(errors({ from: '01.11.2026' })).toContain('from')
+  })
+})
+
+describe('ReferralsService.exportReport', () => {
+  it('asks the repository for the window in Armenia days, and the one driver', async () => {
+    const list = vi.fn(async () => [])
+    const service = new ReferralsService({ list } as never, COMMISSION)
+    await service.exportReport({ status: 'open', from: '2026-11-01', to: '2026-11-30', towTruckId: 5 })
+    expect(list).toHaveBeenCalledWith(
+      {
+        status: 'open',
+        towTruckId: 5,
+        createdAt: { gte: new Date('2026-10-31T20:00:00.000Z'), lt: new Date('2026-11-30T20:00:00.000Z') },
+      },
+      expect.any(Number),
+    )
   })
 })
 
@@ -309,12 +395,59 @@ describe('ReferralsRepository.list — one driver, either side', () => {
   }
 
   it('matches a driver as the one who did the job or the one who sent it', async () => {
-    expect(await whereOf({ towTruckId: 5 })).toEqual({ AND: [{ OR: [{ towTruckId: 5 }, { referrerTowTruckId: 5 }] }] })
+    expect(await whereOf({ towTruckId: 5 })).toEqual({ AND: [{ archivedAt: null }, { OR: [{ towTruckId: 5 }, { referrerTowTruckId: 5 }] }] })
+  })
+
+  it('counts a job still waiting for its amount as open', async () => {
+    expect(await whereOf({ status: 'open' })).toEqual({
+      AND: [
+        { archivedAt: null },
+        {
+          OR: [
+            { orderAmount: null },
+            { commission: { not: null }, commissionPaidAt: null },
+            { referrerShare: { not: null }, referrerSharePaidAt: null },
+          ],
+        },
+      ],
+    })
+  })
+
+  it('narrows to the days asked for', async () => {
+    const createdAt = { gte: new Date('2026-10-31T20:00:00Z'), lt: new Date('2026-11-30T20:00:00Z') }
+    expect(await whereOf({ createdAt })).toEqual({ AND: [{ archivedAt: null }, { createdAt }] })
   })
 
   it('narrows to one side when asked', async () => {
-    expect(await whereOf({ towTruckId: 5, role: 'executor' })).toEqual({ AND: [{ towTruckId: 5 }] })
-    expect(await whereOf({ towTruckId: 5, role: 'referrer' })).toEqual({ AND: [{ referrerTowTruckId: 5 }] })
+    expect(await whereOf({ towTruckId: 5, role: 'executor' })).toEqual({ AND: [{ archivedAt: null }, { towTruckId: 5 }] })
+    expect(await whereOf({ towTruckId: 5, role: 'referrer' })).toEqual({ AND: [{ archivedAt: null }, { referrerTowTruckId: 5 }] })
+  })
+})
+
+describe('archived jobs (2026-12-15)', () => {
+  const whereOf = async (filters: Record<string, unknown>) => {
+    const findMany = vi.fn(async () => [])
+    await new ReferralsRepository({ dispatchReferral: { findMany } } as never).list(filters as never, 10)
+    return (findMany.mock.calls as unknown as [{ where: unknown }][])[0]![0].where
+  }
+
+  it('are out of every admin list, even with no filter at all', async () => {
+    expect(await whereOf({})).toEqual({ AND: [{ archivedAt: null }] })
+    expect(await whereOf({ status: 'no-amount' })).toEqual({ AND: [{ archivedAt: null }, { orderAmount: null }] })
+  })
+
+  it('archiving touches only jobs with no amount that are not archived yet', async () => {
+    const updateMany = vi.fn(async () => ({ count: 118 }))
+    const now = new Date('2026-12-15T18:00:00Z')
+    const archived = await new ReferralsRepository({ dispatchReferral: { updateMany } } as never).archiveWithoutAmount(now)
+    expect(archived).toBe(118)
+    expect(updateMany).toHaveBeenCalledWith({ where: { orderAmount: null, archivedAt: null }, data: { archivedAt: now } })
+  })
+
+  it("still count in the driver's own numbers", async () => {
+    const groupBy = vi.fn(async () => [])
+    await new ReferralsRepository({ dispatchReferral: { groupBy } } as never).countBySource(7)
+    expect(groupBy).toHaveBeenCalledWith(expect.objectContaining({ where: { towTruckId: 7 } }))
   })
 })
 

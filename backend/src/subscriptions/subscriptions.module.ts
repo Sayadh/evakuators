@@ -1,5 +1,6 @@
 import { Module, forwardRef } from '@nestjs/common'
 import { AdminAuthModule } from '../admin-auth/admin-auth.module'
+import { ContactsModeModule } from '../contacts-mode/contacts-mode.module'
 import { IdramModule } from '../idram/idram.module'
 import { DriverAuthModule } from '../driver-auth/driver-auth.module'
 import { TowTrucksModule } from '../tow-trucks/tow-trucks.module'
@@ -20,6 +21,7 @@ import { SubscriptionsService } from './subscriptions.service'
     AdminAuthModule,
     TowTrucksModule,
     SubscriptionsDataModule,
+    ContactsModeModule,
     forwardRef(() => IdramModule),
   ],
   controllers: [

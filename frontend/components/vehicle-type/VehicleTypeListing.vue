@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { summarizeListing } from '~/utils/seoContent'
-import type { VehicleTypeGeo, VehicleTypePage } from '~/constants/vehicleTypePages'
+import { VEHICLE_TYPE_GEOS, type VehicleTypeGeo, type VehicleTypePage } from '~/constants/vehicleTypePages'
 import {
   countryLocative,
   localizedVehicleTypeGeo,
@@ -56,6 +56,26 @@ const props = defineProps<{
 }>()
 
 const { t, locale } = useI18n()
+
+/*
+ * The area picker and our number, under the heading (2026-12-15, owner's
+ * call — this relaxes the "the URL is the filter" rule above on purpose).
+ * The picker does not filter in place: it NAVIGATES to the existing area page
+ * (`/manipulator/kotayk`), so every choice is a real, indexable URL with its
+ * own title, and the area links further down still work without JavaScript.
+ */
+const localePath = useLocalePath()
+const areaOptions = computed(() => [
+  { value: '', label: t('vehicleType.allArmenia') },
+  ...VEHICLE_TYPE_GEOS.map((geo) => ({ value: geo.slug, label: localizedVehicleTypeGeo(geo, locale.value).name })),
+])
+const selectedArea = computed(() => props.geo?.slug ?? '')
+
+function chooseArea(slug: string): void {
+  if (slug === selectedArea.value) return
+  const base = getVehicleTypePageRoute(props.page.slug)
+  void navigateTo(localePath(slug ? `${base}/${slug}` : base))
+}
 
 /**
  * Everything below reads these two rather than the props.
@@ -162,6 +182,22 @@ useJsonLd([
 
     <h1 class="vehicle-type-page__heading">{{ heading }}</h1>
 
+    <div class="vehicle-type-page__toolbar">
+      <!-- The number first, in gold (2026-12-15, owner's call): the one thing
+           on this page that always reaches a person -->
+      <div class="vehicle-type-page__call">
+        <span class="vehicle-type-page__call-hint">{{ t('vehicleType.notSure') }}</span>
+        <DispatchCallCta variant="outline" />
+      </div>
+      <AppSelect
+        :model-value="selectedArea"
+        :options="areaOptions"
+        :label="t('vehicleType.areaLabel')"
+        class="vehicle-type-page__area"
+        @update:model-value="chooseArea"
+      />
+    </div>
+
     <TowTruckList :tow-trucks="visibleItems" :pending="pending">
       <template #empty>
         <EmptyState
@@ -208,7 +244,62 @@ useJsonLd([
   padding-block: var(--space-5) var(--space-8);
 
   &__heading {
-    margin: 0 0 var(--space-5);
+    margin: 0 0 var(--space-4);
+  }
+
+  // Area picker and our number (2026-12-15). Side by side on a wide screen;
+  // on a phone each takes the full width, the number under the picker.
+  &__toolbar {
+    display: grid;
+    gap: var(--space-3);
+    margin-bottom: var(--space-5);
+
+    @media (min-width: 720px) {
+      grid-template-columns: auto minmax(220px, 320px);
+      justify-content: space-between;
+      align-items: end;
+      gap: var(--space-5);
+    }
+  }
+
+  &__call {
+    display: grid;
+    gap: 6px;
+
+    @media (min-width: 720px) {
+      grid-auto-flow: column;
+      align-items: center;
+      gap: var(--space-3);
+    }
+
+    // Filled gold here, not outlined: above the picker it is the page's call
+    // to action, and the brand accent is what says "this dials"
+    :deep(.dispatch-cta__call--outline) {
+      width: 100%;
+      min-height: 48px;
+      border-color: var(--color-accent);
+      background: var(--color-accent);
+      color: var(--color-primary-dark, #0f2338);
+      font-size: 1.05rem;
+      box-shadow: 0 6px 16px rgba(246, 168, 33, 0.3);
+
+      &:hover,
+      &:focus-visible {
+        border-color: var(--color-accent);
+        background: var(--color-accent);
+        color: var(--color-primary-dark, #0f2338);
+        filter: brightness(1.05);
+      }
+
+      @media (min-width: 720px) {
+        width: auto;
+      }
+    }
+  }
+
+  &__call-hint {
+    font-size: 0.88rem;
+    color: var(--color-text-secondary);
   }
 
   &__more {

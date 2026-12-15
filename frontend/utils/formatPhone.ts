@@ -61,6 +61,12 @@ export function formatPhone(phone: string): string {
   return phone.trim()
 }
 
+/** "+37455000111" → "+374 55 00 01 11" (the site's own number style); anything else unchanged */
+export function formatIntlPhone(phone: string): string {
+  const match = /^\+374(\d{2})(\d{2})(\d{2})(\d{2})$/.exec(normalizePhone(phone))
+  return match ? `+374 ${match[1]} ${match[2]} ${match[3]} ${match[4]}` : phone.trim()
+}
+
 /** "+37491000001" → "091 00 00 01"; anything else is returned unchanged */
 export function formatLocalPhone(phone: string): string {
   const match = /^\+374(\d{2})(\d{2})(\d{2})(\d{2})$/.exec(normalizePhone(phone))

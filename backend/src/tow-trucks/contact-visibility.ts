@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common'
-import { ConfigService } from '@nestjs/config'
-import type { AppConfig } from '../config/configuration'
+import { CallPhoneService } from '../call-phone/call-phone.service'
+import { PLATFORM_CONTACT_PHONE } from '../common/platform-phone'
+import { ContactsModeService } from '../contacts-mode/contacts-mode.service'
 import { SubscriptionsRepository } from '../subscriptions/subscriptions.repository'
 
 /**
@@ -10,13 +11,15 @@ import { SubscriptionsRepository } from '../subscriptions/subscriptions.reposito
  * `POST /admin/tow-trucks/contacts`. See docs/api-reference.md
  * § "Whose phone the public site shows".
  *
- * `CONTACTS_PAID_ONLY=false` publishes every driver's own contacts and changes
- * nothing else: whatever follows payment (the Telegram contact notices) asks
- * `paidIds`, never the public visibility.
+ * The paid-only rule itself is switchable from /admin (ContactsModeService;
+ * `CONTACTS_PAID_ONLY` in the env is only its default). "Everyone" publishes
+ * every driver's own contacts and changes nothing else: whatever follows
+ * payment (the Telegram contact notices) asks `paidIds`, never the public
+ * visibility.
  */
 
 /** Sync point: `CONTACT_PHONE` in frontend/constants/site.ts (checked by contact-visibility.spec.ts). */
-export const PLATFORM_CONTACT_PHONE = '+37477135466'
+export { PLATFORM_CONTACT_PHONE }
 
 export interface PublicContacts {
   phone: string
@@ -25,10 +28,19 @@ export interface PublicContacts {
   telegram?: string
 }
 
-export function withPublicContacts<T extends PublicContacts>(value: T, visible: boolean): T {
+/**
+ * `platformPhone` is what a masked card dials: the business number by default,
+ * or the second call line while /admin points the call buttons at it
+ * (CallPhoneService) — the masked card IS a call button to us.
+ */
+export function withPublicContacts<T extends PublicContacts>(
+  value: T,
+  visible: boolean,
+  platformPhone: string = PLATFORM_CONTACT_PHONE,
+): T {
   if (visible) return value
   // Deleted rather than set to undefined, so the keys are absent from the JSON.
-  const masked: T = { ...value, phone: PLATFORM_CONTACT_PHONE }
+  const masked: T = { ...value, phone: platformPhone }
   delete masked.secondaryPhone
   delete masked.whatsapp
   delete masked.telegram
@@ -37,13 +49,20 @@ export function withPublicContacts<T extends PublicContacts>(value: T, visible: 
 
 @Injectable()
 export class ContactVisibilityService {
-  readonly paidOnly: boolean
-
   constructor(
     private readonly subscriptionsRepository: SubscriptionsRepository,
-    config: ConfigService,
-  ) {
-    this.paidOnly = config.getOrThrow<AppConfig['contactsPaidOnly']>('contactsPaidOnly')
+    private readonly contactsMode: ContactsModeService,
+    private readonly callPhone: CallPhoneService,
+  ) {}
+
+  /** The number a masked card shows — the call line the buttons dial right now */
+  platformPhone(): Promise<string> {
+    return this.callPhone.activePhone()
+  }
+
+  /** Whether only paying drivers' own contacts are public right now (switched from /admin) */
+  paidOnly(): Promise<boolean> {
+    return this.contactsMode.paidOnly()
   }
 
   /** Drivers whose PAID subscription runs now — whatever the site happens to publish */
@@ -57,7 +76,7 @@ export class ContactVisibilityService {
 
   /** Drivers whose own contacts the public reads show */
   async visibleIds(towTruckIds: number[], now: Date = new Date()): Promise<Set<number>> {
-    return this.paidOnly ? this.paidIds(towTruckIds, now) : new Set(towTruckIds)
+    return (await this.paidOnly()) ? this.paidIds(towTruckIds, now) : new Set(towTruckIds)
   }
 
   async isVisible(towTruckId: number, now: Date = new Date()): Promise<boolean> {
@@ -70,7 +89,10 @@ export class ContactVisibilityService {
     now: Date = new Date(),
   ): Promise<T[]> {
     if (items.length === 0) return items
-    const visible = await this.visibleIds(items.map(towTruckIdOf), now)
-    return items.map((item) => withPublicContacts(item, visible.has(towTruckIdOf(item))))
+    const [visible, platformPhone] = await Promise.all([
+      this.visibleIds(items.map(towTruckIdOf), now),
+      this.platformPhone(),
+    ])
+    return items.map((item) => withPublicContacts(item, visible.has(towTruckIdOf(item)), platformPhone))
   }
 }

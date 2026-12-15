@@ -123,7 +123,7 @@ function timelineRepository(
 
 function buildService(repository: SubscriptionsRepository, contactsPaidOnly = true): SubscriptionsService {
   const idram = { isConfigured: true, paymentForm: () => undefined } as unknown as IdramService
-  return new SubscriptionsService(repository, idram, { getOrThrow: () => contactsPaidOnly } as never)
+  return new SubscriptionsService(repository, idram, { paidOnly: async () => contactsPaidOnly } as never)
 }
 
 /** Move the whole system clock, the way the service reads it (`new Date()`) */

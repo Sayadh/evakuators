@@ -70,7 +70,11 @@ useSeoMetaData({
   image: truck.images[0],
 })
 
-useJsonLd([buildTowTruckBusinessSchema(truck, reviews.value, locale.value, serviceLabel)])
+// An unpaid card carries the operator's number — the business one or the call
+// line set in /admin; neither may become this driver's business phone or note
+const { platformPhones } = useCallPhone()
+
+useJsonLd([buildTowTruckBusinessSchema(truck, reviews.value, locale.value, serviceLabel, platformPhones.value)])
 
 const { trackPageView } = useAnalyticsTracking()
 
@@ -139,7 +143,7 @@ onMounted(() => {
             {{ t('towTruckPage.secondaryPhoneLabel', { phone: contacts.secondaryPhone }) }}
           </a>
           <TowTruckContactActions :tow-truck="towTruck" />
-          <p v-if="!isPlatformPhone(contacts.phone)" class="profile__contact-note">
+          <p v-if="!isPlatformPhone(contacts.phone, platformPhones)" class="profile__contact-note">
             {{ t('towTruckPage.contactNote') }}
           </p>
         </div>

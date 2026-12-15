@@ -1,15 +1,17 @@
 <script setup lang="ts">
 /** Static copy lives in i18n/locales — see nuxt.config's i18n block */
 const { t } = useI18n()
-// Site design (2026-11-18, switched in /admin): 2 = phone first — no routes / nearest buttons, the number leads
-const { phoneFirst } = useSiteDesign()
 const hasFreeRoutes = useHasActiveFreeRoutes()
+
+const POINTS = [
+  { key: 'heroPointDirect', icon: 'phone' },
+  { key: 'heroPointHours', icon: 'clock' },
+  { key: 'heroPointFree', icon: 'check' },
+] as const
 </script>
 
 <template>
-  <!-- Design 2: a calmer, centred hero — title, one gold call button, search,
-       three reassurance chips. No «choose your area» hint, no forced height. -->
-  <section class="hero" :class="{ 'hero--phone': phoneFirst }">
+  <section class="hero">
     <div class="container hero__inner">
       <div class="hero__content">
         <!-- The brand is IN the H1, not only in the header logo, because this
@@ -30,24 +32,17 @@ const hasFreeRoutes = useHasActiveFreeRoutes()
         </p>
       </div>
 
-      <!-- Three buttons above the search (2026-11-12): shared routes (white,
-           first), «nearest» (gold) and our own number (outlined). The region
-           cards right under this hero are the next way in. -->
-      <!-- Design 2 (phone first, 2026-11-18): our number is the one big action -->
-      <div v-if="phoneFirst" class="hero__actions hero__actions--phone">
-        <DispatchCallCta variant="primary" />
-      </div>
-      <div v-else class="hero__actions">
-        <!-- Shared routes («Պապուտի», 2026-11-12; label = the page's own H1): a driver already heading
-             somewhere takes a car on the way, usually cheaper. FIRST and
-             solid white (2026-11-12, owner's call): it has to be seen.
-             Only while a route is live (2026-11-19, owner's call): the first
-             button on the page must not lead to an empty list. -->
+      <!-- Three buttons of one size in one row (2026-12-15, one design for the
+           whole site): «nearest» (gold, the main way in), shared routes (white,
+           only while a route is live — the first buttons on the page must not
+           lead to an empty list) and our number (outlined). Medium, not large:
+           the search box under them is what the drivers pay to be found through. -->
+      <div class="hero__actions">
+        <NearestTowTrucksCta variant="button" class="hero__nearest" />
         <NuxtLinkLocale v-if="hasFreeRoutes" to="/free-routes" class="hero__routes">
-          <AppIcon name="truck" :size="22" />
+          <AppIcon name="truck" :size="18" />
           {{ t('freeRoutes.h1') }}
         </NuxtLinkLocale>
-        <NearestTowTrucksCta class="hero__nearest" />
         <DispatchCallCta variant="hero" class="hero__dispatch" />
       </div>
 
@@ -55,10 +50,15 @@ const hasFreeRoutes = useHasActiveFreeRoutes()
            duplicated the region cards one scroll below. -->
       <LocationSearch :cascade="false" class="hero__search" />
 
+      <!-- One row on every screen (2026-12-15): a phone gets the short words,
+           a wider screen the full sentence. Both are in the markup, so the
+           full text is still what a crawler and a screen reader get. -->
       <ul class="hero__points">
-        <li><AppIcon name="phone" :size="16" /> {{ t('home.heroPointDirect') }}</li>
-        <li><AppIcon name="clock" :size="16" /> {{ t('home.heroPointHours') }}</li>
-        <li><AppIcon name="check" :size="16" /> {{ t('home.heroPointFree') }}</li>
+        <li v-for="point in POINTS" :key="point.key">
+          <AppIcon :name="point.icon" :size="15" />
+          <span class="hero__point-long">{{ t(`home.${point.key}`) }}</span>
+          <span class="hero__point-short" aria-hidden="true">{{ t(`home.${point.key}Short`) }}</span>
+        </li>
       </ul>
 
       <!-- The hero ends at the bottom of a phone screen, so nothing says the
@@ -66,8 +66,7 @@ const hasFreeRoutes = useHasActiveFreeRoutes()
            JavaScript, and the page's global `scroll-behavior: smooth` animates
            it. It lands on the section's heading, which carries a
            `scroll-margin-top` that leaves the whole hero above the fold. -->
-      <!-- Design 2: no hint — the call button is the page's one action -->
-      <a v-if="!phoneFirst" href="#areas-title" class="hero__more">
+      <a href="#areas-title" class="hero__more">
         {{ t('home.chooseArea') }}
         <AppIcon name="chevron-down" :size="30" class="hero__more-icon" />
       </a>
@@ -140,59 +139,68 @@ const hasFreeRoutes = useHasActiveFreeRoutes()
     }
   }
 
+  // One row of three equal-height, medium buttons (2026-12-15). Stacked on a
+  // phone, where three labels side by side would not fit.
   &__actions {
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: var(--space-3);
-    max-width: 640px;
+    gap: var(--space-2);
+    max-width: 420px;
     margin: 0 auto var(--space-5);
 
-    @media (max-width: 639px) {
-      gap: var(--space-2);
-      margin-bottom: var(--space-4);
-    }
-
-    // Wider screens: routes + «nearest» side by side, our phone number on
-    // its own row below them, centred (2026-11-12).
-    @media (min-width: 640px) {
+    @media (min-width: 720px) {
       flex-direction: row;
       flex-wrap: wrap;
       justify-content: center;
       align-items: center;
+      gap: var(--space-3);
       max-width: 960px;
     }
 
-    // Both buttons the same height and, on a phone, the same full width — two
-    // stacked buttons of different widths read as two different kinds of thing.
+    // Same height, same radius, same type size for all three
     :deep(.app-button),
     :deep(.dispatch-cta__call) {
-      min-height: 48px;
+      min-height: 46px;
+      padding: 10px var(--space-5);
+      border-radius: var(--radius-md);
+      font-size: 0.98rem;
+      font-weight: 700;
       width: 100%;
 
-      @media (min-width: 640px) {
+      @media (min-width: 720px) {
         width: auto;
       }
     }
   }
 
-  // The dispatch block carries vertical margins for its old solo position;
-  // two classes so this wins over the child's own scoped rule.
+  // The dispatch block carries vertical margins for its old solo position
   &__actions &__dispatch {
     margin-block: 0;
 
-    // A phone: a little lower than the two buttons above (2026-11-12)
-    @media (max-width: 639px) {
-      :deep(.dispatch-cta__call) {
-        min-height: 44px;
-        padding-block: 8px;
-      }
+    :deep(.dispatch-cta__call) {
+      border-width: 1.5px;
     }
+  }
 
-    @media (min-width: 640px) {
-      flex-basis: 100%;
-      display: flex;
-      justify-content: center;
+  &__nearest {
+    box-shadow: 0 6px 18px rgba(246, 168, 33, 0.25);
+  }
+
+  // One line on every phone (2026-12-15): the three buttons keep one height
+  // and one look. The type scales with the screen instead of the label
+  // wrapping — ~13.5px at 320px, 15.5px from ~400px up.
+  &__actions :deep(.app-button),
+  &__actions :deep(.dispatch-cta__call),
+  &__routes {
+    white-space: nowrap;
+    line-height: 1.2;
+
+    @media (max-width: 719px) {
+      gap: 8px;
+      padding-inline: 12px;
+      font-size: clamp(13.5px, 4.1vw, 15.5px);
+      letter-spacing: -0.01em;
     }
   }
 
@@ -201,40 +209,23 @@ const hasFreeRoutes = useHasActiveFreeRoutes()
     align-items: center;
     justify-content: center;
     gap: var(--space-2);
-    min-height: 54px;
+    min-height: 46px;
     width: 100%;
-    padding: 0 var(--space-5);
+    padding: 10px var(--space-5);
     border-radius: var(--radius-md);
     background: #fff;
-    border: 2px solid #fff;
     color: var(--color-primary-dark);
     font-weight: 700;
-    font-size: 1.1rem;
+    font-size: 0.98rem;
     line-height: 1.2;
-
-    // A phone: as large as still fits on ONE line at 360–390px
-    // A phone: scales with the screen so the label stays on one line
-    // (≈14.8px at 360px, 16px at 390px+); it may still wrap on a tiny screen.
-    @media (max-width: 639px) {
-      min-height: 48px;
-      font-size: clamp(13.5px, 3.9vw, 15.5px);
-      padding: 0 12px;
-      gap: 8px;
-    }
     text-align: center;
     text-decoration: none;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
     transition: transform var(--transition), box-shadow var(--transition);
     -webkit-tap-highlight-color: transparent;
 
     svg {
       color: var(--color-accent-dark, var(--color-accent));
       flex-shrink: 0;
-
-      @media (max-width: 639px) {
-        width: 19px;
-        height: 19px;
-      }
     }
 
     &:hover,
@@ -242,47 +233,12 @@ const hasFreeRoutes = useHasActiveFreeRoutes()
       color: var(--color-primary-dark);
       text-decoration: none;
       transform: translateY(-1px);
-      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22);
     }
 
-    &:focus-visible {
-      outline: 2px solid var(--color-accent);
-      outline-offset: 2px;
-    }
-
-    @media (min-width: 640px) {
+    @media (min-width: 720px) {
       width: auto;
       white-space: nowrap;
-    }
-  }
-
-  &__nearest :deep(.app-button svg) {
-    flex-shrink: 0;
-    width: 20px;
-    height: 20px;
-
-    @media (max-width: 639px) {
-      width: 18px;
-      height: 18px;
-    }
-  }
-
-  // The gold «nearest» button: same height, a bolder label. On a phone the
-  // label may wrap (large system font, narrow screen) but the icon never
-  // shrinks — at 360px a one-line label used to squeeze it to nothing.
-  &__nearest :deep(.app-button) {
-    min-height: 54px;
-    font-size: 1.1rem;
-    font-weight: 700;
-
-    @media (max-width: 639px) {
-      min-height: 44px;
-      padding-block: 10px;
-      font-size: clamp(13.5px, 3.9vw, 15.5px);
-      padding-inline: 12px;
-      gap: 8px;
-      white-space: normal;
-      line-height: 1.25;
     }
   }
 
@@ -337,29 +293,58 @@ const hasFreeRoutes = useHasActiveFreeRoutes()
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: var(--space-2) var(--space-5);
+    gap: var(--space-2);
     margin-top: var(--space-4);
 
     @media (max-width: 639px) {
-      gap: var(--space-1) var(--space-3);
+      flex-wrap: nowrap;
+      gap: 6px;
       margin-top: var(--space-3);
     }
 
+    // Three quiet chips rather than a loose row of text
     li {
       display: flex;
       align-items: center;
-      gap: var(--space-2);
-      font-size: 0.9rem;
-      color: rgba(255, 255, 255, 0.85);
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 0.85rem;
+      color: rgba(255, 255, 255, 0.9);
 
       @media (max-width: 639px) {
-        font-size: 0.8rem;
+        font-size: 0.78rem;
+        padding: 4px 10px;
+        gap: 5px;
+        white-space: nowrap;
       }
 
       svg {
         color: var(--color-accent);
       }
     }
+  }
+}
+
+// The full sentence on a wide screen, the short word on a phone (2026-12-15)
+.hero__point-short {
+  display: none;
+}
+
+@media (max-width: 639px) {
+  .hero__point-long {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .hero__point-short {
+    display: inline;
   }
 }
 
@@ -371,104 +356,6 @@ const hasFreeRoutes = useHasActiveFreeRoutes()
 
   50% {
     transform: translateY(3px);
-  }
-}
-.hero__actions--phone {
-  justify-content: center;
-  margin-block: var(--space-4);
-}
-
-// Design 2 (2026-11-18): one centred column, sized by its content (no
-// forced 100vh — that only produced an empty band under the hint).
-.hero--phone {
-  position: relative;
-  overflow: hidden;
-  // Generous top/bottom room (owner's call, 2026-11-18). The phone's bottom
-  // value also clears the floating call button that overlaps the hero's end.
-  padding: var(--space-8) 0 calc(var(--space-8) + var(--space-4));
-
-  @media (max-width: 639px) {
-    padding: var(--space-7) 0 calc(var(--space-8) + var(--space-4));
-  }
-
-  // A soft gold glow behind the call button: depth without a picture
-  &::before {
-    content: '';
-    position: absolute;
-    left: 50%;
-    top: 46%;
-    width: min(900px, 140vw);
-    height: 520px;
-    transform: translate(-50%, -50%);
-    background: radial-gradient(closest-side, rgba(246, 168, 33, 0.14), transparent 70%);
-    pointer-events: none;
-  }
-
-  .hero__inner {
-    position: relative;
-  }
-
-  .hero__content {
-    max-width: 780px;
-    margin-bottom: var(--space-5);
-  }
-
-  .hero__title {
-    font-size: clamp(1.9rem, 3.4vw, 2.6rem);
-    line-height: 1.2;
-    letter-spacing: -0.01em;
-    margin-bottom: var(--space-3);
-
-    @media (max-width: 767px) {
-      font-size: clamp(24px, 6.6vw, 28px);
-      line-height: 1.25;
-    }
-  }
-
-  .hero__subtitle {
-    max-width: 620px;
-    margin-inline: auto;
-    font-size: 1.1rem;
-    line-height: 1.55;
-    color: rgba(255, 255, 255, 0.78);
-
-    @media (max-width: 767px) {
-      display: block;
-      font-size: 15px;
-    }
-  }
-
-  .hero__actions--phone {
-    margin-block: 0 var(--space-6);
-
-    @media (max-width: 639px) {
-      margin-bottom: var(--space-5);
-    }
-  }
-
-  .hero__search {
-    max-width: 560px;
-  }
-
-  // Three quiet chips instead of a loose row of text
-  .hero__points {
-    gap: var(--space-2);
-    margin-top: var(--space-5);
-
-    li {
-      gap: 6px;
-      padding: 6px 14px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.07);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      font-size: 0.88rem;
-      color: rgba(255, 255, 255, 0.9);
-
-      @media (max-width: 639px) {
-        font-size: 0.8rem;
-        padding: 5px 11px;
-      }
-    }
   }
 }
 </style>

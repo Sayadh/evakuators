@@ -519,9 +519,16 @@ one line in `app.module.ts`.
 
 The backend returns bare `AnalyticsEventType` keys and numbers. Card titles,
 period names, icons and ordering are `frontend/constants/analytics.ts`
-(`ANALYTICS_OVERVIEW_CARDS`), consistent with this project's core rule that
+(`overviewCardsFor()`), consistent with this project's core rule that
 Armenian labels are a frontend concern (see `CLAUDE.md`). Adding a card is one
-entry in that array, not new markup.
+entry there, not new markup.
+
+The second card depends on `contactVisible` in the overview response (the same
+read `getCharts` makes — whose number the public card shows): the driver's own
+number → «Զանգեր» (`PHONE_CLICK`, mobile presses only); the platform number →
+«Պատվերներ կայքից» (referred jobs), because those calls reached the operator.
+The chart's «Զանգեր» tab follows the same flag, and a test asserts the two
+never disagree. An API without the field keeps the unpaid row.
 
 **Manual sync point:** `AnalyticsEventType` in `frontend/types/enums.ts` must
 match `enum AnalyticsEventType` in `backend/prisma/schema.prisma`

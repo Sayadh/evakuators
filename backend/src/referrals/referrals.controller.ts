@@ -1,6 +1,7 @@
-import { Body, Controller, Get, Header, Param, ParseIntPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common'
+import { Body, Controller, Get, Header, Param, ParseIntPipe, Patch, Post, Query, Req, StreamableFile, UseGuards } from '@nestjs/common'
 import { AdminJwtGuard, type AuthenticatedAdminRequest } from '../admin-auth/admin-jwt.guard'
 import { CreateReferralDto } from './dto/create-referral.dto'
+import { ExportReferralsQuery } from './dto/export-referrals.query'
 import { CommissionQuoteQuery, ListReferralsQuery, SetReferralAmountDto, SetReferralPaidDto } from './dto/referral-updates.dto'
 import type { CommissionQuoteApi, ReferralApi, ReferralBalanceApi, ReferralsApi } from './referrals.types'
 import { ReferralsService } from './referrals.service'
@@ -41,11 +42,17 @@ export class ReferralsController {
     return this.referrals.balances()
   }
 
-  @Get('export.csv')
-  @Header('Content-Type', 'text/csv; charset=utf-8')
-  @Header('Content-Disposition', 'attachment; filename="uxxordumner.csv"')
-  exportCsv(@Query() query: ListReferralsQuery): Promise<string> {
-    return this.referrals.exportCsv(query)
+  @Get('export.xlsx')
+  @Header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+  @Header('Content-Disposition', 'attachment; filename="uxxordumner.xlsx"')
+  async exportReport(@Query() query: ExportReferralsQuery): Promise<StreamableFile> {
+    return new StreamableFile(await this.referrals.exportReport(query))
+  }
+
+  /** Sets aside every job still waiting for an amount; jobs with an amount stay */
+  @Post('archive-no-amount')
+  archiveWithoutAmount(): Promise<{ archived: number }> {
+    return this.referrals.archiveWithoutAmount()
   }
 
   @Patch(':id/amount')

@@ -4,6 +4,17 @@ export type ReferralStatus = 'no-amount' | 'unpaid' | 'paid'
 /** One driver's two sides: jobs we gave them, and jobs they sent us */
 export type ReferralRole = 'executor' | 'referrer'
 
+/** The report dialog: `open` is everything not settled, the jobs still waiting for an amount included */
+export type ReferralReportStatus = 'open' | 'paid'
+
+/** Mirrors backend `ExportReferralsQuery`. Days are Armenia calendar days, both ends included. */
+export interface ReferralReportQuery {
+  status?: ReferralReportStatus
+  from?: string
+  to?: string
+  towTruckId?: number
+}
+
 export interface ReferralsQuery {
   status?: ReferralStatus
   source?: ReferralSource

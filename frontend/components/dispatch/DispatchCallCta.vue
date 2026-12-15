@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import { CONTACT_PHONE } from '~/constants/site'
 import { trackDispatchCallClick } from '~/utils/analytics'
-import { getPhoneHref } from '~/utils/formatPhone'
 
 /** Static copy lives in i18n/locales */
 const { t } = useI18n()
@@ -65,20 +63,18 @@ interface Props {
    *              that is deliberately filled and first (see its rule in the
    *              stylesheet for why that does not contradict the hero's).
    */
-  variant: 'header' | 'hero' | 'bar' | 'empty' | 'links' | 'primary'
+  variant: 'header' | 'hero' | 'bar' | 'empty' | 'links' | 'outline'
 }
 /*
- * `primary` (2026-11-18, site design 2 — composables/useSiteDesign.ts): the
- * number as THE call to action — a big filled gold button, «Զանգահարել մեզ»
- * above the number. Used by the hero and by the «call us» banners that take
- * the «nearest» banners' place in that design.
+ * `outline` (2026-12-15): our number as an outlined button — the listing
+ * banner's second option under «կամ», and the vehicle-type pages' toolbar.
  */
 
 const props = defineProps<Props>()
 
-const phoneHref = getPhoneHref(CONTACT_PHONE)
-// Design 2 (phone first): the header number is larger, gold and shown on phones too
-const { phoneFirst } = useSiteDesign()
+// The number every call button dials — the business number or the call line
+// set in /admin (composables/useCallPhone.ts)
+const { phone: callPhone, href: phoneHref } = useCallPhone()
 
 /**
  * Whether the floating button's confirmation is open.
@@ -108,12 +104,11 @@ function onClick(): void {
     v-if="variant === 'header'"
     :href="phoneHref"
     class="dispatch-cta__call dispatch-cta__call--header"
-    :class="{ 'dispatch-cta__call--header-big': phoneFirst }"
-    :aria-label="t('dispatch.callUsWithNumber', { phone: CONTACT_PHONE })"
+    :aria-label="t('dispatch.callUsWithNumber', { phone: callPhone })"
     @click="onClick"
   >
     <AppIcon name="phone" :size="18" />
-    <span class="dispatch-cta__number">{{ CONTACT_PHONE }}</span>
+    <span class="dispatch-cta__number">{{ callPhone }}</span>
   </a>
 
   <!-- One thumb, one target. A full-width strip with a sentence in it was
@@ -125,8 +120,8 @@ function onClick(): void {
     <button
       type="button"
       class="dispatch-cta__fab"
-      :aria-label="t('dispatch.callUsWithNumber', { phone: CONTACT_PHONE })"
-      :title="t('dispatch.callUsWithNumber', { phone: CONTACT_PHONE })"
+      :aria-label="t('dispatch.callUsWithNumber', { phone: callPhone })"
+      :title="t('dispatch.callUsWithNumber', { phone: callPhone })"
       @click="confirming = true"
     >
       <AppIcon name="phone" :size="26" />
@@ -148,7 +143,7 @@ function onClick(): void {
           @click="onClick"
         >
           <AppIcon name="phone" :size="20" />
-          <span class="dispatch-cta__number">{{ CONTACT_PHONE }}</span>
+          <span class="dispatch-cta__number">{{ callPhone }}</span>
         </a>
         <AppButton variant="ghost" block @click="confirming = false">{{ t('dispatch.cancel') }}</AppButton>
       </div>
@@ -164,11 +159,11 @@ function onClick(): void {
     v-else-if="variant === 'empty'"
     :href="phoneHref"
     class="dispatch-cta__call dispatch-cta__call--empty"
-    :aria-label="t('dispatch.callUsWithNumber', { phone: CONTACT_PHONE })"
+    :aria-label="t('dispatch.callUsWithNumber', { phone: callPhone })"
     @click="onClick"
   >
     <AppIcon name="phone" :size="20" />
-    <span class="dispatch-cta__number">{{ CONTACT_PHONE }}</span>
+    <span class="dispatch-cta__number">{{ callPhone }}</span>
   </a>
 
   <!-- `/links` — an Instagram or TikTok bio's one URL. Everything else on
@@ -186,31 +181,28 @@ function onClick(): void {
        this is a page someone scans with a thumb, and a line of copy under
        the one green thing on it only delays the press. The `aria-label`
        still says «Զանգահարել մեզ՝ +374…», so what it does is spoken. -->
-  <!-- Design 2's main call to action: big, filled, gold — the brand's accent, not the «links» green -->
-  <!-- The «Զանգահարել մեզ» line sits ABOVE the button (owner's call,
-       2026-11-18): inside it, a small label over a big number looked cramped. -->
-  <div v-else-if="variant === 'primary'" class="dispatch-cta__primary">
-    <span class="dispatch-cta__primary-label">{{ t('dispatch.callUs') }}</span>
-    <a
-      :href="phoneHref"
-      class="dispatch-cta__call dispatch-cta__call--primary"
-      :aria-label="t('dispatch.callUsWithNumber', { phone: CONTACT_PHONE })"
-      @click="onClick"
-    >
-      <AppIcon name="phone" :size="24" />
-      <span class="dispatch-cta__number">{{ CONTACT_PHONE }}</span>
-    </a>
-  </div>
+  <!-- An outlined button with the number (2026-12-15): the listing banner's
+       second option, under «nearest» and a «կամ» between them. -->
+  <a
+    v-else-if="variant === 'outline'"
+    :href="phoneHref"
+    class="dispatch-cta__call dispatch-cta__call--outline"
+    :aria-label="t('dispatch.callUsWithNumber', { phone: callPhone })"
+    @click="onClick"
+  >
+    <AppIcon name="phone" :size="18" />
+    <span class="dispatch-cta__number">{{ callPhone }}</span>
+  </a>
 
   <a
     v-else-if="variant === 'links'"
     :href="phoneHref"
     class="dispatch-cta__call dispatch-cta__call--links"
-    :aria-label="t('dispatch.callUsWithNumber', { phone: CONTACT_PHONE })"
+    :aria-label="t('dispatch.callUsWithNumber', { phone: callPhone })"
     @click="onClick"
   >
     <AppIcon name="phone" :size="16" />
-    <span class="dispatch-cta__number">{{ CONTACT_PHONE }}</span>
+    <span class="dispatch-cta__number">{{ callPhone }}</span>
   </a>
 
   <div v-else class="dispatch-cta" :class="`dispatch-cta--${variant}`">
@@ -219,11 +211,11 @@ function onClick(): void {
     <a
       :href="phoneHref"
       class="dispatch-cta__call"
-      :aria-label="t('dispatch.callUsWithNumber', { phone: CONTACT_PHONE })"
+      :aria-label="t('dispatch.callUsWithNumber', { phone: callPhone })"
       @click="onClick"
     >
       <AppIcon name="phone" :size="20" />
-      <span class="dispatch-cta__number">{{ CONTACT_PHONE }}</span>
+      <span class="dispatch-cta__number">{{ callPhone }}</span>
     </a>
   </div>
 </template>
@@ -432,21 +424,35 @@ function onClick(): void {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
+  padding: 6px 14px 6px 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
   color: var(--color-primary);
   font-weight: 700;
+  font-size: 0.95rem;
   white-space: nowrap;
-  transition: background var(--transition);
+  transition: border-color var(--transition), background var(--transition);
+
+  /* The phone in a small gold disc: the one touch of colour that says
+     "this dials", the header stays calm around it (2026-12-15). */
+  svg {
+    box-sizing: content-box;
+    padding: 6px;
+    border-radius: 50%;
+    background: var(--color-accent);
+    color: var(--color-primary-dark, #0f2338);
+    flex-shrink: 0;
+  }
 
   &:hover {
-    background: rgba(20, 48, 79, 0.06);
+    border-color: var(--color-accent);
+    background: var(--color-surface);
     color: var(--color-primary);
   }
 
-  /* Icon only until there is room. Below this width the bar holds a logo, a
-     burger and an accent «Գրանցվել» already; the number would push one of them
-     onto a second line. */
+  /* Icon only until there is room: below this width the bar holds a logo, a
+     burger and «Գրանցվել» already. On a phone the floating button is the call. */
   .dispatch-cta__number {
     display: none;
 
@@ -454,72 +460,33 @@ function onClick(): void {
       display: inline;
     }
   }
-}
-
-/* ---- primary (site design 2, 2026-11-18): the number IS the main action ---- */
-.dispatch-cta__primary {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.dispatch-cta__primary-label {
-  font-size: 0.95rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: inherit;
-  opacity: 0.85;
-}
-
-.dispatch-cta__call--primary {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: 14px var(--space-6, 32px);
-  border-radius: var(--radius-full);
-  background: var(--color-accent);
-  color: var(--color-primary-dark, #0f2338);
-  box-shadow: 0 10px 28px rgba(246, 168, 33, 0.35);
-  font-size: 1.35rem;
-  line-height: 1.1;
-
-  &:hover {
-    filter: brightness(1.05);
-    color: var(--color-primary-dark, #0f2338);
-  }
-
-  .dispatch-cta__number {
-    font-weight: 800;
-    letter-spacing: 0.01em;
-    white-space: nowrap;
-  }
-
-  @media (min-width: 768px) {
-    font-size: 1.6rem;
-  }
-}
-
-/* ---- header in design 2: larger, gold — desktop only. On a phone it is hidden
-   (owner's call, 2026-11-18): the floating call button and the hero's big
-   gold button already carry the number there. ---- */
-.dispatch-cta__call--header.dispatch-cta__call--header-big {
-  background: var(--color-accent);
-  color: var(--color-primary-dark, #0f2338);
-  font-size: 1rem;
-  border-radius: var(--radius-full);
-
-  &:hover {
-    background: var(--color-accent);
-    filter: brightness(1.05);
-  }
-
-  .dispatch-cta__number {
-    display: inline;
-  }
 
   @media (max-width: 767px) {
-    display: none;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+}
+
+/* ---- outline (2026-12-15): the banner's number as a quiet outlined button ---- */
+.dispatch-cta__call--outline {
+  min-height: 44px;
+  padding: 10px var(--space-5);
+  border: 1.5px solid var(--color-primary);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-primary);
+  font-size: 1rem;
+
+  svg {
+    flex-shrink: 0;
+  }
+
+  &:hover,
+  &:focus-visible {
+    background: var(--color-primary);
+    color: #fff;
+    text-decoration: none;
   }
 }
 </style>

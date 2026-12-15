@@ -44,7 +44,10 @@ const averageRating = computed(() => {
       {{ t('reviews.empty') }}
     </p>
 
-    <ul v-else class="truck-reviews__list">
+    <!-- A fixed-height box that scrolls (2026-12-15): a driver with forty reviews
+         must not push the rest of the profile a dozen screens down. Focusable,
+         so a keyboard can scroll it too. -->
+    <ul v-else class="truck-reviews__list" tabindex="0" :aria-label="t('reviews.title')">
       <li v-for="review in reviews" :key="review.id" class="truck-reviews__item">
         <div class="truck-reviews__item-header">
           <strong>{{ review.authorName }}</strong>
@@ -109,6 +112,29 @@ const averageRating = computed(() => {
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
+    max-height: 420px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: var(--space-2);
+    // Fades the last visible line so it reads as "there is more below"
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border) transparent;
+
+    @media (max-width: 639px) {
+      max-height: 360px;
+    }
+
+    // The fade would hide the last review when everything fits
+    &:not(:has(> li:nth-child(4))) {
+      mask-image: none;
+    }
+
+    // Room under the last item so it can scroll clear of the fade
+    &::after {
+      content: '';
+      flex: 0 0 8px;
+    }
   }
 
   &__item {

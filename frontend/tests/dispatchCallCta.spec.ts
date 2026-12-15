@@ -40,7 +40,8 @@ describe('DispatchCallCta wiring', () => {
     // slips in unclassed.
     const anchors = component.match(/:href="phoneHref"/g) ?? []
     const classed = component.match(/class="dispatch-cta__call/g) ?? []
-    // 6 since 2026-11-18: `primary`, site design 2's big gold button
+    // 6: the sixth is `outline` (2026-12-15) — the listing banner's number under
+    // «կամ» and the vehicle-type pages' toolbar
     expect(anchors.length).toBe(6)
     expect(classed.length).toBe(anchors.length)
   })
@@ -78,9 +79,11 @@ describe('DispatchCallCta wiring', () => {
     expect(component).toContain('trackDispatchCallClick(props.variant)')
   })
 
-  it('dials the operator’s number from the one constant that defines it', () => {
-    expect(component).toContain("import { CONTACT_PHONE } from '~/constants/site'")
-    expect(component).toContain('getPhoneHref(CONTACT_PHONE)')
+  // Changed 2026-12-15: the buttons dial the call line from /admin, whose default
+  // is still CONTACT_PHONE (composables/useCallPhone.ts) — one source either way.
+  it('dials the number from the one composable that decides it', () => {
+    expect(component).toContain('const { phone: callPhone, href: phoneHref } = useCallPhone()')
+    expect(component).not.toContain('CONTACT_PHONE')
   })
 })
 
@@ -157,8 +160,7 @@ describe('DispatchCallCta placements', () => {
   })
 
   it('renders the floating button once, in the layout, behind the route rule', () => {
-    // Through the design-aware rule since 2026-11-18 (design 2: every visitor page)
-    expect(layout).toContain('showsDispatchBarForDesign(route.path')
+    expect(layout).toContain('showsDispatchBar(route.path)')
     expect(layout).toContain('<DispatchCallCta v-if="showDispatchBar" variant="bar" />')
   })
 

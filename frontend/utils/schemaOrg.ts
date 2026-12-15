@@ -99,6 +99,7 @@ export function buildTowTruckBusinessSchema(
   reviews: Review[] = [],
   locale = 'hy',
   serviceLabel: (slug: string) => string = (slug) => SERVICE_LABELS[slug as keyof typeof SERVICE_LABELS],
+  platformPhones?: readonly string[],
 ): JsonLd {
   const schema: JsonLd = {
     '@context': 'https://schema.org',
@@ -107,7 +108,7 @@ export function buildTowTruckBusinessSchema(
     name: truck.companyName ?? truck.driverName,
     url: `${SITE_URL}${getTowTruckRoute(truck.slug)}`,
     // Unpaid drivers carry the operator's number, which must not become their business phone.
-    ...(isPlatformPhone(truck.phone) ? {} : { telephone: truck.phone }),
+    ...(isPlatformPhone(truck.phone, platformPhones) ? {} : { telephone: truck.phone }),
     image: truck.images,
     description: truck.description,
     // `route` (a named road corridor) is the place map's `zone` — same mapping

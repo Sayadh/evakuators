@@ -50,12 +50,16 @@
     "heroPointHours": "24/7 service",
     "heroPointDirect": "Fast connection to a tow truck",
     "heroPointFree": "Free to use",
+    "heroPointDirectShort": "Fast contact",
+    "heroPointHoursShort": "24/7",
+    "heroPointFreeShort": "Free",
     "chooseArea": "Choose your area",
     "seoTitle": "Tow truck services across Armenia",
     "latestReviewsTitle": "What customers say",
     "latestReviewsDriver": "About the driver"
   },
   "nearest": {
+    "bannerHint": "We will show the tow trucks closest to where you are.",
     "permissionHelp": "How to turn on location",
     "permissionTitle": "Location access is turned off",
     "permissionIntro": "The browser remembered the refusal, so the button no longer asks. Turning it back on takes about 10 seconds.",
@@ -84,6 +88,7 @@
     "emptyDescription": "There may not be a registered driver in this area yet, or they haven't set their location yet. Try finding a driver by region or city instead.",
     "resultsTitle": "The tow trucks nearest to you",
     "cachedAtDisclaimer": "This list was built at {time}, based on your location at that time.",
+    "refreshHere": "Refresh from where I am now",
     "distanceDisclaimer": "Distance is calculated from the driver's stated home base, not their real-time GPS position. Confirm the exact time on the call.",
     "degradedByAllowanceText": "Straight-line distance is shown because today's detailed searches have been used up. The list is complete — these are the drivers nearest you, just without road distance and travel time. The actual route is usually longer.",
     "routingDownText": "The road-distance service isn't available right now, so straight-line distance is shown instead. The actual route is usually longer.",
@@ -98,11 +103,11 @@
   },
   "dispatch": {
     "callUs": "Call us",
+    "or": "or",
     "callUsWithNumber": "Call us: {phone}",
     "modalText": "Our dispatcher will pick a suitable tow truck and put you in touch with the driver.",
     "cancel": "Cancel",
-    "bannerTitle": "Not sure which tow truck to pick?",
-    "bannerText": "Call us — we will find the nearest free tow truck and put you in touch with the driver."
+    "bannerTitle": "Not sure which tow truck to pick?"
   },
   "vehicleTypeNav": {
     "manipulator": "Crane trucks",
@@ -218,6 +223,9 @@
     "hours24": "24/7"
   },
   "vehicleType": {
+    "areaLabel": "Area",
+    "allArmenia": "All of Armenia",
+    "notSure": "Not sure which to pick?",
     "byRegions": "{page} by region",
     "wholeCountry": "Across Armenia",
     "emptyTitle": "Nothing listed here yet: {what} {place}",

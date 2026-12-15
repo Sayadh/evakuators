@@ -132,7 +132,7 @@ export class AnalyticsTrackingService {
   ): Promise<void> {
     try {
       if (!(await this.contactVisibility.isPaid(towTruckId))) {
-        if (this.contactVisibility.paidOnly && eventType === AnalyticsEventType.PHONE_CLICK) {
+        if (eventType === AnalyticsEventType.PHONE_CLICK && (await this.contactVisibility.paidOnly())) {
           await this.notifyOperatorOfCardCall(towTruckId)
         }
         return

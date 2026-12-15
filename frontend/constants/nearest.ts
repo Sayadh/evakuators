@@ -16,15 +16,15 @@
 /**
  * How long one search's answer keeps being shown without asking again.
  *
- * An hour, because the thing being answered barely changes inside one: a
- * driver's stated parking spot is where they said they park, and the set of
- * drivers covering a neighbourhood does not turn over between 14:00 and 15:00.
- * A visitor pressing the button again inside the hour gets the same list
- * instantly, with no geolocation prompt and no request — which is also why the
- * cached copy is worth keeping across a page reload rather than living in
- * memory.
+ * Fifteen minutes (was an hour until 2026-12-15). The cache stores the ANSWER,
+ * never the coordinates, so it cannot tell that the visitor has moved — and
+ * the person most likely to press this button twice is the one who looked at
+ * home out of curiosity and is now stranded somewhere else. An hour handed
+ * that person the drivers near their kitchen. Fifteen minutes still covers
+ * "pressed again / reloaded the page", and a cached list always carries a
+ * «Թարմացնել» button that searches from where they stand now.
  */
-export const NEAREST_RESULT_CACHE_TTL_MS = 60 * 60 * 1000
+export const NEAREST_RESULT_CACHE_TTL_MS = 15 * 60 * 1000
 
 /**
  * **Detailed** searches one person may run in an Armenia calendar day — the

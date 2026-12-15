@@ -16,6 +16,15 @@ describe('isPlatformPhone', () => {
     expect(isPlatformPhone('+37491000001')).toBe(false)
   })
 
+  it('recognises the call line too while /admin points the call buttons at it (2026-12-15)', () => {
+    const lines = [CONTACT_PHONE, '+37455000111']
+    expect(isPlatformPhone('+37455000111', lines)).toBe(true)
+    expect(isPlatformPhone(CONTACT_PHONE, lines)).toBe(true)
+    expect(isPlatformPhone('+37491000001', lines)).toBe(false)
+    // Without the list it is only the business number
+    expect(isPlatformPhone('+37455000111')).toBe(false)
+  })
+
   it('treats nothing as not the operator', () => {
     expect(isPlatformPhone(undefined)).toBe(false)
     expect(isPlatformPhone('')).toBe(false)
@@ -72,7 +81,7 @@ describe('wiring', () => {
   })
 
   it("keeps the operator's number out of a driver's Google business data", () => {
-    expect(read('../utils/schemaOrg.ts')).toMatch(/isPlatformPhone\(truck\.phone\) \? \{\} : \{ telephone: truck\.phone \}/)
+    expect(read('../utils/schemaOrg.ts')).toMatch(/isPlatformPhone\(truck\.phone, platformPhones\) \? \{\} : \{ telephone: truck\.phone \}/)
   })
 
   it('asks for the real numbers only on the client, ADMIN only, without a redirect on expiry', () => {

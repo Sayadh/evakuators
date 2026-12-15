@@ -17,10 +17,14 @@ import { TowTrucksService } from '../src/tow-trucks/tow-trucks.service'
 const PAID_ID = 1
 const UNPAID_ID = 2
 
-function visibility(paidIds: number[] = [PAID_ID], paidOnly = true) {
+function visibility(paidIds: number[] = [PAID_ID], paidOnly = true, callPhone = PLATFORM_CONTACT_PHONE) {
   const findPaidThroughAfter = vi.fn(async (ids: number[]) => new Set(ids.filter((id) => paidIds.includes(id))))
   return {
-    service: new ContactVisibilityService({ findPaidThroughAfter } as never, { getOrThrow: () => paidOnly } as never),
+    service: new ContactVisibilityService(
+      { findPaidThroughAfter } as never,
+      { paidOnly: async () => paidOnly } as never,
+      { activePhone: async () => callPhone } as never,
+    ),
     findPaidThroughAfter,
   }
 }
@@ -70,7 +74,7 @@ describe('ContactVisibilityService with CONTACTS_PAID_ONLY=false', () => {
     const { service } = visibility([PAID_ID], false)
     expect(await service.isPaid(PAID_ID)).toBe(true)
     expect(await service.isPaid(UNPAID_ID)).toBe(false)
-    expect(service.paidOnly).toBe(false)
+    expect(await service.paidOnly()).toBe(false)
   })
 })
 
@@ -269,5 +273,25 @@ describe('PLATFORM_CONTACT_PHONE ↔ frontend CONTACT_PHONE', () => {
     const match = /export const CONTACT_PHONE = '([^']+)'/.exec(site)
     expect(match).not.toBeNull()
     expect(match![1]!.replace(/\D/g, '')).toBe(PLATFORM_CONTACT_PHONE.replace(/\D/g, ''))
+  })
+})
+
+describe('the masked number follows the call line (2026-12-15)', () => {
+  const SECOND_LINE = '+37455000111'
+
+  it('an unpaid card dials the second line while /admin points the call buttons at it', async () => {
+    const { service } = visibility([PAID_ID], true, SECOND_LINE)
+    const cards = [
+      { id: PAID_ID, phone: '+37491000001' },
+      { id: UNPAID_ID, phone: '+37491000002' },
+    ]
+    const result = await service.apply(cards, (card) => card.id)
+    expect(result.map((card) => card.phone)).toEqual(['+37491000001', SECOND_LINE])
+  })
+
+  it('a paid card keeps its own number whatever the call line is', async () => {
+    const { service } = visibility([PAID_ID], true, SECOND_LINE)
+    const [paid] = await service.apply([{ id: PAID_ID, phone: '+37491000001' }], (card) => card.id)
+    expect(paid.phone).toBe('+37491000001')
   })
 })

@@ -6,6 +6,7 @@ import type {
   NewReferral,
   Referral,
   ReferralBalance,
+  ReferralReportQuery,
   ReferralsQuery,
   ReferralsResponse,
 } from '~/types/referral'
@@ -30,13 +31,18 @@ export const referralsRepository = {
     return apiFetch<ReferralBalance[]>('/admin/referrals/balances', { headers: authHeader() })
   },
 
-  /** The same filters as `list`, as an Excel-ready CSV with a total row */
-  exportCsv(query: ReferralsQuery): Promise<Blob> {
-    return apiFetch<Blob>('/admin/referrals/export.csv', {
+  /** The report dialog's choices, as an .xlsx: a summary sheet, then a sheet per driver */
+  exportReport(query: ReferralReportQuery): Promise<Blob> {
+    return apiFetch<Blob>('/admin/referrals/export.xlsx', {
       query,
       headers: authHeader(),
       responseType: 'blob',
     })
+  },
+
+  /** Sets aside every job still waiting for an amount; jobs with an amount stay */
+  archiveWithoutAmount(): Promise<{ archived: number }> {
+    return apiFetch<{ archived: number }>('/admin/referrals/archive-no-amount', { method: 'POST', headers: authHeader() })
   },
 
   setAmount(id: number, orderAmount: number): Promise<Referral> {

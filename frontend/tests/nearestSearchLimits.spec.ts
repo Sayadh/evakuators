@@ -27,8 +27,15 @@ const page = readFileSync(`${ROOT}pages/evakuator.vue`, 'utf8')
 const repository = readFileSync(`${ROOT}repositories/nearest.repository.ts`, 'utf8')
 
 describe('the numbers', () => {
-  it('caches an answer for exactly one hour', () => {
-    expect(NEAREST_RESULT_CACHE_TTL_MS).toBe(60 * 60 * 1000)
+  it('caches an answer for fifteen minutes — it cannot know the visitor moved', () => {
+    expect(NEAREST_RESULT_CACHE_TTL_MS).toBe(15 * 60 * 1000)
+  })
+
+  it('offers a search from the current position on every remembered list', () => {
+    // Without it, a visitor who looked earlier and is now stranded elsewhere
+    // would be handed the old list on every press until the cache expired.
+    expect(page).toContain('findNearest(true)')
+    expect(page).toMatch(/if \(!force && isCacheFresh\.value && cachedResult\.value\)/)
   })
 
   it('allows two detailed searches a day', () => {

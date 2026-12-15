@@ -65,6 +65,13 @@ export interface AnalyticsOverviewApi {
   reviews: AnalyticsReviewCountersApi
   ratings: AnalyticsRatingCountersApi
   referrals: AnalyticsReferralCountersApi
+  /**
+   * Whether the public card shows the driver's OWN number. Decides the second
+   * overview card on the frontend: their own calls (PHONE_CLICK) when true,
+   * jobs we referred from the site when false — while the card shows the
+   * platform number, every call from it reaches the operator, not the driver.
+   */
+  contactVisible: boolean
 }
 
 /** One point on the daily chart — zero-filled for days with no traffic */

@@ -27,7 +27,10 @@ export interface ReferralStatsRow {
 }
 
 export interface ReferralFilters {
-  status?: 'no-amount' | 'unpaid' | 'paid'
+  /** `open` = `unpaid` plus the jobs still waiting for an amount */
+  status?: 'no-amount' | 'unpaid' | 'open' | 'paid'
+  /** Created within this window */
+  createdAt?: { gte: Date; lt: Date }
   source?: ReferralSource
   /** A driver on either side — the one who did the job or the one who handed it to us */
   towTruckId?: number
@@ -50,13 +53,16 @@ const SHARE_OWED: Prisma.DispatchReferralWhereInput = { referrerShare: { not: nu
 
 /** "Unpaid" is either side still open: the driver owes the commission, or we owe the referrer their share */
 function referralWhere(filters: ReferralFilters): Prisma.DispatchReferralWhereInput {
-  const and: Prisma.DispatchReferralWhereInput[] = []
+  // Archived jobs are out of every admin list, count and report
+  const and: Prisma.DispatchReferralWhereInput[] = [{ archivedAt: null }]
   if (filters.status === 'no-amount') and.push({ orderAmount: null })
   if (filters.status === 'unpaid') and.push({ OR: [COMMISSION_OWED, SHARE_OWED] })
+  if (filters.status === 'open') and.push({ OR: [{ orderAmount: null }, COMMISSION_OWED, SHARE_OWED] })
   if (filters.status === 'paid') {
     and.push({ commissionPaidAt: { not: null } }, { OR: [{ referrerShare: null }, { referrerSharePaidAt: { not: null } }] })
   }
   if (filters.source) and.push({ source: filters.source })
+  if (filters.createdAt) and.push({ createdAt: filters.createdAt })
   if (filters.towTruckId) {
     const executor = { towTruckId: filters.towTruckId }
     const referrer = { referrerTowTruckId: filters.towTruckId }
@@ -74,7 +80,7 @@ function referralWhere(filters: ReferralFilters): Prisma.DispatchReferralWhereIn
     const referrer = { referrer: driver }
     and.push(filters.role === 'executor' ? executor : filters.role === 'referrer' ? referrer : { OR: [executor, referrer] })
   }
-  return and.length > 0 ? { AND: and } : {}
+  return { AND: and }
 }
 
 /** All DispatchReferral database access lives here */
@@ -128,6 +134,20 @@ export class ReferralsRepository {
       unpaidTotal: commission._sum.commission ?? 0,
       sharesOwed: shares._sum.referrerShare ?? 0,
     }
+  }
+
+  /**
+   * Sets aside every job still waiting for an amount (2026-12-15) — the old
+   * ones nobody will ever fill in. One statement, so a job that gets its
+   * amount at the same moment is either archived or kept, never half of both.
+   * A job WITH an amount is never touched: money owed is not archived.
+   */
+  async archiveWithoutAmount(now: Date): Promise<number> {
+    const { count } = await this.prisma.dispatchReferral.updateMany({
+      where: { orderAmount: null, archivedAt: null },
+      data: { archivedAt: now },
+    })
+    return count
   }
 
   /** Refused (null) once the commission is paid — a paid amount is history */

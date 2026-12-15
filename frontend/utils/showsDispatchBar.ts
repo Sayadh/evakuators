@@ -13,68 +13,29 @@
  * Pure, so it has a direct test rather than only being reachable by mounting a
  * layout — same reasoning as `isAdminRoute`.
  *
- * ## Allowlist, deliberately, not a blocklist
- *
- * A blocklist gets this wrong the first time a route is added. «Զանգահարեք
- * մեզ» is aimed at a stranded customer; on `/admin/*`, `/dashboard`,
- * `/register` or `/login` the person reading is a driver or the operator
- * himself, and a permanent strip telling them to phone the office is at best
- * noise and at worst confusing in the admin panel. With an allowlist a new
- * route shows no bar until someone decides it should.
- *
- * ## What is intentionally NOT here
- *
- * - `/tow-trucks/*` — the driver profile has its own sticky bar with THAT
- *   driver's number. Two fixed bars would stack, and the operator's number
- *   would be competing with the driver's on the driver's own page, which is
- *   exactly the thing the subscription is sold as not doing.
- * - `/free-routes`, `/manipulator/*`, `/tsanr-tehnika/*` — these
- *   are listings too and may well earn the bar, but they are a separate
- *   decision from "the geography pages" — make it deliberately, not by
- *   widening this function in passing.
  */
-/**
- * `/` included: the homepage is where most stranded visitors land, and once the
- * hero has scrolled away its own call button is gone with it. `/evakuator` too:
- * it is the page for someone stuck right now, and when location is refused a
- * person on the phone is the fastest way out.
- */
-const EXACT = new Set(['/', '/regions', '/yerevan', '/evakuator'])
-
 /**
  * `/ru/...` and `/en/...` are the same pages (i18n `prefix_except_default`).
- * Matched on the unprefixed path, or the Russian and English listings — the
- * ones landed on from ads — silently had no button at all.
+ * Matched on the unprefixed path, or the Russian and English pages — the ones
+ * landed on from ads — would silently have no button at all.
  */
 const LOCALE_PREFIX = /^\/(ru|en)(?=\/|$)/
 
 /**
- * Site design 2 (2026-11-18, phone first): the floating call button on EVERY
- * visitor page, phones only — except the driver's and the operator's own
- * pages, where it would be a button for calling ourselves.
+ * Since 2026-12-15 (one design for the whole site, owner's call) the button is
+ * on EVERY visitor page, phones only — so this is a short list of where it is
+ * NOT, each for a reason:
+ *
+ * - `/tow-trucks/*` — the driver profile has its own sticky bar with THAT
+ *   driver's number; the operator's pinned over it would compete with the
+ *   driver who paid to be on that page.
+ * - the operator's and the drivers' own pages — a button for calling ourselves.
  */
-const NEVER_PREFIXES = ['/admin', '/dashboard', '/driver-app', '/payment', '/login']
-
-export function showsDispatchBarForDesign(path: string, phoneFirst: boolean): boolean {
-  if (!phoneFirst) return showsDispatchBar(path)
-  const normalized = (path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path).replace(LOCALE_PREFIX, '') || '/'
-  return !NEVER_PREFIXES.some((prefix) => normalized === prefix || normalized.startsWith(`${prefix}/`))
-}
+const NEVER_PREFIXES = ['/tow-trucks', '/admin', '/dashboard', '/driver-app', '/payment', '/login', '/register']
 
 export function showsDispatchBar(path: string): boolean {
   // Trailing slash is not a different page; Nuxt will serve both.
   const trimmed = path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path
   const normalized = trimmed.replace(LOCALE_PREFIX, '') || '/'
-
-  if (EXACT.has(normalized)) return true
-
-  // `/regions/<region>` and `/regions/<region>/<city>`, `/yerevan/<district>`.
-  // Depth-bounded rather than a bare `startsWith`, so a future
-  // `/regions/<region>/<city>/<something-else>` has to be considered rather
-  // than inheriting the bar by accident.
-  const segments = normalized.split('/').filter(Boolean)
-  if (segments[0] === 'regions') return segments.length === 2 || segments.length === 3
-  if (segments[0] === 'yerevan') return segments.length === 2
-
-  return false
+  return !NEVER_PREFIXES.some((prefix) => normalized === prefix || normalized.startsWith(`${prefix}/`))
 }

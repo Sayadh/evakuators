@@ -182,7 +182,7 @@ They are easiest to keep straight by who they are keyed on:
 | Limit | Keyed on | Number | Question it answers |
 | --- | --- | --- | --- |
 | Result cache | rounded position | 5 min | "has *anyone nearby* just asked this?" |
-| Remembered answer | one browser | **1 hour** | "has *this person* just asked this?" |
+| Remembered answer | one browser | **15 minutes** (1 hour until 2026-12-15) | "has *this person* just asked this?" |
 | Daily allowance | one browser | **2 / day** | "how many *road-distance* answers does a person get?" |
 | Per-minute throttle | IP | 10 / min | burst control |
 | ORS daily budget | platform-wide | **100 matrix calls / day** (the website's share of the key) | "is today's shared routing budget gone?" |
@@ -304,6 +304,14 @@ prompt and no request at all** — which also means a browser that would
 remember a refusal is never asked a second time for something already
 answered.
 
+**15 minutes, and always a way out (2026-12-15).** The remembered answer
+stores no coordinates, so it cannot know the visitor has moved — and the one
+most likely to press twice is the person who looked from home and is now
+stranded elsewhere. So the window is 15 minutes, not an hour, and every
+remembered list carries «Թարմացնել իմ ներկա տեղադրությամբ», which skips the
+memory and searches from the current position (`findNearest(true)`; same
+allowance rule as any other fresh search).
+
 The list then carries the time it was computed («Ցուցակը կազմվել է 14:32-ին»),
 because an hour-old answer to "who is near me" is indistinguishable from a live
 one otherwise, and this page's whole discipline is not letting a number look
@@ -403,7 +411,7 @@ frontend/
   components/nearest/NearestTowTrucksCta.vue the shared CTA (banner + inline variants)
   components/nearest/NearestResultCard.vue   distance strip + the existing TowTruckCard
   composables/useGeolocation.ts              one-shot lookup, per-code Armenian messages
-  composables/useNearestSearch.ts            the 1-hour memory + the 2/day allowance
+  composables/useNearestSearch.ts            the 15-minute memory + the 2/day allowance
   constants/nearest.ts                       both visitor-facing numbers and the storage keys
   repositories/nearest.repository.ts
   utils/formatDistance.ts                    «Ճանապարհով՝ մոտ 4.1 կմ» / «Մոտավոր՝ 8 րոպե»

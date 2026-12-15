@@ -736,7 +736,7 @@ wrong link in Telegram messages.
 | `MEDIA_DIR` | yes, absolute | Where photos are written; created at boot if missing (the backend refuses to start if it cannot write there). Must match nginx's `/media/` alias — § "Image storage" |
 | `MEDIA_PUBLIC_URL` | yes | Public address of `MEDIA_DIR`, no trailing slash. Written into every new image row |
 | `MEDIA_READ_ONLY` | no, default `false` | `true` refuses every upload/delete before it touches the disk. Only ever `true` on a deploy whose database is a copy of production's — staging and local, see § "Staging environment" |
-| `CONTACTS_PAID_ONLY` | no, default `true` | `false` publishes every driver's own contacts, paid or not, and changes nothing else — docs/api-reference.md § "Whose phone the public site shows" |
+| `CONTACTS_PAID_ONLY` | no, default `true` | Only the DEFAULT: once an admin switches «Վարորդների համարները կայքում» in `/admin`, that choice wins (no deploy, no restart). `false` publishes every driver's own contacts, paid or not, and changes nothing else — docs/api-reference.md § "Whose phone the public site shows" |
 | `PORT` | no, default `4002` | Never `3002` |
 | `HOST` | no, default `127.0.0.1` | Interface to bind. Loopback by default so nginx is the only way in — see "Why the API binds loopback" below. Set `0.0.0.0` only if something must reach the API without nginx |
 | `CORS_ORIGIN` | no, default `http://localhost:3002` | Comma-separated; a prod-only value silently blocks local dev — see `docs/local-development.md` |
@@ -799,12 +799,16 @@ Set via PM2's `env` block in production, or a local `.env` for dev:
 | `NUXT_INTERNAL_API_BASE_URL` | Same API as the **server** calls it during SSR — `http://127.0.0.1:4002/api/v1` in production. Empty = fall back to the public URL (fine locally, where both are localhost). Not optional in production: without it every server-rendered page shares one rate-limit bucket, see `docs/auth-and-security.md` § "SSR is exempt" |
 | `PORT` | Reserved `3002` |
 
-## Site design switch (2026-11-18)
+## Site settings switched from /admin
 
-`/admin` → «Կայքի դիզայն»՝ դիզայն 1 / դիզայն 2 (ADMIN only)։ Պահվում է `SiteSetting` աղյուսակում
-(raw SQL, schema.prisma-ում չկա, migration `20261118110000_site_settings`), կարդացվում է
-`GET /api/v1/site-settings`-ով ամեն էջի SSR-ի ժամանակ (backend-ում 10 վ cache, գրելիս մաքրվում է)։
-Դիզայն 2՝ «Ազատ երթուղիներ» և «Գտնել մոտակա» կոճակները թաքցված են ամենուր (hero, «nearest» բաններներ,
-/links)՝ բայց ոչ մենյուում (header և հեռախոսի մենյու՝ նույնը երկու դիզայնում), hero-ն լրացնում է առաջին էկրանը (մեծ վերնագիր, տեքստ, կետեր) և հեռախոսահամարը՝ մեծ դեղին կոճակ hero-ում, «Զանգահարել» բաններներ, header-ում մեծ դեղին
-համար (միայն համակարգչում, հեռախոսում header-ում չկա), հեռախոսներում զանգի կոճակ բոլոր այցելուի էջերում։ /free-routes և /evakuator էջերը բացվում են
-ուղիղ հղումով։ Գլխավոր էջի մարզերի բաժնում «Ընտրեք ձեր տարածքը» վերնագիրը թաքցված է (visually-hidden), քարտերում քաղաքների chip-երը չկան։ Frontend՝ `composables/useSiteDesign.ts`, `plugins/site-settings.ts`։
+The design 1 / design 2 switch (2026-11-18) was removed on 2026-12-15: the site
+has one design. Its `SiteSetting` row (`design`) may still exist and is ignored.
+
+What `/admin` switches now, ADMIN only, no deploy (`SiteSetting` table, raw SQL,
+10 s cache, dropped on write):
+
+- **«Զանգերի համար»** (`callPhone`) — which number the call buttons and unpaid
+  drivers' cards dial; read by every page's SSR via `GET /api/v1/site-settings`.
+- **«Վարորդների համարները կայքում»** (`contactsPaidOnly`) — only paying
+  drivers' own numbers, or everyone's; `CONTACTS_PAID_ONLY` is the default.
+

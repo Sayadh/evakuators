@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { ANALYTICS_CHART_METRICS, ANALYTICS_OVERVIEW_CARDS } from '~/constants/analytics'
+import { ALL_ANALYTICS_OVERVIEW_CARDS, ANALYTICS_CHART_METRICS } from '~/constants/analytics'
 import { AnalyticsEventType } from '~/types/enums'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
@@ -22,7 +22,7 @@ const tracking = readFileSync(`${ROOT}composables/useAnalyticsTracking.ts`, 'utf
 describe('no dashboard metric is surfaced that nothing can produce', () => {
   it('has no Email card', () => {
     expect(
-      ANALYTICS_OVERVIEW_CARDS.some(
+      ALL_ANALYTICS_OVERVIEW_CARDS.some(
         (card) => card.source.kind === 'event' && card.source.eventType === AnalyticsEventType.EmailClick,
       ),
     ).toBe(false)

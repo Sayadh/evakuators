@@ -16,7 +16,7 @@ and what auth (if any) gates it.
 | `/evakuator` | `pages/evakuator.vue` | "Գտնել մոտակա էվակուատորները" — one-shot browser geolocation, then the nearest drivers with a road distance and a driving estimate. **Nothing happens until the button is pressed**: no geolocation on mount, no SSR fetch, no `useAsyncData`, because a permission prompt that appears because a page loaded is one the visitor did not ask for. Results render through the ordinary `TowTruckCard`, so the call button and its analytics are unchanged. The search is gated by `NEAREST_SEARCH_ENABLED` (`constants/features.ts`), currently off — the button then reports that the feature is being worked on and never prompts for a position. The nav link, the CTA banners and the sitemap entry deliberately stay up regardless: they are how visitors learn it is coming, so the page reads as an announcement rather than an error. See `docs/nearest-search.md` | Real API only (mock mode says so instead of prompting) | Public |
 | `/manipulator/[geo]` | `pages/manipulator/[geo].vue` | One marz or Yerevan — «Մանիպուլյատորով էվակուատոր Կոտայքի մարզում». Same component as the parent, `noindex` while it has no drivers, 404 for an unknown area — see § "The area pages" | Mock or API | Public |
 | `/tsanr-tehnika/[geo]` | `pages/tsanr-tehnika/[geo].vue` | The heavy-duty half of the same eleven areas | Mock or API | Public |
-| `/manipulator` | `pages/manipulator/index.vue` | Every «Մանիպուլյատորով էվակուատոր» in the country — heading, cards, "show more", and deliberately nothing else. Both vehicle-type pages are thin files rendering `VehicleTypeListing` from a `VEHICLE_TYPE_PAGES` entry — see § "Vehicle-type landing pages" | Mock or API | Public |
+| `/manipulator` | `pages/manipulator/index.vue` | Every «Մանիպուլյատորով էվակուատոր» in the country — heading, an area picker that navigates to the area page plus our number as a quiet link (2026-12-15), cards, "show more". Both vehicle-type pages are thin files rendering `VehicleTypeListing` from a `VEHICLE_TYPE_PAGES` entry — see § "Vehicle-type landing pages" | Mock or API | Public |
 | `/tsanr-tehnika` | `pages/tsanr-tehnika.vue` | Every «Ծանր տեխնիկայի էվակուատոր» in the country, same shape | Mock or API | Public |
 | `/gner` | `pages/gner.vue` | Tow truck price guide: typical ranges, examples, what to ask and an FAQ. The figures are a dated snapshot in `constants/priceGuide.ts`, the copy is in `utils/priceGuideContent.ts` | Static | Public |
 | `/free-routes` | `pages/free-routes/index.vue` | Public "Ազատ երթուղիներ" listing | Mock or API; only `ACTIVE` routes | Public |
@@ -168,7 +168,7 @@ FAQ stays *below* the listing, and that the two pages do not share questions —
 because the way all of this regresses is someone copying the city page.
 
 Verified end to end against the built server: both routes return 200 with
-`ItemList`, `BreadcrumbList` and `FAQPage` JSON-LD, and no filter/sort/CTA
+`ItemList`, `BreadcrumbList` and `FAQPage` JSON-LD, and no in-place filter/sort (the area picker under the heading navigates to an area URL, 2026-12-15)
 markup. `/tsanr-tehnika` renders its empty state in mock mode because
 `frontend/mocks/towTrucks.ts` contains no heavy-duty vehicle — that is the
 mock dataset, not the filter.

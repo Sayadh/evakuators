@@ -1292,6 +1292,9 @@ model DispatchReferral {
   /// Pickup and destination as the operator typed them — free text, for the message sent to the driver.
   routeFrom String?
   routeTo   String?
+  /// Set aside from the admin's work lists and totals (2026-12-15) — kept for
+  /// the driver's own counts. Today only jobs with no amount are archived.
+  archivedAt DateTime?
 
   createdAt DateTime @default(now())
 

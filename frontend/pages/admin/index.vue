@@ -1452,12 +1452,20 @@ async function rejectReview(review: AdminReview): Promise<void> {
     </div>
 
     <template v-else>
-      <!-- Site design switch (2026-11-18): design 1 / design 2 — components/admin/SiteDesignSwitch.vue -->
+      <!-- Which number the call buttons dial (2026-12-15) — components/admin/CallPhoneSwitch.vue -->
       <section v-if="adminAuth.role === 'ADMIN'" class="admin-section">
         <div class="admin-section__header">
-          <h2>Կայքի դիզայն</h2>
+          <h2>Զանգերի համար</h2>
         </div>
-        <SiteDesignSwitch />
+        <CallPhoneSwitch />
+      </section>
+
+      <!-- Whose phone the public cards show (2026-12-15) — components/admin/ContactsModeSwitch.vue -->
+      <section v-if="adminAuth.role === 'ADMIN'" class="admin-section">
+        <div class="admin-section__header">
+          <h2>Վարորդների համարները կայքում</h2>
+        </div>
+        <ContactsModeSwitch />
       </section>
 
       <!-- Site traffic first: it's the question the panel gets opened for -->

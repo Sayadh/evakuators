@@ -119,17 +119,19 @@ export class AnalyticsDashboardService {
    * - all-time totals: same read without a date filter
    * - review/rating counters: one grouped read of Review
    * - referrals per source, in the period and over all time
+   * - whether the card shows the driver's own number (same read as getCharts)
    */
   async getOverview(towTruckId: number, period: AnalyticsPeriod): Promise<AnalyticsOverviewApi> {
     const range = this.clock.resolveRange(period)
 
-    const [periodRows, allTimeRows, reviewStats, referralsInPeriod, referralsAllTime] = await Promise.all([
+    const [periodRows, allTimeRows, reviewStats, referralsInPeriod, referralsAllTime, contactVisible] = await Promise.all([
       this.analyticsRepository.sumByEventType(towTruckId, range),
       this.analyticsRepository.sumByEventType(towTruckId),
       this.reviewsRepository.groupStatsByApproval(towTruckId),
       // A referral at 01:00 Armenia time belongs to that Armenia day, not the UTC one
       this.referralsRepository.countBySource(towTruckId, dateKeyRangeToInstants(range.from, range.to)),
       this.referralsRepository.countBySource(towTruckId),
+      this.contactVisibility.isVisible(towTruckId),
     ])
 
     return {
@@ -142,6 +144,7 @@ export class AnalyticsDashboardService {
         site: { period: referralsInPeriod.site, allTime: referralsAllTime.site },
         admin: { period: referralsInPeriod.admin, allTime: referralsAllTime.admin },
       },
+      contactVisible,
     }
   }
 

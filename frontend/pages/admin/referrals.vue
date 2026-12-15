@@ -56,23 +56,39 @@ const currentQuery = () => ({
   ...(search.value.trim() ? { search: search.value.trim(), ...(role.value ? { role: role.value } : {}) } : {}),
 })
 
-const exporting = ref(false)
-const exportError = ref('')
+const reportOpen = ref(false)
 
-async function downloadReport(): Promise<void> {
-  exporting.value = true
-  exportError.value = ''
+/*
+ * «Archive the ones with no amount» (2026-12-15): old jobs nobody will ever
+ * price, set aside in one click so the queue starts from zero. They stay in
+ * the database and in each driver's own counts; only these lists, the counters
+ * and the report leave them out. Jobs WITH an amount are never archived.
+ */
+const archiving = ref(false)
+const archiveNote = ref('')
+
+async function archiveWithoutAmount(): Promise<void> {
+  if (archiving.value) return
+  const ok = await confirmDialog({
+    title: 'Արխիվացնե՞լ գումար չունեցող պատվերները',
+    message:
+      'Բոլոր այն փոխանցված պատվերները, որոնց գումարը չի լրացվել (ոչ միայն այս ֆիլտրով երևացողները), ' +
+      'կհանվեն այս ցանկերից և հաշվարկներից։ Բազայում կմնան, վարորդների վիճակագրությունը չի փոխվի։ ' +
+      'Գումար ունեցողներին չի դիպչի։',
+    confirmLabel: 'Արխիվացնել',
+    cancelLabel: 'Ոչ',
+  })
+  if (!ok) return
+  archiving.value = true
+  archiveNote.value = ''
   try {
-    const url = URL.createObjectURL(await referralsRepository.exportCsv(currentQuery()))
-    const link = document.createElement('a')
-    link.href = url
-    link.download = 'uxxordumner.csv'
-    link.click()
-    URL.revokeObjectURL(url)
+    const { archived } = await referralsRepository.archiveWithoutAmount()
+    archiveNote.value = `Արխիվացվեց ${archived} պատվեր։`
+    await load()
   } catch (error) {
-    exportError.value = extractErrorMessage(error, 'Հաշվետվությունը ներբեռնել չհաջողվեց։')
+    archiveNote.value = extractErrorMessage(error)
   } finally {
-    exporting.value = false
+    archiving.value = false
   }
 }
 
@@ -166,6 +182,17 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
         <div class="referrals-page__total">
           <span>Գումարը չլրացված</span>
           <strong>{{ result.summary.noAmount }}</strong>
+          <AppButton
+            v-if="result.summary.noAmount > 0"
+            variant="ghost"
+            size="sm"
+            :disabled="archiving"
+            class="referrals-page__archive"
+            @click="archiveWithoutAmount"
+          >
+            Արխիվացնել
+          </AppButton>
+          <small v-if="archiveNote" role="status">{{ archiveNote }}</small>
         </div>
       </div>
 
@@ -186,15 +213,12 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
         <AppChoiceChips v-model="status" :options="statusOptions" name="referral-status" />
         <AppChoiceChips v-model="source" :options="SOURCE_OPTIONS" name="referral-source-filter" />
         <AppInput v-model="search" placeholder="Վարորդի անուն կամ հեռախոս" class="referrals-page__search" />
-        <AppButton variant="outline" :disabled="exporting || !result?.items.length" @click="downloadReport">
-          {{ exporting ? 'Ներբեռնվում է…' : 'Ներբեռնել հաշվետվություն' }}
-        </AppButton>
+        <AppButton variant="outline" @click="reportOpen = true">Ներբեռնել հաշվետվություն</AppButton>
       </section>
       <div v-if="search.trim()" class="referrals-page__role">
         <span>Այս վարորդի՝</span>
         <AppChoiceChips v-model="role" :options="ROLE_OPTIONS" name="referral-role" />
       </div>
-      <p v-if="exportError" class="referrals-page__error" role="alert">{{ exportError }}</p>
 
       <p v-if="loadError" class="referrals-page__error" role="alert">{{ loadError }}</p>
       <LoadingSkeleton v-if="loading && !result" variant="text" :count="4" />
@@ -208,6 +232,7 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
           @changed="load"
         />
       </div>
+      <ReferralReportDialog v-model="reportOpen" :driver="selected" />
     </template>
   </div>
 </template>
@@ -238,6 +263,12 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
     flex-wrap: wrap;
     gap: var(--space-3);
     margin-bottom: var(--space-4);
+  }
+
+  &__archive {
+    align-self: flex-start;
+    margin-top: var(--space-1);
+    padding-inline: 0;
   }
 
   &__total {

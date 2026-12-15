@@ -30,10 +30,13 @@ export class FreeRoutesService {
 
   async listPublic(): Promise<FreeRouteApi[]> {
     const routes = await this.freeRoutesRepository.findActive()
-    const visible = await this.contactVisibility.visibleIds(routes.map((route) => route.towTruckId))
+    const [visible, platformPhone] = await Promise.all([
+      this.contactVisibility.visibleIds(routes.map((route) => route.towTruckId)),
+      this.contactVisibility.platformPhone(),
+    ])
     return routes.map((route) => {
       const api = toFreeRouteApi(route)
-      return { ...api, driver: withPublicContacts(api.driver, visible.has(route.towTruckId)) }
+      return { ...api, driver: withPublicContacts(api.driver, visible.has(route.towTruckId), platformPhone) }
     })
   }
 

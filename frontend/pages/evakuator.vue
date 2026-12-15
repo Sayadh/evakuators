@@ -183,7 +183,11 @@ const hasEmptyResult = computed(
 /** "14:32" — when the list on screen was actually computed */
 const cachedAtLabel = computed(() => (cachedAt.value ? formatClockTime(cachedAt.value) : ''))
 
-async function findNearest(): Promise<void> {
+/**
+ * @param force Skip the remembered list and search from where the visitor is
+ *   now — the «Թարմացնել» button under a cached answer (2026-12-15).
+ */
+async function findNearest(force = false): Promise<void> {
   searchError.value = ''
   servedFromCache.value = false
   degradedByAllowance.value = false
@@ -210,7 +214,7 @@ async function findNearest(): Promise<void> {
   // Before the permission prompt: the answer is already here, so asking the
   // browser for a position would be spending a prompt to recompute something
   // we can show instantly.
-  if (isCacheFresh.value && cachedResult.value) {
+  if (!force && isCacheFresh.value && cachedResult.value) {
     result.value = cachedResult.value
     servedFromCache.value = true
     return
@@ -380,12 +384,20 @@ async function findNearest(): Promise<void> {
                "near me" is entitled to know the answer was computed a while ago
                and from where they stood then — without it, an hour-old list is
                indistinguishable from a live one. -->
-          <p v-if="servedFromCache && cachedAtLabel" class="nearest-page__disclaimer">
-            <AppIcon name="clock" :size="16" />
-            <span>
-              {{ t('nearest.cachedAtDisclaimer', { time: cachedAtLabel }) }}
-            </span>
-          </p>
+          <div v-if="servedFromCache && cachedAtLabel" class="nearest-page__cached">
+            <p class="nearest-page__disclaimer">
+              <AppIcon name="clock" :size="16" />
+              <span>
+                {{ t('nearest.cachedAtDisclaimer', { time: cachedAtLabel }) }}
+              </span>
+            </p>
+            <!-- The list was made from where they stood then; they may be
+                 somewhere else now (2026-12-15) -->
+            <AppButton variant="accent" size="sm" :disabled="busy" @click="findNearest(true)">
+              <AppIcon name="map-pin" :size="16" />
+              {{ t('nearest.refreshHere') }}
+            </AppButton>
+          </div>
           <!-- The honesty line, and the reason it is not fine print: every number
                on this page is measured from the parking spot a driver typed into
                their profile, not from where their truck is right now. A visitor
@@ -542,6 +554,13 @@ async function findNearest(): Promise<void> {
   // header rather than just below it.
   &__results-anchor {
     scroll-margin-top: calc(var(--header-height) + var(--space-3));
+  }
+
+  &__cached {
+    display: grid;
+    gap: var(--space-2);
+    justify-items: start;
+    margin-bottom: var(--space-2);
   }
 
   &__disclaimer {

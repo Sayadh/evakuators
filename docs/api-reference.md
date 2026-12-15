@@ -373,8 +373,22 @@ or lapsed, «Մեր վարորդ» included — stays listed, but every public r
 - **An admin** sees the real numbers on the public site through
   `POST /admin/tow-trucks/contacts` (below), never through a variant of the
   public endpoints.
-- **`CONTACTS_PAID_ONLY=false`** (backend env, default `true`) publishes every
-  driver's own contacts and the dashboard's `contactVisible` reads `true`.
+- **The masked number is the call line:** an unpaid card carries whatever the
+  site's call buttons dial right now — the business number, or the second
+  line while `/admin` → «Զանգերի համար» points them at it (`CallPhoneService`,
+  `SiteSetting` key `callPhone`, 10 s cache, primary on any unreadable value).
+  `GET /site-settings` returns it as `callPhone`; ADMIN reads and sets it with
+  `GET`/`PUT /admin/site-settings/call-phone` (`{ useSecondary, secondary? }`,
+  switching on without a valid second number is refused).
+- **«Բոլորինը» in `/admin` → «Վարորդների համարները կայքում»** (or, until an
+  admin has picked once, **`CONTACTS_PAID_ONLY=false`** in the backend env —
+  default `true`) publishes every driver's own contacts. The admin's choice is
+  stored in `SiteSetting` (`contactsPaidOnly`) by `ContactsModeService`, read
+  with a 10 s cache, and applies without a deploy or restart; the nearest
+  search's own 5-minute cache may show the previous numbers until it expires.
+  A failed read keeps the last known value (never "everyone"). Endpoints:
+  `GET`/`PUT /admin/site-settings/contacts`, ADMIN only. With it on «Բոլորինը»
+  everyone's contacts are public and the dashboard's `contactVisible` reads `true`.
   Nothing else follows it: the contact notices still ask whether the driver
   paid (`ContactVisibilityService.paidIds`), so an unpaid driver gets no
   Telegram notice and, since nobody dialled the operator, the operator gets

@@ -81,29 +81,69 @@ export interface AnalyticsCardDefinition {
   hint: string
 }
 
-/** The overview row, in order — the card component iterates this */
-export const ANALYTICS_OVERVIEW_CARDS: AnalyticsCardDefinition[] = [
-  {
-    id: AnalyticsCard.PageViews,
-    label: 'Դիտումներ',
-    icon: 'zoom-in',
-    source: { kind: 'event', eventType: AnalyticsEventType.PageView },
-    hint: 'Քանի անգամ է բացվել ձեր էջը (օրական՝ մեկ այցելու = 1)',
-  },
-  {
-    id: AnalyticsCard.ReferralsSite,
-    label: 'Պատվերներ կայքից',
-    icon: 'arrow-right',
-    source: { kind: 'referrals', source: 'site' },
-    hint: 'Պատվերներ, որոնց հաճախորդը զանգել է ձեր քարտից, և մենք դրանք փոխանցել ենք ձեզ',
-  },
-  {
-    id: AnalyticsCard.ReferralsAdmin,
-    label: 'Պատվերներ ադմինից',
-    icon: 'user',
-    source: { kind: 'referrals', source: 'admin' },
-    hint: 'Պատվերներ, որոնք ադմինիստրատորը ընտրել և փոխանցել է ձեզ',
-  },
+const PAGE_VIEWS_CARD: AnalyticsCardDefinition = {
+  id: AnalyticsCard.PageViews,
+  label: 'Դիտումներ',
+  icon: 'zoom-in',
+  source: { kind: 'event', eventType: AnalyticsEventType.PageView },
+  hint: 'Քանի անգամ է բացվել ձեր էջը (օրական՝ մեկ այցելու = 1)',
+}
+
+/**
+ * Presses of «Զանգահարել» on the driver's card, from a phone (a desktop `tel:`
+ * press is never counted — backend contact-device.ts). The hint says "pressed",
+ * never "called": we see the dialer open, not the call.
+ */
+const PHONE_CLICKS_CARD: AnalyticsCardDefinition = {
+  id: AnalyticsCard.PhoneClicks,
+  label: 'Զանգեր',
+  icon: 'phone',
+  source: { kind: 'event', eventType: AnalyticsEventType.PhoneClick },
+  hint: 'Քանի այցելու է հեռախոսից սեղմել «Զանգահարել» ձեր քարտում (օրական՝ մեկ այցելու = 1)',
+}
+
+const REFERRALS_SITE_CARD: AnalyticsCardDefinition = {
+  id: AnalyticsCard.ReferralsSite,
+  label: 'Պատվերներ կայքից',
+  icon: 'arrow-right',
+  source: { kind: 'referrals', source: 'site' },
+  hint: 'Պատվերներ, որոնց հաճախորդը զանգել է ձեր քարտից, և մենք դրանք փոխանցել ենք ձեզ',
+}
+
+const REFERRALS_ADMIN_CARD: AnalyticsCardDefinition = {
+  id: AnalyticsCard.ReferralsAdmin,
+  label: 'Պատվերներ ադմինից',
+  icon: 'user',
+  source: { kind: 'referrals', source: 'admin' },
+  hint: 'Պատվերներ, որոնք ադմինիստրատորը ընտրել և փոխանցել է ձեզ',
+}
+
+/**
+ * The overview row for one driver, in order — the card component iterates it.
+ *
+ * The second card answers "how did customers from my card reach me", and that
+ * depends on whose number the card shows (2026-12-15):
+ *
+ * - **own number (paid)** → «Զանգեր»: the customer rang the driver directly,
+ *   so the press count IS their calls, and «Պատվերներ կայքից» would always
+ *   be 0 — nobody went through us.
+ * - **platform number (unpaid)** → «Պատվերներ կայքից»: every call reached the
+ *   operator, so a press count would be calls the driver never got; what
+ *   reaches them is the jobs we passed on.
+ *
+ * Same rule, same flag as the chart's «Զանգեր» tab (`chartMetricsFor`), so
+ * the cards and the chart never disagree about whether calls are theirs.
+ */
+export function overviewCardsFor(contactVisible: boolean): AnalyticsCardDefinition[] {
+  return [PAGE_VIEWS_CARD, contactVisible ? PHONE_CLICKS_CARD : REFERRALS_SITE_CARD, REFERRALS_ADMIN_CARD]
+}
+
+/** Every card any driver can see — for tests and guards over the whole set */
+export const ALL_ANALYTICS_OVERVIEW_CARDS: AnalyticsCardDefinition[] = [
+  PAGE_VIEWS_CARD,
+  PHONE_CLICKS_CARD,
+  REFERRALS_SITE_CARD,
+  REFERRALS_ADMIN_CARD,
 ]
 
 /* ── Chart ───────────────────────────────────────────────────────────────── */

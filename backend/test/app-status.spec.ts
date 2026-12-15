@@ -76,7 +76,8 @@ describe('TowTrucksService app status on cards', () => {
     const reviews = { groupApprovedByTowTruckIds: vi.fn(async () => []) } as unknown as ReviewsRepository
     const visibility = new ContactVisibilityService(
       { findPaidThroughAfter: async (ids: number[]) => new Set(ids) } as never,
-      { getOrThrow: () => true } as never,
+      { paidOnly: async () => true } as never,
+      { activePhone: async () => '+37477135466' } as never,
     )
     return { service: new TowTrucksService(repository, reviews, visibility), repository }
   }

@@ -57,6 +57,10 @@ module.exports = {
         // go here if staging tracking is genuinely needed — never
         // production's.
         NUXT_PUBLIC_META_PIXEL_ID: '',
+        // The live part of /evakuator (2026-12-15): drivers online in the app
+        // measured from their GPS. Only together with LIVE_NEARBY_ENABLED=true
+        // in this checkout's backend/.env — on alone, the search errors.
+        NUXT_PUBLIC_LIVE_NEARBY_ENABLED: 'true',
       },
       instances: 1,
       autorestart: true,

@@ -83,7 +83,12 @@ const faqItems = computed(() => buildYerevanFaq(listingStats.value, locale.value
       <h2 id="yerevan-trucks-title">
         {{ t('yerevanPage.allTrucks', { count: towTrucks.length }) }}
       </h2>
-      <TowTruckList :tow-trucks="towTrucks" :pending="towTrucksPending" :skeleton-count="6" />
+      <TowTruckList
+        :tow-trucks="towTrucks"
+        :pending="towTrucksPending"
+        :skeleton-count="6"
+        prioritize-first
+      />
     </section>
 
     <!-- Below the listing: it is for search, nobody in a hurry scrolls past it.

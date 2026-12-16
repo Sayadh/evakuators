@@ -161,6 +161,7 @@
     "freeRoutes": "Shared routes"
   },
   "list": {
+    "heading": "Tow truck list",
     "emptyTitle": "No tow trucks found",
     "emptyText": "Try changing the filters, or look at the services in nearby areas."
   },
@@ -486,6 +487,8 @@
   "cookieConsent": {
     "text": "This site uses cookies to measure visitor statistics and ad performance. Details in the",
     "linkText": "Privacy Policy",
+    "textShort": "We use cookies for statistics and ads.",
+    "linkTextShort": "Details",
     "accept": "Accept",
     "reject": "Reject",
     "dialogLabel": "Cookie notice"

@@ -21,7 +21,10 @@ const showDispatchBar = computed(() => showsDispatchBar(route.path))
     <main class="layout__main">
       <slot />
     </main>
-    <AppFooter />
+    <!-- Hydrated when scrolled into view (2026-12-16, PageSpeed): its code
+         leaves the entry bundle and its hydration leaves the first-load main
+         thread. Server-rendered as before, so its links work from the start. -->
+    <LazyAppFooter hydrate-on-visible />
     <CookieConsentBanner />
     <!-- Asks a visitor who landed on a Russian/English page whether they
          would rather read in Armenian. Once per browser; see the component. -->

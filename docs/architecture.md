@@ -427,3 +427,16 @@ site:** if a grid or flex container has a child gated by `v-if="isDesktop"`
 in that container must be pinned explicitly (`grid-column`, `order`, or
 equivalent) rather than left to auto-placement. Auto-placement is only safe
 when every child that affects layout is always present in the DOM.
+
+## Duplicate stylesheet links are removed on the server
+
+Nuxt inlines the CSS of every component it rendered (`features.inlineStyles`,
+on by default) but still emits a render-blocking `<link rel="stylesheet">` for
+each CSS chunk the route imports — 15 of them on a city page. The Nitro plugin
+`frontend/server/plugins/dedupe-inlined-css.ts` drops a link only when **every**
+top-level rule of its file is already inlined on that page
+(`frontend/utils/inlinedStylesheets.ts`, unit-tested); a partly-inlined or
+unreadable file keeps its link, so no CSS can go missing. The client is
+unaffected: Vite's preload helper loads any chunk CSS before the chunk runs.
+In `nuxt dev` it is a no-op. If a page ever renders unstyled before
+hydration, check this first.

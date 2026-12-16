@@ -29,7 +29,12 @@ const options = computed(() =>
 <template>
   <div class="sort">
     <span class="sort__label">{{ t('sort.label') }}</span>
-    <AppSelect v-model="sortValue" :options="options" class="sort__select" />
+    <AppSelect
+      v-model="sortValue"
+      :options="options"
+      :aria-label="t('sort.label')"
+      class="sort__select"
+    />
   </div>
 </template>
 

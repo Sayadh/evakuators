@@ -5,9 +5,17 @@ import { getTowTruckRoute } from '~/utils/routeHelpers'
 
 interface Props {
   towTruck: TowTruckCard
+  /**
+   * The first card of a listing at the top of the page (2026-12-16,
+   * PageSpeed): on a phone its photo IS the Largest Contentful Paint, and
+   * `loading="lazy"` made the browser wait for layout before even requesting
+   * it. Only one card per page should set this — `fetchpriority="high"` on
+   * everything is the same as on nothing.
+   */
+  priority?: boolean
 }
 
-const props = defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), { priority: false })
 
 // WhatsApp is deliberately NOT offered here — only on the full profile
 // (TowTruckContactActions.vue). The card is a lightweight teaser shown to
@@ -71,7 +79,8 @@ const hoursLabel = computed(() =>
           class="truck-card__image"
           width="400"
           height="225"
-          loading="lazy"
+          :loading="priority ? 'eager' : 'lazy'"
+          :fetchpriority="priority ? 'high' : undefined"
           format="webp"
         />
         <!-- Registration requires a photo and the dashboard can't remove the
@@ -327,7 +336,7 @@ const hoursLabel = computed(() =>
     transition: background var(--transition);
 
     &:hover {
-      background: #178a49;
+      background: var(--color-success-hover);
       color: #fff;
     }
   }

@@ -209,6 +209,12 @@ pm2 save && pm2 startup   # survive a server reboot
 
 ## nginx
 
+**HTTP/2 is on** (`http2 on;` in both 443 blocks of the example, 2026-12-16).
+Without it a phone loads the page's JS/CSS over ~6 HTTP/1.1 connections in
+queue, which PageSpeed priced at ~2.3 s. `http2 on;` needs nginx ≥ 1.25.1
+(`nginx -v`); older versions take `listen 443 ssl http2;` instead. As always,
+add the line to the live file by hand and run `nginx -t` before reloading.
+
 `nginx/evakuators.am.conf` is the reference config — routes by hostname:
 `evakuators.am` → frontend on `127.0.0.1:3002`, `api.evakuators.am` → backend
 on `127.0.0.1:4002`. TLS via certbot

@@ -33,8 +33,10 @@ const seoParagraphs = computed(() => buildHomeParagraphs(locale.value))
     <LatestReviewsSection />
 
     <div class="container">
-      <FaqSection :items="faqItems" class="home-page__section" />
-      <SeoTextSection
+      <!-- Below the fold and static (native <details>): hydrated on sight (2026-12-16) -->
+      <LazyFaqSection :items="faqItems" class="home-page__section" hydrate-on-visible />
+      <LazySeoTextSection
+        hydrate-on-visible
         :title="t('home.seoTitle')"
         :paragraphs="seoParagraphs"
         class="home-page__section"

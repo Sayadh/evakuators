@@ -81,7 +81,7 @@ const { t } = useI18n()
     transition: background var(--transition);
 
     &:hover {
-      background: #178a49;
+      background: var(--color-success-hover);
       color: #fff;
     }
   }

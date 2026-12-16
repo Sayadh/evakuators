@@ -255,7 +255,12 @@ useJsonLd([
       </aside>
 
       <div class="city-page__results">
-        <TowTruckList :tow-trucks="visibleItems" :pending="pending">
+        <TowTruckList
+          :tow-trucks="visibleItems"
+          :pending="pending"
+          :heading="t('list.heading')"
+          prioritize-first
+        >
           <template #empty>
             <EmptyState
               v-if="towTrucks.length === 0"

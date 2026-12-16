@@ -43,7 +43,9 @@ function goHome(): void {
         </div>
       </div>
     </main>
-    <AppFooter />
+    <!-- Lazy: error.vue is part of the entry bundle, so a plain (non-lazy) footer here
+         pulled the whole footer into every page's first download. -->
+    <LazyAppFooter />
   </div>
 </template>
 

@@ -123,7 +123,7 @@ function onClick(event: MouseEvent): void {
     color: #fff;
 
     &:hover:not(:disabled) {
-      background: #178a49;
+      background: var(--color-success-hover);
       color: #fff;
     }
   }

@@ -9,7 +9,11 @@
   --color-primary-light: #1d4470;
   --color-accent: #f6a821;
   --color-accent-dark: #dd920f;
-  --color-success: #1d9e55;
+  /* Darkened from #1d9e55 (2026-12-16): white text on it was 3.5:1 and the
+     badge text on --color-success-bg 3.1:1, both under WCAG AA's 4.5:1.
+     Now 5.4:1 and 4.9:1. Hover goes darker still, never lighter. */
+  --color-success: #157a44;
+  --color-success-hover: #116932;
   --color-success-bg: #e6f7ed;
   --color-danger: #d64545;
   --color-danger-bg: #fdecec;

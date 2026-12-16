@@ -198,7 +198,12 @@ useJsonLd([
       />
     </div>
 
-    <TowTruckList :tow-trucks="visibleItems" :pending="pending">
+    <TowTruckList
+      :tow-trucks="visibleItems"
+      :pending="pending"
+      :heading="t('list.heading')"
+      prioritize-first
+    >
       <template #empty>
         <EmptyState
           :title="emptyTitle"

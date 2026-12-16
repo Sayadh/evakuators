@@ -41,11 +41,21 @@ const sentenceEnd = computed(() => (locale.value === 'hy' ? '։' : '.'))
   <ClientOnly>
     <div v-if="visible" class="cookie-consent-backdrop" aria-hidden="true" />
     <div v-if="visible" class="cookie-consent" role="dialog" :aria-label="t('cookieConsent.dialogLabel')">
-      <p class="cookie-consent__text">
+      <!-- Two lengths (2026-12-16, PageSpeed): on a phone this banner appears
+           after hydration, and the long sentence was a bigger block than the
+           hero's heading — so it became the page's Largest Contentful Paint at
+           ~5.8 s. The short line keeps the same meaning and link, and leaves
+           the server-rendered heading as the LCP. `display: none` on the other
+           one: a hidden element is never an LCP candidate. -->
+      <p class="cookie-consent__text cookie-consent__text--long">
         {{ t('cookieConsent.text') }}
         <NuxtLinkLocale to="/privacy" class="cookie-consent__link">
           {{ t('cookieConsent.linkText') }}
         </NuxtLinkLocale>{{ sentenceEnd }}
+      </p>
+      <p class="cookie-consent__text cookie-consent__text--short">
+        {{ t('cookieConsent.textShort') }}
+        <NuxtLinkLocale to="/privacy" class="cookie-consent__link">{{ t('cookieConsent.linkTextShort') }}</NuxtLinkLocale>
       </p>
       <div class="cookie-consent__actions">
         <AppButton variant="ghost" size="md" @click="store.reject()">{{ t('cookieConsent.reject') }}</AppButton>
@@ -123,6 +133,18 @@ const sentenceEnd = computed(() => (locale.value === 'hy' ? '։' : '.'))
       :deep(.app-button) {
         flex: 1;
       }
+    }
+
+    &__text--long {
+      display: none;
+    }
+  }
+
+  &__text--short {
+    display: none;
+
+    @media (max-width: 640px) {
+      display: block;
     }
   }
 }

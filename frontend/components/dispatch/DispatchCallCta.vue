@@ -306,7 +306,7 @@ function onClick(): void {
   white-space: nowrap;
 
   &:hover {
-    background: #178a49;
+    background: var(--color-success-hover);
     color: #fff;
   }
 }
@@ -320,7 +320,7 @@ function onClick(): void {
   color: #fff;
 
   &:hover {
-    background: #178a49;
+    background: var(--color-success-hover);
     color: #fff;
   }
 }
@@ -363,7 +363,7 @@ function onClick(): void {
   box-shadow: 0 4px 14px rgba(29, 158, 85, 0.3);
 
   &:hover {
-    background: #178a49;
+    background: var(--color-success-hover);
     color: #fff;
   }
 
@@ -407,7 +407,7 @@ function onClick(): void {
   box-shadow: 0 6px 20px rgba(16, 30, 46, 0.3);
 
   &:hover {
-    background: #178a49;
+    background: var(--color-success-hover);
     color: #fff;
   }
 

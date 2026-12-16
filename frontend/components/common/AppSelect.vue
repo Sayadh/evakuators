@@ -14,6 +14,12 @@ interface Props {
    * Wired to the select via `aria-describedby` so screen readers announce it.
    */
   hint?: string
+  /**
+   * Accessible name when there is no visible `label` (e.g. the sort select,
+   * whose text label is hidden on phones). A select with no name at all is
+   * announced as just "combo box" and fails Lighthouse's label audit.
+   */
+  ariaLabel?: string
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -22,6 +28,7 @@ const props = withDefaults(defineProps<Props>(), {
   disabled: false,
   error: undefined,
   hint: undefined,
+  ariaLabel: undefined,
 })
 
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
@@ -39,6 +46,9 @@ const { t } = useI18n()
  * change when the visitor's language does.
  */
 const effectivePlaceholder = computed(() => props.placeholder ?? t('common.selectPlaceholder'))
+
+/** The placeholder is the selected option only when no real option carries the value (some callers use `''` for "all"). */
+const showsPlaceholder = computed(() => !props.options.some((option) => option.value === props.modelValue))
 
 function onChange(event: Event): void {
   emit('update:modelValue', (event.target as HTMLSelectElement).value)
@@ -60,10 +70,19 @@ function onChange(event: Event): void {
         :value="modelValue"
         :disabled="disabled"
         :aria-describedby="hint ? `${id}-hint` : undefined"
+        :aria-label="label ? undefined : ariaLabel"
         @change="onChange"
       >
-        <option value="" disabled>{{ effectivePlaceholder }}</option>
-        <option v-for="option in props.options" :key="option.value" :value="option.value">
+        <!-- `selected` as well as the select's `:value`: Vue's SSR prints
+             `value` as an attribute on <select>, which HTML ignores, so
+             without it the server HTML shows the placeholder until hydration. -->
+        <option value="" disabled :selected="showsPlaceholder">{{ effectivePlaceholder }}</option>
+        <option
+          v-for="option in props.options"
+          :key="option.value"
+          :value="option.value"
+          :selected="option.value === modelValue"
+        >
           {{ option.label }}
         </option>
       </select>

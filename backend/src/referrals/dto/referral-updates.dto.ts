@@ -1,7 +1,7 @@
 import { Transform } from 'class-transformer'
 import { ReferralSource } from '@prisma/client'
 import { REFERRAL_ROLES, type ReferralRole } from '../referrals.types'
-import { IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsPositive, IsString, Max, MaxLength } from 'class-validator'
+import { IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsPositive, IsString, Max, MaxLength, ValidateIf } from 'class-validator'
 import { REFERRAL_MAX_ORDER_AMD } from './create-referral.dto'
 
 export const REFERRAL_STATUSES = ['no-amount', 'unpaid', 'paid'] as const
@@ -30,6 +30,25 @@ export class ListReferralsQuery {
   @IsInt()
   @IsPositive()
   towTruckId?: number
+}
+
+/**
+ * Who did the job and where it came from (2026-12-16) — the fix for a job
+ * logged against the wrong driver, instead of cancelling it and logging anew.
+ * The referrer is required for, and only kept with, `DRIVER`.
+ */
+export class SetReferralPartiesDto {
+  @IsInt()
+  @IsPositive()
+  towTruckId!: number
+
+  @IsEnum(ReferralSource, { message: 'Նշեք՝ կայքից է, ադմինից, թե վարորդից' })
+  source!: ReferralSource
+
+  @ValidateIf((dto: SetReferralPartiesDto) => dto.source === ReferralSource.DRIVER)
+  @IsInt({ message: 'Ընտրեք պատվերը փոխանցած վարորդին' })
+  @IsPositive()
+  referrerTowTruckId?: number
 }
 
 export class SetReferralAmountDto {

@@ -4,8 +4,14 @@ import type { AdminDriver } from '~/types/adminDriver'
 import { extractErrorMessage } from '~/utils/errors'
 import { formatLocalPhone } from '~/utils/formatPhone'
 
-/** Picks the driver who handed a job to us, by name or phone */
-const props = defineProps<{ excludeId: number }>()
+/**
+ * Picks a driver by name or phone — the one who handed a job to us, or (with
+ * `label`) the one we gave it to.
+ */
+const props = withDefaults(defineProps<{ excludeId?: number | null; label?: string }>(), {
+  excludeId: null,
+  label: 'Ո՞ր վարորդն է փոխանցել',
+})
 const selected = defineModel<AdminDriver | null>({ required: true })
 
 const SEARCH_DEBOUNCE_MS = 300
@@ -62,7 +68,7 @@ onBeforeUnmount(() => clearTimeout(timer))
       <button type="button" class="referrer-picker__link" @click="selected = null">Փոխել</button>
     </div>
     <template v-else>
-      <AppInput v-model="search" label="Ո՞ր վարորդն է փոխանցել" placeholder="Անուն կամ հեռախոս" />
+      <AppInput v-model="search" :label="label" placeholder="Անուն կամ հեռախոս" />
       <p v-if="error" class="referrer-picker__error" role="alert">{{ error }}</p>
       <p v-else-if="loading" class="referrer-picker__muted">Որոնվում է…</p>
       <p v-else-if="search.trim() && results.length === 0" class="referrer-picker__muted">Վարորդ չի գտնվել</p>

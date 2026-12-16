@@ -7,6 +7,7 @@ import type {
   Referral,
   ReferralBalance,
   ReferralReportQuery,
+  ReferralSource,
   ReferralsQuery,
   ReferralsResponse,
 } from '~/types/referral'
@@ -38,6 +39,16 @@ export const referralsRepository = {
       headers: authHeader(),
       responseType: 'blob',
     })
+  },
+
+  /** Re-assign: who did it, its source, who handed it to us (2026-12-16). Refused once money is paid. */
+  setParties(id: number, body: { towTruckId: number; source: ReferralSource; referrerTowTruckId?: number }): Promise<Referral> {
+    return apiFetch<Referral>(`/admin/referrals/${id}/parties`, { method: 'PATCH', body, headers: authHeader() })
+  },
+
+  /** Call the job off — it then counts nowhere (2026-12-16). Refused once money is paid. */
+  cancel(id: number): Promise<{ cancelled: true }> {
+    return apiFetch<{ cancelled: true }>(`/admin/referrals/${id}/cancel`, { method: 'POST', headers: authHeader() })
   },
 
   /** Sets aside every job still waiting for an amount; jobs with an amount stay */

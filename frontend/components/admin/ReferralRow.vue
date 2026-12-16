@@ -36,7 +36,41 @@ const settled = computed(() => {
   if (side.value === 'received') return paid.value
   return paid.value && (props.referral.referrerShare === undefined || sharePaid.value)
 })
-const quote = useCommissionQuote(parsedAmount)
+// Asked only while the amount field is open (2026-12-16): every row used to
+// fetch a quote on mount for the amount it already had, so a long list fired
+// one request per row at once and ran straight into the API's rate limit (429).
+/*
+ * Re-assign or cancel (2026-12-16): only while none of its money has moved —
+ * the backend refuses after that too; this only keeps the buttons honest.
+ */
+const canChange = computed(() => !paid.value && !sharePaid.value)
+const partiesOpen = ref(false)
+
+async function cancelReferral(): Promise<void> {
+  const ok = await confirmDialog({
+    title: 'Չեղարկե՞լ այս փոխանցումը',
+    message:
+      'Պատվերը կհանվի բոլոր ցուցակներից, հաշվարկներից և վարորդի վիճակագրությունից։ ' +
+      'Օգտագործեք, եթե սխալմամբ է գրանցվել կամ պատվերը չի կայացել։',
+    confirmLabel: 'Չեղարկել պատվերը',
+    cancelLabel: 'Ոչ',
+    danger: true,
+  })
+  if (!ok) return
+  if (busy.value) return
+  busy.value = true
+  error.value = ''
+  try {
+    await referralsRepository.cancel(props.referral.id)
+    emit('changed')
+  } catch (cause) {
+    error.value = extractErrorMessage(cause, 'Չհաջողվեց։')
+  } finally {
+    busy.value = false
+  }
+}
+
+const quote = useCommissionQuote(computed(() => (editing.value ? parsedAmount.value : null)))
 const rule = useCommissionRule()
 
 async function run(action: () => Promise<Referral>): Promise<void> {
@@ -164,7 +198,15 @@ function setSharePaid(value: boolean): void {
       <button type="button" class="referral-row__link" @click="copyMessage">
         {{ copied ? 'Պատճենված է ✓' : 'Տեքստ' }}
       </button>
+      <template v-if="canChange">
+        <button type="button" class="referral-row__link" :disabled="busy" @click="partiesOpen = true">Խմբագրել</button>
+        <button type="button" class="referral-row__link referral-row__link--danger" :disabled="busy" @click="cancelReferral">
+          Չեղարկել պատվերը
+        </button>
+      </template>
     </div>
+
+    <ReferralPartiesDialog v-if="canChange" v-model="partiesOpen" :referral="referral" @saved="emit('changed')" />
 
     <p v-if="error" class="referral-row__error" role="alert">{{ error }}</p>
   </article>
@@ -325,5 +367,9 @@ function setSharePaid(value: boolean): void {
     margin: 0;
     color: var(--color-danger);
   }
+}
+
+.referral-row__link--danger {
+  color: var(--color-danger, #b42318);
 }
 </style>

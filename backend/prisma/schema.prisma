@@ -1295,6 +1295,10 @@ model DispatchReferral {
   /// Set aside from the admin's work lists and totals (2026-12-15) — kept for
   /// the driver's own counts. Today only jobs with no amount are archived.
   archivedAt DateTime?
+  /// Called off (2026-12-16): logged by mistake or the job never happened.
+  /// Out of everything, the driver's own counts included. Kept for the record.
+  cancelledAt       DateTime?
+  cancelledByUserId Int?
 
   createdAt DateTime @default(now())
 

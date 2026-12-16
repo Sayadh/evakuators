@@ -2,7 +2,13 @@ import { Body, Controller, Get, Header, Param, ParseIntPipe, Patch, Post, Query,
 import { AdminJwtGuard, type AuthenticatedAdminRequest } from '../admin-auth/admin-jwt.guard'
 import { CreateReferralDto } from './dto/create-referral.dto'
 import { ExportReferralsQuery } from './dto/export-referrals.query'
-import { CommissionQuoteQuery, ListReferralsQuery, SetReferralAmountDto, SetReferralPaidDto } from './dto/referral-updates.dto'
+import {
+  CommissionQuoteQuery,
+  ListReferralsQuery,
+  SetReferralAmountDto,
+  SetReferralPaidDto,
+  SetReferralPartiesDto,
+} from './dto/referral-updates.dto'
 import type { CommissionQuoteApi, ReferralApi, ReferralBalanceApi, ReferralsApi } from './referrals.types'
 import { ReferralsService } from './referrals.service'
 import type { CommissionRule } from '../commission/commission-rule'
@@ -53,6 +59,22 @@ export class ReferralsController {
   @Post('archive-no-amount')
   archiveWithoutAmount(): Promise<{ archived: number }> {
     return this.referrals.archiveWithoutAmount()
+  }
+
+  /** Re-assign: the driver who did it, its source, who handed it to us. Refused once money is paid. */
+  @Patch(':id/parties')
+  setParties(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: SetReferralPartiesDto,
+    @Req() request: AuthenticatedAdminRequest,
+  ): Promise<ReferralApi> {
+    return this.referrals.setParties(id, dto, request.adminUserId)
+  }
+
+  /** Call the job off — it then counts nowhere. Refused once money is paid. */
+  @Post(':id/cancel')
+  cancel(@Param('id', ParseIntPipe) id: number, @Req() request: AuthenticatedAdminRequest): Promise<{ cancelled: true }> {
+    return this.referrals.cancel(id, request.adminUserId)
   }
 
   @Patch(':id/amount')

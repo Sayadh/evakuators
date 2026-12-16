@@ -48,13 +48,31 @@ const WITH_DRIVER = {
 
 export type ReferralWithDriver = Prisma.DispatchReferralGetPayload<{ include: typeof WITH_DRIVER }>
 
+/**
+ * Every read of DispatchReferral states this (2026-12-16): a cancelled job was
+ * a mistake, so it counts nowhere — not in a list, a total, a balance, the
+ * report or a driver's own numbers.
+ */
+const NOT_CANCELLED = { cancelledAt: null } satisfies Prisma.DispatchReferralWhereInput
+
+/**
+ * A job whose money has not moved yet: neither the commission nor the
+ * referrer's share is marked paid. Only such a job may change hands or be
+ * cancelled — a paid one is history.
+ */
+const OPEN_FOR_CHANGES = {
+  cancelledAt: null,
+  commissionPaidAt: null,
+  referrerSharePaidAt: null,
+} satisfies Prisma.DispatchReferralWhereInput
+
 const COMMISSION_OWED: Prisma.DispatchReferralWhereInput = { commission: { not: null }, commissionPaidAt: null }
 const SHARE_OWED: Prisma.DispatchReferralWhereInput = { referrerShare: { not: null }, referrerSharePaidAt: null }
 
 /** "Unpaid" is either side still open: the driver owes the commission, or we owe the referrer their share */
 function referralWhere(filters: ReferralFilters): Prisma.DispatchReferralWhereInput {
   // Archived jobs are out of every admin list, count and report
-  const and: Prisma.DispatchReferralWhereInput[] = [{ archivedAt: null }]
+  const and: Prisma.DispatchReferralWhereInput[] = [{ archivedAt: null, cancelledAt: null }]
   if (filters.status === 'no-amount') and.push({ orderAmount: null })
   if (filters.status === 'unpaid') and.push({ OR: [COMMISSION_OWED, SHARE_OWED] })
   if (filters.status === 'open') and.push({ OR: [{ orderAmount: null }, COMMISSION_OWED, SHARE_OWED] })
@@ -144,10 +162,42 @@ export class ReferralsRepository {
    */
   async archiveWithoutAmount(now: Date): Promise<number> {
     const { count } = await this.prisma.dispatchReferral.updateMany({
-      where: { orderAmount: null, archivedAt: null },
+      where: { orderAmount: null, archivedAt: null, cancelledAt: null },
       data: { archivedAt: now },
     })
     return count
+  }
+
+  /**
+   * Who did the job, where it came from and who handed it to us (2026-12-16),
+   * with the money recomputed for the new hands. Refused (null) once either
+   * side of the money is paid, or the job is cancelled — one conditional write,
+   * so a «paid» click landing at the same moment cannot be overwritten.
+   */
+  async setParties(
+    id: number,
+    values: {
+      towTruckId: number
+      source: ReferralSource
+      referrerTowTruckId: number | null
+      commission?: number
+      referrerShare?: number | null
+    },
+  ): Promise<ReferralWithDriver | null> {
+    const { count } = await this.prisma.dispatchReferral.updateMany({
+      where: { id, ...OPEN_FOR_CHANGES },
+      data: values,
+    })
+    return count === 0 ? null : this.find(id)
+  }
+
+  /** Refused (null) once any money on it is paid, or if already cancelled */
+  async cancel(id: number, adminUserId: number, now: Date): Promise<boolean> {
+    const { count } = await this.prisma.dispatchReferral.updateMany({
+      where: { id, ...OPEN_FOR_CHANGES },
+      data: { cancelledAt: now, cancelledByUserId: adminUserId },
+    })
+    return count > 0
   }
 
   /** Refused (null) once the commission is paid — a paid amount is history */
@@ -156,7 +206,7 @@ export class ReferralsRepository {
     values: { orderAmount: number; commission: number; referrerShare: number | null },
   ): Promise<ReferralWithDriver | null> {
     const { count } = await this.prisma.dispatchReferral.updateMany({
-      where: { id, commissionPaidAt: null },
+      where: { id, commissionPaidAt: null, ...NOT_CANCELLED },
       data: values,
     })
     return count === 0 ? null : this.find(id)
@@ -165,7 +215,7 @@ export class ReferralsRepository {
   /** Refused (null) while no commission is set */
   async setPaid(id: number, paidAt: Date | null): Promise<ReferralWithDriver | null> {
     const { count } = await this.prisma.dispatchReferral.updateMany({
-      where: { id, commission: { not: null } },
+      where: { id, commission: { not: null }, ...NOT_CANCELLED },
       data: { commissionPaidAt: paidAt },
     })
     return count === 0 ? null : this.find(id)
@@ -174,7 +224,7 @@ export class ReferralsRepository {
   /** Refused (null) while there is no share to settle */
   async setReferrerSharePaid(id: number, paidAt: Date | null): Promise<ReferralWithDriver | null> {
     const { count } = await this.prisma.dispatchReferral.updateMany({
-      where: { id, referrerShare: { not: null } },
+      where: { id, referrerShare: { not: null }, ...NOT_CANCELLED },
       data: { referrerSharePaidAt: paidAt },
     })
     return count === 0 ? null : this.find(id)
@@ -184,7 +234,7 @@ export class ReferralsRepository {
     if (towTruckIds.length === 0) return new Map()
     const rows = await this.prisma.dispatchReferral.groupBy({
       by: ['towTruckId'],
-      where: { towTruckId: { in: towTruckIds }, commission: { not: null }, commissionPaidAt: null },
+      where: { towTruckId: { in: towTruckIds }, commission: { not: null }, commissionPaidAt: null, ...NOT_CANCELLED },
       _sum: { commission: true },
     })
     return new Map(rows.map((row) => [row.towTruckId, row._sum.commission ?? 0]))
@@ -198,22 +248,22 @@ export class ReferralsRepository {
   async driverBalances(): Promise<ReferralBalanceRow[]> {
     const referrers = await this.prisma.dispatchReferral.groupBy({
       by: ['referrerTowTruckId'],
-      where: { referrerTowTruckId: { not: null } },
+      where: { referrerTowTruckId: { not: null }, ...NOT_CANCELLED },
       _count: { _all: true },
     })
     const sent = new Map(referrers.flatMap((row) => (row.referrerTowTruckId === null ? [] : [[row.referrerTowTruckId, row._count._all] as const])))
     const ids = [...sent.keys()]
     if (ids.length === 0) return []
     const [received, owed, shares, drivers] = await Promise.all([
-      this.prisma.dispatchReferral.groupBy({ by: ['towTruckId'], where: { towTruckId: { in: ids } }, _count: { _all: true } }),
+      this.prisma.dispatchReferral.groupBy({ by: ['towTruckId'], where: { towTruckId: { in: ids }, ...NOT_CANCELLED }, _count: { _all: true } }),
       this.prisma.dispatchReferral.groupBy({
         by: ['towTruckId'],
-        where: { AND: [{ towTruckId: { in: ids } }, COMMISSION_OWED] },
+        where: { AND: [{ towTruckId: { in: ids } }, COMMISSION_OWED, NOT_CANCELLED] },
         _sum: { commission: true },
       }),
       this.prisma.dispatchReferral.groupBy({
         by: ['referrerTowTruckId'],
-        where: { AND: [{ referrerTowTruckId: { in: ids } }, SHARE_OWED] },
+        where: { AND: [{ referrerTowTruckId: { in: ids } }, SHARE_OWED, NOT_CANCELLED] },
         _sum: { referrerShare: true },
       }),
       this.prisma.towTruck.findMany({ where: { id: { in: ids } }, select: { id: true, driverName: true, companyName: true, phone: true } }),
@@ -236,7 +286,7 @@ export class ReferralsRepository {
     if (towTruckIds.length === 0) return new Map()
     const rows = await this.prisma.dispatchReferral.groupBy({
       by: ['towTruckId'],
-      where: { towTruckId: { in: towTruckIds } },
+      where: { towTruckId: { in: towTruckIds }, ...NOT_CANCELLED },
       _count: { _all: true },
       _max: { createdAt: true },
     })
@@ -255,7 +305,7 @@ export class ReferralsRepository {
   async countBySource(towTruckId: number, range?: { gte: Date; lt: Date }): Promise<{ site: number; admin: number }> {
     const rows = await this.prisma.dispatchReferral.groupBy({
       by: ['source'],
-      where: { towTruckId, ...(range ? { createdAt: { gte: range.gte, lt: range.lt } } : {}) },
+      where: { towTruckId, ...NOT_CANCELLED, ...(range ? { createdAt: { gte: range.gte, lt: range.lt } } : {}) },
       _count: { _all: true },
     })
     const count = (source: ReferralSource): number => rows.find((row) => row.source === source)?._count._all ?? 0

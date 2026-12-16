@@ -205,9 +205,9 @@ describe('ReferralsRepository — writes are guarded in the database', () => {
     await repository.setReferrerSharePaid(9, new Date())
 
     const calls = updateMany.mock.calls as unknown as [{ where: unknown }][]
-    expect(calls[0]![0].where).toEqual({ id: 9, commissionPaidAt: null })
-    expect(calls[1]![0].where).toEqual({ id: 9, commission: { not: null } })
-    expect(calls[2]![0].where).toEqual({ id: 9, referrerShare: { not: null } })
+    expect(calls[0]![0].where).toEqual({ id: 9, commissionPaidAt: null, cancelledAt: null })
+    expect(calls[1]![0].where).toEqual({ id: 9, commission: { not: null }, cancelledAt: null })
+    expect(calls[2]![0].where).toEqual({ id: 9, referrerShare: { not: null }, cancelledAt: null })
   })
 })
 
@@ -395,13 +395,13 @@ describe('ReferralsRepository.list — one driver, either side', () => {
   }
 
   it('matches a driver as the one who did the job or the one who sent it', async () => {
-    expect(await whereOf({ towTruckId: 5 })).toEqual({ AND: [{ archivedAt: null }, { OR: [{ towTruckId: 5 }, { referrerTowTruckId: 5 }] }] })
+    expect(await whereOf({ towTruckId: 5 })).toEqual({ AND: [{ archivedAt: null, cancelledAt: null }, { OR: [{ towTruckId: 5 }, { referrerTowTruckId: 5 }] }] })
   })
 
   it('counts a job still waiting for its amount as open', async () => {
     expect(await whereOf({ status: 'open' })).toEqual({
       AND: [
-        { archivedAt: null },
+        { archivedAt: null, cancelledAt: null },
         {
           OR: [
             { orderAmount: null },
@@ -415,12 +415,12 @@ describe('ReferralsRepository.list — one driver, either side', () => {
 
   it('narrows to the days asked for', async () => {
     const createdAt = { gte: new Date('2026-10-31T20:00:00Z'), lt: new Date('2026-11-30T20:00:00Z') }
-    expect(await whereOf({ createdAt })).toEqual({ AND: [{ archivedAt: null }, { createdAt }] })
+    expect(await whereOf({ createdAt })).toEqual({ AND: [{ archivedAt: null, cancelledAt: null }, { createdAt }] })
   })
 
   it('narrows to one side when asked', async () => {
-    expect(await whereOf({ towTruckId: 5, role: 'executor' })).toEqual({ AND: [{ archivedAt: null }, { towTruckId: 5 }] })
-    expect(await whereOf({ towTruckId: 5, role: 'referrer' })).toEqual({ AND: [{ archivedAt: null }, { referrerTowTruckId: 5 }] })
+    expect(await whereOf({ towTruckId: 5, role: 'executor' })).toEqual({ AND: [{ archivedAt: null, cancelledAt: null }, { towTruckId: 5 }] })
+    expect(await whereOf({ towTruckId: 5, role: 'referrer' })).toEqual({ AND: [{ archivedAt: null, cancelledAt: null }, { referrerTowTruckId: 5 }] })
   })
 })
 
@@ -432,8 +432,8 @@ describe('archived jobs (2026-12-15)', () => {
   }
 
   it('are out of every admin list, even with no filter at all', async () => {
-    expect(await whereOf({})).toEqual({ AND: [{ archivedAt: null }] })
-    expect(await whereOf({ status: 'no-amount' })).toEqual({ AND: [{ archivedAt: null }, { orderAmount: null }] })
+    expect(await whereOf({})).toEqual({ AND: [{ archivedAt: null, cancelledAt: null }] })
+    expect(await whereOf({ status: 'no-amount' })).toEqual({ AND: [{ archivedAt: null, cancelledAt: null }, { orderAmount: null }] })
   })
 
   it('archiving touches only jobs with no amount that are not archived yet', async () => {
@@ -441,13 +441,13 @@ describe('archived jobs (2026-12-15)', () => {
     const now = new Date('2026-12-15T18:00:00Z')
     const archived = await new ReferralsRepository({ dispatchReferral: { updateMany } } as never).archiveWithoutAmount(now)
     expect(archived).toBe(118)
-    expect(updateMany).toHaveBeenCalledWith({ where: { orderAmount: null, archivedAt: null }, data: { archivedAt: now } })
+    expect(updateMany).toHaveBeenCalledWith({ where: { orderAmount: null, archivedAt: null, cancelledAt: null }, data: { archivedAt: now } })
   })
 
   it("still count in the driver's own numbers", async () => {
     const groupBy = vi.fn(async () => [])
     await new ReferralsRepository({ dispatchReferral: { groupBy } } as never).countBySource(7)
-    expect(groupBy).toHaveBeenCalledWith(expect.objectContaining({ where: { towTruckId: 7 } }))
+    expect(groupBy).toHaveBeenCalledWith(expect.objectContaining({ where: { towTruckId: 7, cancelledAt: null } }))
   })
 })
 
@@ -473,7 +473,7 @@ describe('ReferralsRepository.countBySource', () => {
     const range = { gte: new Date('2026-12-01T00:00:00Z'), lt: new Date('2026-12-02T00:00:00Z') }
     await repository.countBySource(7, range)
     expect(groupBy).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { towTruckId: 7, createdAt: range } }),
+      expect.objectContaining({ where: { towTruckId: 7, cancelledAt: null, createdAt: range } }),
     )
   })
 })
@@ -490,5 +490,80 @@ describe('ReferralsService.balances', () => {
       ['Գոռ', -3200],
       ['Արամ', 1200],
     ])
+  })
+})
+
+
+describe('re-assigning and cancelling a job (2026-12-16)', () => {
+  const service = (repository: Record<string, unknown>) => new ReferralsService(repository as never, COMMISSION)
+
+  it('moves a job to another driver and source, with no money involved', async () => {
+    const setParties = vi.fn(async () => referralRow({ towTruckId: 5, source: 'ADMIN' }))
+    const result = await service({ find: vi.fn(async () => referralRow()), setParties }).setParties(9, { towTruckId: 5, source: 'ADMIN' } as never, 1)
+    expect(setParties).toHaveBeenCalledWith(9, { towTruckId: 5, source: 'ADMIN', referrerTowTruckId: null, referrerShare: null })
+    expect(result.towTruckId).toBe(5)
+  })
+
+  it('recomputes the money for the new hands: a referrer brings his share with him', async () => {
+    const setParties = vi.fn(async () => referralRow({ orderAmount: 20000, commission: 1600, referrerTowTruckId: 7, referrerShare: 1300 }))
+    await service({ find: vi.fn(async () => referralRow({ orderAmount: 20000, commission: 1600 })), setParties }).setParties(
+      9,
+      { towTruckId: 3, source: 'DRIVER', referrerTowTruckId: 7 } as never,
+      1,
+    )
+    const values = (setParties.mock.calls as unknown as [number, Record<string, unknown>][])[0]![1]
+    expect(values).toMatchObject({ source: 'DRIVER', referrerTowTruckId: 7, commission: 1600 })
+    expect(values.referrerShare).toBeGreaterThan(0)
+  })
+
+  it('drops the referrer and his share when the source is no longer «from a driver»', async () => {
+    const setParties = vi.fn(async () => referralRow())
+    await service({
+      find: vi.fn(async () => referralRow({ source: 'DRIVER', orderAmount: 20000, commission: 1600, referrerTowTruckId: 7, referrerShare: 1300 })),
+      setParties,
+    }).setParties(9, { towTruckId: 3, source: 'SITE', referrerTowTruckId: 7 } as never, 1)
+    expect(setParties).toHaveBeenCalledWith(9, expect.objectContaining({ source: 'SITE', referrerTowTruckId: null, referrerShare: null }))
+  })
+
+  it('refuses «from a driver» without one, and a driver handing a job to himself', async () => {
+    const repository = { find: vi.fn(async () => referralRow()), setParties: vi.fn() }
+    await expect(service(repository).setParties(9, { towTruckId: 3, source: 'DRIVER' } as never, 1)).rejects.toBeInstanceOf(BadRequestException)
+    await expect(service(repository).setParties(9, { towTruckId: 3, source: 'DRIVER', referrerTowTruckId: 3 } as never, 1)).rejects.toBeInstanceOf(BadRequestException)
+    expect(repository.setParties).not.toHaveBeenCalled()
+  })
+
+  it('refuses once money moved (the guarded write returns nothing), and a missing job', async () => {
+    await expect(
+      service({ find: vi.fn(async () => referralRow()), setParties: vi.fn(async () => null) }).setParties(9, { towTruckId: 5, source: 'ADMIN' } as never, 1),
+    ).rejects.toBeInstanceOf(ConflictException)
+    await expect(
+      service({ find: vi.fn(async () => null) }).setParties(9, { towTruckId: 5, source: 'ADMIN' } as never, 1),
+    ).rejects.toBeInstanceOf(NotFoundException)
+  })
+
+  it('cancels while unpaid, refuses after', async () => {
+    expect(await service({ find: vi.fn(async () => referralRow()), cancel: vi.fn(async () => true) }).cancel(9, 1)).toEqual({ cancelled: true })
+    await expect(service({ find: vi.fn(async () => referralRow()), cancel: vi.fn(async () => false) }).cancel(9, 1)).rejects.toBeInstanceOf(ConflictException)
+  })
+
+  it('both writes are guarded in the database: nothing paid on either side, not cancelled', async () => {
+    const updateMany = vi.fn(async () => ({ count: 0 }))
+    const repository = new ReferralsRepository({ dispatchReferral: { updateMany } } as never)
+    const open = { id: 9, cancelledAt: null, commissionPaidAt: null, referrerSharePaidAt: null }
+    await repository.setParties(9, { towTruckId: 5, source: 'ADMIN', referrerTowTruckId: null })
+    await repository.cancel(9, 1, new Date('2026-12-16T10:00:00Z'))
+    const calls = updateMany.mock.calls as unknown as [{ where: unknown; data: unknown }][]
+    expect(calls[0]![0].where).toEqual(open)
+    expect(calls[1]![0]).toEqual({ where: open, data: { cancelledAt: new Date('2026-12-16T10:00:00Z'), cancelledByUserId: 1 } })
+  })
+
+  it("a cancelled job leaves the driver's own counts too", async () => {
+    const groupBy = vi.fn(async () => [])
+    const repository = new ReferralsRepository({ dispatchReferral: { groupBy } } as never)
+    await repository.statsFor([3])
+    await repository.unpaidCommissionByTowTruck([3])
+    for (const [args] of groupBy.mock.calls as unknown as [{ where: Record<string, unknown> }][]) {
+      expect(args.where.cancelledAt).toBeNull()
+    }
   })
 })

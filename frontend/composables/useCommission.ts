@@ -3,11 +3,27 @@ import type { CommissionQuote, CommissionRule } from '~/types/referral'
 
 const QUOTE_DEBOUNCE_MS = 250
 
+/**
+ * One request for the whole page, however many rows ask at once (2026-12-16):
+ * every row mounts in the same tick, before the first answer could fill the
+ * shared state, so each used to send its own request.
+ */
+let ruleRequest: Promise<void> | null = null
+
 /** The current commission rule, read once per page from the backend — the only place it is decided */
 export function useCommissionRule(): Ref<CommissionRule | null> {
   const rule = useState<CommissionRule | null>('commission-rule', () => null)
   onMounted(() => {
-    if (!rule.value) void referralsRepository.commissionRule().then((value) => (rule.value = value)).catch(() => undefined)
+    if (rule.value || ruleRequest) return
+    ruleRequest = referralsRepository
+      .commissionRule()
+      .then((value) => {
+        rule.value = value
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        ruleRequest = null
+      })
   })
   return rule
 }

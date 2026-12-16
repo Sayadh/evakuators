@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common'
 import type { CreateReferralDto } from './dto/create-referral.dto'
-import type { ListReferralsQuery } from './dto/referral-updates.dto'
+import type { ListReferralsQuery, SetReferralPartiesDto } from './dto/referral-updates.dto'
 import { ReferralsRepository, type ReferralFilters, type ReferralWithDriver } from './referrals.repository'
 import type { CommissionQuoteApi, ReferralApi, ReferralBalanceApi, ReferralsApi } from './referrals.types'
 import { commissionFor, isPercentCommission, referrerShareFor, type CommissionRule } from '../commission/commission-rule'
@@ -127,6 +127,56 @@ export class ReferralsService {
       REFERRALS_EXPORT_LIMIT,
     )
     return referralReportWorkbook(rows.reverse(), { period, status: query.status, towTruckId: query.towTruckId })
+  }
+
+  /**
+   * Re-assigns a job (2026-12-16): the driver who did it, its source and the
+   * driver who handed it to us. A job with an amount gets its money recomputed
+   * for the new hands (a referrer's share appears or disappears with him).
+   * Refused once any of its money is paid, or after it was cancelled.
+   */
+  async setParties(id: number, dto: SetReferralPartiesDto, adminUserId: number): Promise<ReferralApi> {
+    const existing = await this.referralsRepository.find(id)
+    if (!existing) throw new NotFoundException('Պատվերը չի գտնվել')
+    const referrerTowTruckId = dto.source === 'DRIVER' ? (dto.referrerTowTruckId ?? null) : null
+    if (dto.source === 'DRIVER' && referrerTowTruckId === null) {
+      throw new BadRequestException('Ընտրեք պատվերը փոխանցած վարորդին')
+    }
+    if (referrerTowTruckId === dto.towTruckId) {
+      throw new BadRequestException('Վարորդը չի կարող պատվերը փոխանցել ինքն իրեն')
+    }
+
+    const rule = await this.commission.rule()
+    const money =
+      existing.orderAmount !== null
+        ? this.amounts(existing.orderAmount, referrerTowTruckId !== null, rule)
+        : { referrerShare: null }
+    const updated = await this.referralsRepository
+      .setParties(id, { towTruckId: dto.towTruckId, source: dto.source, referrerTowTruckId, ...money })
+      .catch((error: unknown) => {
+        // A foreign-key failure: the chosen driver does not exist (any more)
+        if ((error as { code?: string }).code === 'P2003') throw new NotFoundException('Վարորդը չի գտնվել')
+        throw error
+      })
+    if (!updated) {
+      throw new ConflictException('Այս պատվերի գումարն արդեն վճարված է կամ պատվերը չեղարկված է, փոխել հնարավոր չէ')
+    }
+    this.logger.log(
+      `Referral #${id} re-assigned by admin #${adminUserId}: TowTruck #${existing.towTruckId} → #${dto.towTruckId}, ` +
+        `${existing.source} → ${dto.source}, referrer ${existing.referrerTowTruckId ?? '-'} → ${referrerTowTruckId ?? '-'}`,
+    )
+    return toReferralApi(updated, rule)
+  }
+
+  /** Calls a job off (2026-12-16) — it then counts nowhere. Refused once any of its money is paid. */
+  async cancel(id: number, adminUserId: number): Promise<{ cancelled: true }> {
+    const existing = await this.referralsRepository.find(id)
+    if (!existing) throw new NotFoundException('Պատվերը չի գտնվել')
+    if (!(await this.referralsRepository.cancel(id, adminUserId, new Date()))) {
+      throw new ConflictException('Այս պատվերի գումարն արդեն վճարված է կամ պատվերն արդեն չեղարկված է')
+    }
+    this.logger.log(`Referral #${id} cancelled by admin #${adminUserId} (TowTruck #${existing.towTruckId})`)
+    return { cancelled: true }
   }
 
   async setAmount(id: number, orderAmount: number): Promise<ReferralApi> {

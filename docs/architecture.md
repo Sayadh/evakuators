@@ -439,4 +439,5 @@ top-level rule of its file is already inlined on that page
 unreadable file keeps its link, so no CSS can go missing. The client is
 unaffected: Vite's preload helper loads any chunk CSS before the chunk runs.
 In `nuxt dev` it is a no-op. If a page ever renders unstyled before
-hydration, check this first.
+hydration, check this first — `DISABLE_CSS_LINK_DEDUPE=1` in the PM2 env (and
+a restart) turns it off without a rebuild.

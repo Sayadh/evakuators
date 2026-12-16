@@ -32,6 +32,10 @@ async function loadRules(href: string): Promise<string[] | undefined> {
 }
 
 export default defineNitroPlugin((nitroApp) => {
+  // Kill switch, no rebuild needed: set it in the PM2 env and restart. For
+  // comparing the page with and without this plugin, or if it ever misbehaves.
+  if (process.env.DISABLE_CSS_LINK_DEDUPE === '1') return
+
   nitroApp.hooks.hook('render:html', async (html) => {
     const hrefs = linkedStylesheetHrefs(html.head)
     if (hrefs.length === 0) return

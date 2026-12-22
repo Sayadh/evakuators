@@ -32,6 +32,18 @@ export interface ReferralsApi {
   items: ReferralApi[]
   /** `unpaidTotal`: commission drivers owe us; `sharesOwed`: shares we owe referring drivers */
   summary: { noAmount: number; unpaidCount: number; unpaidTotal: number; sharesOwed: number }
+  /** What was done under the same filters (and `days`), paid or not — see ReferralsRepository.periodStats */
+  period: ReferralPeriodStatsApi
+}
+
+export interface ReferralPeriodStatsApi {
+  orders: number
+  bySource: { ADMIN: number; SITE: number; DRIVER: number }
+  orderTotal: number
+  commission: number
+  commissionPaid: number
+  shares: number
+  ourNet: number
 }
 
 /** `GET /admin/referrals/balances` — see ReferralsRepository.driverBalances */

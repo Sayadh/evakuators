@@ -11,7 +11,7 @@ import type { PromotionPriceBracket } from '~/types/promotion'
  * number, and the way that is guaranteed is that this screen holds no numbers:
  * the ladder arrives with the status. These tests pin that, and the three rules
  * whose failure is silent — a block rendered to a deactivated driver, a block
- * that sells past the subscription, a «Վճարել» that sends an amount.
+ * that sells more days than the server offers, a «Վճարել» that sends an amount.
  */
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const block = readFileSync(`${ROOT}components/dashboard/PromotionBlock.vue`, 'utf8')
@@ -60,9 +60,9 @@ describe('the block’s three rules', () => {
     expect(block).toContain('v-if="loading || status?.visible"')
   })
 
-  it('still shows the block without a subscription, and sells nothing', () => {
-    expect(block).toContain("status.blockedReason === 'no-subscription'")
-    expect(block).toContain('ակտիվ բաժանորդագրություն')
+  it('never asks for a subscription — the two products are independent', () => {
+    expect(block).not.toContain('no-subscription')
+    expect(block).not.toMatch(/բաժանորդագր/)
   })
 
   it('never offers more days than the server says are on sale', () => {
@@ -136,6 +136,11 @@ describe('the admin card', () => {
 })
 
 describe('who the block sells to', () => {
+  it('explains, and sells nothing to, a driver the site is hiding', () => {
+    expect(block).toContain("status.blockedReason === 'hidden'")
+    expect(block).toContain('կայքում չի երևում')
+  })
+
   it('explains, and sells nothing to, a specialist vehicle', () => {
     expect(block).toContain("status.blockedReason === 'not-listed'")
     expect(block).toContain('քաղաքների էջերում չի ցուցադրվում')

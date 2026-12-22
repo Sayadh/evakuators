@@ -32,12 +32,13 @@ import { submitPaymentForm } from '~/utils/submitPaymentForm'
  * is gone. Selling a position on a site the driver is not on would be taking
  * money for something nobody can see.
  *
- * Without a live subscription the block is shown and says so, because the fix
- * is one screen up on the same page.
+ * A specialist vehicle is on no town page, so there is no position to sell it.
+ * The block is shown and says so. The same for a by-payment-only driver whose
+ * page the site is hiding (`hidden`): nobody would see what he paid for.
  *
- * Otherwise it sells `maxDays` days of the chosen product — which the server
- * caps at the subscription's own end date, so a placement can never outlive
- * the listing it decorates.
+ * Otherwise it sells `maxDays` days of the chosen product — what is left of the
+ * server's 30-day horizon. The subscription plays no part: the two are separate
+ * products, and either can be bought without the other.
  *
  * ## Two products
  *
@@ -198,8 +199,8 @@ async function load(): Promise<void> {
     if (!offeredProducts.value.some((option) => option.scope === scope.value)) {
       scope.value = offeredProducts.value[0]?.scope ?? 'AREA'
     }
-    // Clamped on arrival rather than left out of range: the ceiling moves as a
-    // subscription runs down, and a field holding 30 under a «մինչև 9 օր» label
+    // Clamped on arrival rather than left out of range: the ceiling drops
+    // with every order bought, and a field holding 30 under a «մինչև 9 օր» label
     // is a form that disagrees with itself.
     clampDays()
   } catch (error) {
@@ -304,17 +305,16 @@ function formatMoment(iso: string): string {
         թարմացմամբ — ով վերջինն է թարմացրել, նա է առաջինը։
       </p>
 
-      <!-- The one case where the block is shown and sells nothing. -->
-      <p v-if="status.blockedReason === 'no-subscription'" class="promotion__notice">
-        Առաջխաղացում գնելու համար նախ պետք է ակտիվ բաժանորդագրություն ունենաք։ Վճարումը
-        կարող եք կատարել վերևի «Վճարումներ» բաժնում։
-      </p>
-
-      <!-- Specialist vehicles are not on city pages at all, so there is no
-           position to sell them. Said rather than hidden. -->
-      <p v-else-if="status.blockedReason === 'not-listed'" class="promotion__notice">
+      <!-- Shown, and sells nothing. Specialist
+           vehicles are not on city pages at all. Said rather than hidden. -->
+      <p v-if="status.blockedReason === 'not-listed'" class="promotion__notice">
         Ձեր տեխնիկայի տեսակը քաղաքների էջերում չի ցուցադրվում, դրա համար առաջխաղացումը
         հասանելի չէ։
+      </p>
+
+      <p v-else-if="status.blockedReason === 'hidden'" class="promotion__notice">
+        Ձեր էջն այս պահին կայքում չի երևում, դրա համար առաջխաղացում գնել հնարավոր չէ։
+        Երբ էջը կրկին երևա, կկարողանաք գնել։
       </p>
 
       <template v-else>
@@ -417,9 +417,10 @@ function formatMoment(iso: string): string {
             </AppButton>
           </template>
           <!-- Nothing left to sell for this product: the placement (or the one
-               it queues behind) already runs to the subscription's last day. -->
+               it queues behind) already fills the horizon the server sells within. -->
           <p v-else class="promotion__muted">
-            Այս տարբերակով առաջխաղացումն արդեն հասնում է բաժանորդագրության վերջին օրվան։
+            Այս տարբերակով առաջխաղացումն արդեն գնված է առավելագույն ժամկետով։ Նոր օրեր կարող եք
+            գնել, երբ ընթացիկ օրերը սկսեն ավարտվել։
           </p>
         </div>
       </template>
@@ -459,9 +460,9 @@ function formatMoment(iso: string): string {
       </AppModal>
 
       <!-- Collapsed, like the subscription history beside it: what was
-           already bought is a reference opened on purpose. Shown even without
-           a live subscription — a driver whose access lapsed may be asking
-           exactly what they paid for. -->
+           already bought is a reference opened on purpose. Shown even
+           when nothing is on sale — that driver may be asking exactly what
+           they paid for. -->
       <details v-if="payments.length" class="promotion__history">
         <summary class="promotion__history-title">Վճարումների պատմություն</summary>
         <ul class="promotion__list">

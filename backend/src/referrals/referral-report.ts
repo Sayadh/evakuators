@@ -1,15 +1,22 @@
 import { armeniaDateLabel, armeniaDateTimeLabel } from '../common/armenia-day'
-import type { ReferralReportStatus } from './dto/export-referrals.query'
+import type { ReferralStatus } from './dto/referral-updates.dto'
 import type { ReferralWithDriver } from './referrals.repository'
+import type { ReferralRole } from './referrals.types'
 
 /** What the report was asked for — printed at the top so a saved file explains itself */
 export interface ReferralReportScope {
   /** Armenia calendar days, both included; absent = all time */
   period?: { from: string; to: string }
   /** Absent = every status */
-  status?: ReferralReportStatus
+  status?: ReferralStatus
   /** One driver's account only */
   towTruckId?: number
+  /** Only jobs of this source */
+  source?: ReferralWithDriver['source']
+  /** Only this side of the driver's account */
+  role?: ReferralRole
+  /** The page's search: only the drivers it matches get an account */
+  search?: string
 }
 
 type Driver = ReferralWithDriver['towTruck']
@@ -38,9 +45,32 @@ const SOURCE_LABELS: Record<ReferralWithDriver['source'], string> = {
   DRIVER: 'Վարորդ',
 }
 
-const STATUS_LABELS: Record<ReferralReportStatus, string> = {
-  open: 'Չփակված',
+const STATUS_LABELS: Record<ReferralStatus, string> = {
+  unpaid: 'Չփակված',
+  'no-amount': 'Գումար չկա',
   paid: 'Փակված',
+}
+
+const ROLE_LABELS: Record<ReferralRole, string> = {
+  executor: 'Ադմինը ուղարկել է վարորդին',
+  referrer: 'Վարորդն ուղարկել է ադմինին',
+}
+
+export const sourceLabel = (scope: ReferralReportScope): string | null => (scope.source ? SOURCE_LABELS[scope.source] : null)
+export const roleLabel = (scope: ReferralReportScope): string | null => (scope.role ? ROLE_LABELS[scope.role] : null)
+
+/**
+ * The same match the list's search makes in SQL (`ReferralsRepository`
+ * referralWhere): a name contains it, case aside, or the phone contains it.
+ * The rows are already narrowed to jobs where SOME party matches; this keeps
+ * the other party of those jobs (a referrer, the executor) out of the report.
+ */
+export function driverMatches(search: string): (driver: Driver) => boolean {
+  const needle = search.toLocaleLowerCase()
+  return (driver) =>
+    driver.driverName.toLocaleLowerCase().includes(needle) ||
+    (driver.companyName?.toLocaleLowerCase().includes(needle) ?? false) ||
+    driver.phone.includes(search)
 }
 
 export const driverName = (driver: Driver): string => driver.companyName ?? driver.driverName
@@ -54,10 +84,15 @@ export const statusLabel = (scope: ReferralReportScope): string => (scope.status
 
 const unpaid = (amount: number | null, paidAt: Date | null): number => (amount !== null && !paidAt ? amount : 0)
 
-export function driverAccounts(referrals: ReferralWithDriver[], towTruckId?: number): DriverAccount[] {
+export function driverAccounts(
+  referrals: ReferralWithDriver[],
+  towTruckId?: number,
+  include: (driver: Driver) => boolean = () => true,
+): DriverAccount[] {
   const accounts = new Map<number, DriverAccount>()
   const accountFor = (id: number, driver: Driver): DriverAccount | null => {
     if (towTruckId !== undefined && id !== towTruckId) return null
+    if (!include(driver)) return null
     const existing = accounts.get(id)
     if (existing) return existing
     const created: DriverAccount = { towTruckId: id, driver, executed: [], sent: [], owesAdmin: 0, adminOwes: 0 }

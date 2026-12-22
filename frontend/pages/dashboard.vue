@@ -1116,8 +1116,9 @@ async function logout(): Promise<void> {
         </div>
       </details>
 
-      <!-- Its own section, right under the subscription it depends on. The block
-           renders nothing for a deactivated listing on its own. -->
+      <!-- A separate product from the subscription above: either can be bought
+           without the other. `paymentsEnabled` is only the site-wide payments
+           switch. The block renders nothing for a deactivated listing. -->
       <details v-if="subscription?.paymentsEnabled" class="dashboard-section dashboard-section--payments">
         <summary class="dashboard-summary">Առաջխաղացում</summary>
         <div class="dashboard-details-content">

@@ -1,3 +1,5 @@
+import type { ReferralReportDriver } from '~/types/referral'
+
 /** The report dialog's period, turned into the two Armenia days the API takes */
 
 export type ReportPeriodChoice = 'this-month' | 'last-month' | 'month' | 'range' | 'all'
@@ -55,6 +57,41 @@ export function reportPeriod(
 }
 
 /** `uxxordumner-2026-11-01_2026-11-30.xlsx`, or `uxxordumner-bolory.xlsx` for all time */
-export function reportFileName(period?: ReportPeriod): string {
-  return `uxxordumner-${period ? `${period.from}_${period.to}` : 'bolory'}.xlsx`
+export function reportFileName(period?: ReportPeriod, driverId?: number): string {
+  return `uxxordumner-${driverId ? `varord-${driverId}-` : ''}${period ? `${period.from}_${period.to}` : 'bolory'}.xlsx`
+}
+
+interface ReferralParties {
+  towTruckId: number
+  driverName: string
+  driverPhone: string
+  referrer?: { towTruckId: number; name: string; phone: string }
+}
+
+/**
+ * The one driver the page's search points at, if it points at exactly one —
+ * so typing «Հակոբ» narrows the report to Hakob the same way pressing his card
+ * does. The same match the backend's search makes (a name contains it, case
+ * aside, or the phone contains it), on the side the role picks. Two or more
+ * matches, or none: `null`, and the report falls back to the search itself.
+ */
+export function searchedDriver(
+  items: ReferralParties[],
+  search: string,
+  role: 'executor' | 'referrer' | '',
+): ReferralReportDriver | null {
+  const needle = search.trim()
+  if (!needle) return null
+  const lower = needle.toLocaleLowerCase()
+  const matches = (name: string, phone: string) => name.toLocaleLowerCase().includes(lower) || phone.includes(needle)
+  const found = new Map<number, ReferralReportDriver>()
+  for (const item of items) {
+    if (role !== 'referrer' && matches(item.driverName, item.driverPhone)) {
+      found.set(item.towTruckId, { towTruckId: item.towTruckId, name: item.driverName })
+    }
+    if (role !== 'executor' && item.referrer && matches(item.referrer.name, item.referrer.phone)) {
+      found.set(item.referrer.towTruckId, { towTruckId: item.referrer.towTruckId, name: item.referrer.name })
+    }
+  }
+  return found.size === 1 ? [...found.values()][0]! : null
 }

@@ -11,6 +11,7 @@ import { AdminModule } from './admin/admin.module'
 import { AnalyticsModule } from './analytics/analytics.module'
 import { ReferralsModule } from './referrals/referrals.module'
 import { DriverAuthModule } from './driver-auth/driver-auth.module'
+import { ExpiryNoticesModule } from './expiry-notices/expiry-notices.module'
 import { FreeRoutesModule } from './free-routes/free-routes.module'
 import { HealthModule } from './health/health.module'
 import { ErrorTrackingModule } from './error-tracking/error-tracking.module'
@@ -71,6 +72,7 @@ import { TowTrucksModule } from './tow-trucks/tow-trucks.module'
     PrivacyConsentModule,
     ReferralsModule,
     SubscriptionsModule,
+    ExpiryNoticesModule,
     IdramModule,
     // Live dispatch (driver app, order console, live nearby search). Every
     // endpoint is behind LIVE_DISPATCH_ENABLED / DRIVER_TRACKING_ENABLED /

@@ -88,6 +88,31 @@ async function run(action: () => Promise<Referral>): Promise<void> {
   }
 }
 
+/*
+ * Where from → where to (2026-12-19), corrected in place. Words only — no money
+ * hangs on them — so allowed on a paid job too, unlike the amount or the driver.
+ */
+const routeEditing = ref(false)
+const routeFrom = ref('')
+const routeTo = ref('')
+
+function editRoute(): void {
+  routeFrom.value = props.referral.routeFrom ?? props.referral.locationName ?? ''
+  routeTo.value = props.referral.routeTo ?? ''
+  error.value = ''
+  routeEditing.value = true
+}
+
+async function saveRoute(): Promise<void> {
+  const from = routeFrom.value.trim()
+  if (!from) {
+    error.value = 'Նշեք, թե որտեղից է պատվերը'
+    return
+  }
+  await run(() => referralsRepository.setRoute(props.referral.id, from, routeTo.value.trim()))
+  if (!error.value) routeEditing.value = false
+}
+
 function saveAmount(): void {
   const value = parsedAmount.value
   if (value) void run(() => referralsRepository.setAmount(props.referral.id, value))
@@ -131,9 +156,17 @@ function setSharePaid(value: boolean): void {
         <a :href="getPhoneHref(referral.referrer.phone)">{{ formatLocalPhone(referral.referrer.phone) }}</a>
       </span>
     </div>
-    <div class="referral-row__meta">
+    <form v-if="routeEditing" class="referral-row__route-form" @submit.prevent="saveRoute">
+      <input v-model="routeFrom" class="referral-row__route-input" type="text" maxlength="200" placeholder="Որտեղից" aria-label="Որտեղից">
+      <span aria-hidden="true">→</span>
+      <input v-model="routeTo" class="referral-row__route-input" type="text" maxlength="200" placeholder="Ուր" aria-label="Ուր">
+      <AppButton type="submit" size="sm" :disabled="busy">Պահպանել</AppButton>
+      <button type="button" class="referral-row__link" :disabled="busy" @click="routeEditing = false">Չեղարկել</button>
+    </form>
+    <div v-else class="referral-row__meta">
       {{ formatDateTimeNumeric(referral.createdAt) }} ·
       {{ referral.routeFrom ?? referral.locationName }}<template v-if="referral.routeTo"> → {{ referral.routeTo }}</template>
+      <button type="button" class="referral-row__link referral-row__route-edit" @click="editRoute">Փոխել</button>
       <span class="referral-row__source" :class="`referral-row__source--${referral.source.toLowerCase()}`">
         {{ SOURCE_LABELS[referral.source] }}
       </span>
@@ -309,6 +342,27 @@ function setSharePaid(value: boolean): void {
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
+  }
+
+  &__route-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  &__route-input {
+    flex: 1 1 120px;
+    min-width: 0;
+    height: 32px;
+    padding: 0 var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+  }
+
+  &__route-edit {
+    margin-left: 4px;
+    font-size: 0.8125rem;
   }
 
   &__input {

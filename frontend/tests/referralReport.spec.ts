@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { monthPeriod, reportFileName, reportPeriod, shiftMonth } from '~/utils/referralReport'
+import { readFileSync } from 'node:fs'
+import { monthPeriod, reportFileName, reportPeriod, searchedDriver, shiftMonth } from '~/utils/referralReport'
 
 const input = { today: '2026-12-13', month: '', from: '', to: '' }
 
@@ -53,5 +54,52 @@ describe('reportFileName', () => {
   it('names the file after the period', () => {
     expect(reportFileName({ from: '2026-11-01', to: '2026-11-30' })).toBe('uxxordumner-2026-11-01_2026-11-30.xlsx')
     expect(reportFileName()).toBe('uxxordumner-bolory.xlsx')
+  })
+})
+
+describe('searchedDriver — the report follows the search box (2026-12-19)', () => {
+  const hakob = { towTruckId: 4, driverName: 'Հակոբ Մաթևոսյան', driverPhone: '+37433000163' }
+  const gor = { towTruckId: 5, name: 'Գոռ', phone: '+37491000005' }
+  const items = [
+    { ...hakob },
+    { ...hakob, referrer: gor },
+    { towTruckId: 6, driverName: 'Արամ', driverPhone: '+37491000006', referrer: gor },
+  ]
+
+  it('finds the one driver a name or a phone points at, on either side', () => {
+    expect(searchedDriver(items, 'հակոբ', '')).toEqual({ towTruckId: 4, name: 'Հակոբ Մաթևոսյան' })
+    expect(searchedDriver(items, 'Գոռ', '')).toEqual({ towTruckId: 5, name: 'Գոռ' })
+    expect(searchedDriver(items, '33000163', '')?.towTruckId).toBe(4)
+  })
+
+  it('is nobody when the search matches two drivers, or nothing, or is empty', () => {
+    expect(searchedDriver(items, '+3749100000', '')).toBeNull()
+    expect(searchedDriver(items, 'Վահե', '')).toBeNull()
+    expect(searchedDriver(items, '  ', '')).toBeNull()
+  })
+
+  it('looks only at the side the role picks', () => {
+    expect(searchedDriver(items, 'Գոռ', 'executor')).toBeNull()
+    expect(searchedDriver(items, 'Գոռ', 'referrer')).toEqual({ towTruckId: 5, name: 'Գոռ' })
+  })
+
+  it('puts the driver in the file name', () => {
+    expect(reportFileName(undefined, 4)).toBe('uxxordumner-varord-4-bolory.xlsx')
+  })
+})
+
+describe('the report dialog starts from the page filters', () => {
+  const dialog = readFileSync(`${__dirname}/../components/admin/ReferralReportDialog.vue`, 'utf8')
+  const page = readFileSync(`${__dirname}/../pages/admin/referrals.vue`, 'utf8')
+
+  it('gets the driver and the filters from the page, and resets to them on every opening', () => {
+    expect(page).toContain(':driver="reportDriver" :filters="pageFilters"')
+    expect(dialog).toMatch(/watch\(open[\s\S]*?status\.value = props\.filters\.status/)
+  })
+
+  it('sends the source, and the side and driver only when narrowed', () => {
+    expect(dialog).toContain('props.filters.source ? { source: props.filters.source }')
+    expect(dialog).toContain('narrowed && props.driver ? { towTruckId: props.driver.towTruckId }')
+    expect(dialog).toContain('narrowed && !props.driver ? { search: props.filters.search }')
   })
 })

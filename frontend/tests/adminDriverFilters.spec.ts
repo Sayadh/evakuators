@@ -7,7 +7,8 @@ import {
 import { getRegionCitySlugs, getRegionServiceZones } from '~/utils/geography'
 
 const query = (state: Partial<AdminDriverFilterState>) =>
-  toAdminDriversQuery({ ...EMPTY_ADMIN_DRIVER_FILTERS, ...state })
+  // `vehicleTypes: []` so each case sees only its own filter, not the default types
+  toAdminDriversQuery({ ...EMPTY_ADMIN_DRIVER_FILTERS, vehicleTypes: [], ...state })
 
 describe('toAdminDriversQuery', () => {
   it('sends nothing for no filters', () => {
@@ -39,7 +40,7 @@ describe('toAdminDriversQuery', () => {
     expect(
       query({
         search: '  Արամ ',
-        vehicleType: 'flatbed',
+        vehicleTypes: ['flatbed', 'manipulator'],
         contact: 'hidden',
         works24: true,
         partner: true,
@@ -47,11 +48,34 @@ describe('toAdminDriversQuery', () => {
       }),
     ).toEqual({
       search: 'Արամ',
-      vehicleType: 'flatbed',
+      vehicleTypes: 'flatbed,manipulator',
       contact: 'hidden',
       works24: 'true',
       partner: 'true',
       wheelSkates: 'true',
     })
+  })
+})
+
+describe('capacity band (2026-12-19)', () => {
+  it('travels as its bounds, since the backend has no list of bands', () => {
+    expect(query({ capacity: '3.5-5' })).toEqual({ minTons: '3.5', maxTons: '5' })
+    expect(query({ capacity: 'up-to-2' })).toEqual({ maxTons: '2' })
+    expect(query({ capacity: 'over-10' })).toEqual({ minTons: '10' })
+  })
+
+  it('sends nothing for «any» or an unknown band', () => {
+    expect(query({ capacity: '' })).toEqual({})
+    expect(query({ capacity: 'nope' })).toEqual({})
+  })
+})
+
+describe('vehicle types (2026-12-19)', () => {
+  it('opens on the two ordinary tow trucks', () => {
+    expect(toAdminDriversQuery(EMPTY_ADMIN_DRIVER_FILTERS)).toEqual({ vehicleTypes: 'flatbed,sliding-platform' })
+  })
+
+  it('none ticked is every type, so nothing is sent', () => {
+    expect(query({ vehicleTypes: [] })).toEqual({})
   })
 })

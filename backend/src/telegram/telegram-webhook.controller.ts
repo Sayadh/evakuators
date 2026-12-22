@@ -131,7 +131,7 @@ export class TelegramWebhookController {
     // own password needs an admin, deliberately.
     const temporaryPassword = await this.driverAuth.issueTemporaryPassword(towTruck.id)
 
-    // Names BOTH kinds of message this bot sends, so a driver who later gets a
+    // Names the kinds of message this bot sends, so a driver who later gets a
     // contact notice isn't surprised by it. Since contact notices have no
     // opt-out, that warning is what stands between an annoyed driver and a bot
     // they have muted (see DriverNotificationService) — less costly than it was
@@ -139,7 +139,8 @@ export class TelegramWebhookController {
     // use to reach them about their account.
     const intro =
       `Բարև, ${towTruck.driverName}։ Ձեր Telegram-ը հաջողությամբ կապակցվեց Evakuators.am-ի հետ։\n\n` +
-      'Այստեղ կստանաք ծանուցում, երբ որևէ մեկը կայքում սեղմում է Ձեզ հետ կապվելու կոճակը։ ' +
+      'Այստեղ կստանաք ծանուցում, երբ որևէ մեկը կայքում սեղմում է Ձեզ հետ կապվելու կոճակը, ' +
+      'և երբ Ձեր վճարման ժամկետը վերջանում է։ ' +
       'Bot-ը մի՛ արգելափակեք։'
 
     // Sent as a separate message, not appended to the one above: a driver has to

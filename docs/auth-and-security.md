@@ -337,6 +337,33 @@ explicitly ticks in a picker:
   one specific action easy, and admin-authored text has no single action to
   attach one to.
 
+### Expiry notices — the fourth message type
+
+`ExpiryNoticesService` (`backend/src/expiry-notices/`, 2026-12-22) tells a driver
+that what he PAID for is running out: his subscription, or either placement
+(`HOME` / `AREA`). 7 and 3 days before, and on the last day.
+
+- **The justification the warning above asks for**: at most three messages per
+  paid term, each about his own money, and the thing he loses otherwise is
+  the reason he paid.
+- **The text differs by how he works.** On commission: he keeps getting jobs for
+  a percentage only, his number is hidden and direct calls stop (not said while
+  «Վարորդների համարները կայքում» shows everyone's). By payment only: his page
+  leaves the site. The rules and wording are pure functions in
+  `expiry-notice.rules.ts`.
+- **Admins get every one of them**, in one message per run, with who was reached
+  and who has to be phoned (no Telegram linked, or the send failed).
+- **Days are counted from 10:00 Armenia time, not midnight**, so the last notice
+  always comes before the end: a period ending at 02:00 is announced the
+  morning before.
+- **Once each.** The job runs hourly from 10:00 to 20:00 so a restart cannot lose
+  a day; `ExpiryNotice`'s unique key (driver, product, end date, days before) is
+  what stops a repeat. A renewal moves the end date, so it starts a fresh set.
+- **Not sent**: to a deactivated driver, for a placement an admin gave for free,
+  or within 12 hours of buying a placement.
+- **Staging** is held by the same `TELEGRAM_OUTBOUND_ALLOWED_CHAT_IDS`; a skipped
+  send reads as sent there.
+
 ### The Telegram bot's webhook is singular — this bites people
 
 A Telegram bot has exactly one webhook URL, registered globally via

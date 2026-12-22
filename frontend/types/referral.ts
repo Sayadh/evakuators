@@ -4,18 +4,52 @@ export type ReferralStatus = 'no-amount' | 'unpaid' | 'paid'
 /** One driver's two sides: jobs we gave them, and jobs they sent us */
 export type ReferralRole = 'executor' | 'referrer'
 
-/** The report dialog: `open` is everything not settled, the jobs still waiting for an amount included */
-export type ReferralReportStatus = 'open' | 'paid'
-
 /** Mirrors backend `ExportReferralsQuery`. Days are Armenia calendar days, both ends included. */
 export interface ReferralReportQuery {
-  status?: ReferralReportStatus
+  status?: ReferralStatus
   from?: string
   to?: string
   towTruckId?: number
+  source?: ReferralSource
+  /** With `towTruckId` or `search` only — one side of the driver's account */
+  role?: ReferralRole
+  /** Keeps only the drivers it matches */
+  search?: string
+}
+
+/** The page's filters, as the report dialog starts from them */
+export interface ReferralPageFilters {
+  status: ReferralStatus | ''
+  source: ReferralSource | ''
+  role: ReferralRole | ''
+  search: string
+}
+
+/** The one driver a report can be narrowed to */
+export interface ReferralReportDriver {
+  towTruckId: number
+  name: string
+}
+
+/** «Today», «7 days», «30 days» — Armenia calendar days, today included */
+export type ReferralPeriodDays = 1 | 7 | 30
+
+/** One side of a driver's account, settled in one go from his card */
+export type ReferralSettleSide = 'commission' | 'share'
+
+/** Mirrors backend `ReferralPeriodStatsApi`: the work done under the filters, paid or not */
+export interface ReferralPeriodStats {
+  orders: number
+  bySource: Record<ReferralSource, number>
+  orderTotal: number
+  commission: number
+  commissionPaid: number
+  shares: number
+  ourNet: number
 }
 
 export interface ReferralsQuery {
+  days?: ReferralPeriodDays
   status?: ReferralStatus
   source?: ReferralSource
   search?: string
@@ -67,6 +101,7 @@ export interface ReferralsResponse {
   items: Referral[]
   /** `unpaidTotal`: commission drivers owe us; `sharesOwed`: shares we owe referring drivers */
   summary: { noAmount: number; unpaidCount: number; unpaidTotal: number; sharesOwed: number }
+  period: ReferralPeriodStats
 }
 
 export interface ReferralPlace {

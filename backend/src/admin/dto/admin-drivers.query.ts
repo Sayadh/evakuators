@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer'
-import { IsBoolean, IsIn, IsOptional, IsString, MaxLength } from 'class-validator'
+import { IsBoolean, IsIn, IsNumber, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator'
 
 const slugList = ({ value }: { value: string }): string[] =>
   value
@@ -46,10 +46,12 @@ export class AdminDriversQuery {
   @IsBoolean()
   yerevan?: boolean
 
+  /** Comma-separated — a driver of ANY of these types, the specialist ones included */
   @IsOptional()
-  @IsString()
-  @MaxLength(40)
-  vehicleType?: string
+  @Transform(slugList)
+  @IsString({ each: true })
+  @MaxLength(40, { each: true })
+  vehicleTypes?: string[]
 
   @IsOptional()
   @IsIn(['visible', 'hidden'])
@@ -69,4 +71,23 @@ export class AdminDriversQuery {
   @Transform(flag)
   @IsBoolean()
   wheelSkates?: boolean
+
+  /**
+   * Capacity band (2026-12-19), as numbers: the bands themselves live only in
+   * the frontend (CAPACITY_RANGE_OPTIONS), the backend has no taxonomy. Same
+   * rule as the public filter — above `minTons`, up to and including `maxTons`.
+   */
+  @IsOptional()
+  @Transform(({ value }: { value: string }): number => Number(value))
+  @IsNumber()
+  @Min(0)
+  @Max(1000)
+  minTons?: number
+
+  @IsOptional()
+  @Transform(({ value }: { value: string }): number => Number(value))
+  @IsNumber()
+  @Min(0)
+  @Max(1000)
+  maxTons?: number
 }

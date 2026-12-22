@@ -123,12 +123,17 @@ export interface AdminTowTruckFilters {
 }
 
 /** `/admin/drivers` — the public coverage filters plus the operator's own ones */
-export interface AdminDriverFilters extends TowTruckFilters {
+export interface AdminDriverFilters extends Omit<TowTruckFilters, 'vehicleType'> {
   search?: string
+  /** A driver of any of these types */
+  vehicleTypes?: string[]
   contact?: 'visible' | 'hidden'
   works24Hours?: boolean
   isPartner?: boolean
   wheelSkates?: boolean
+  /** Capacity band: `capacityTons` above `minTons`, up to and including `maxTons` (frontend matchesCapacityRange) */
+  minTons?: number
+  maxTons?: number
 }
 
 const ADMIN_DRIVER_SELECT = {
@@ -425,10 +430,12 @@ export class TowTrucksRepository {
 
     const coverage = this.coverageClauses(filters)
     if (coverage.length > 0) and.push({ OR: coverage })
-    if (filters.vehicleType) and.push({ vehicleType: filters.vehicleType })
+    if (filters.vehicleTypes?.length) and.push({ vehicleType: { in: filters.vehicleTypes } })
     if (filters.works24Hours) and.push({ works24Hours: true })
     if (filters.isPartner) and.push({ isPartner: true })
     if (filters.wheelSkates) and.push({ wheelSkates: true })
+    if (filters.minTons !== undefined) and.push({ capacityTons: { gt: filters.minTons } })
+    if (filters.maxTons !== undefined) and.push({ capacityTons: { lte: filters.maxTons } })
     if (filters.search) {
       and.push({
         OR: [

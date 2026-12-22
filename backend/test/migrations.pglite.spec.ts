@@ -431,3 +431,19 @@ describe('the public listing rule, in SQL', () => {
     expect(rows.map((row) => row.id)).toEqual([9101, 9102])
   })
 })
+
+describe('expiry notices (2026-12-22)', () => {
+  const claim = (endsAt: string) =>
+    db.query(
+      `INSERT INTO "ExpiryNotice" ("towTruckId", product, "endsAt", "daysBefore") VALUES (9201, 'SUBSCRIPTION', $1, 3)
+       ON CONFLICT DO NOTHING RETURNING id`,
+      [endsAt],
+    )
+
+  it('lets one notice through once, and a renewed period gets its own', async () => {
+    await seedTruck(9201, 'expiring', '+37499920101')
+    expect((await claim('2026-12-25T10:00:00')).rows).toHaveLength(1)
+    expect((await claim('2026-12-25T10:00:00')).rows).toHaveLength(0)
+    expect((await claim('2027-01-25T10:00:00')).rows).toHaveLength(1)
+  })
+})

@@ -10,6 +10,7 @@ import {
 import { PaymentKind, PromotionScope } from '@prisma/client'
 import { armeniaDateKey } from '../common/armenia-day'
 import { IdramService } from '../idram/idram.service'
+import { isPubliclyListed } from '../tow-trucks/public-listing'
 import { SubscriptionsRepository } from '../subscriptions/subscriptions.repository'
 import { FEATURED_MAX_DAYS, isAreaFeaturedNow, isFeaturedNow } from '../tow-trucks/featured'
 import { TowTrucksRepository } from '../tow-trucks/tow-trucks.repository'
@@ -25,6 +26,7 @@ import { promotionPaymentTitle } from './promotion-labels'
 import { promotionPlaces } from './promotion-places'
 import type {
   CreatedPromotionPaymentApi,
+  PromotionBlockedReason,
   PromotionPaymentApi,
   PromotionStatusApi,
 } from './promotion.types'
@@ -32,20 +34,30 @@ import type {
 const DAY_MS = 24 * 60 * 60 * 1000
 
 /**
+ * How far ahead a placement can be bought (2026-12-19): everything running or
+ * bought ends at most this many days from now. Replaced the old bound — the
+ * driver's subscription — when the two products stopped depending on each other.
+ */
+export const PROMOTION_HORIZON_DAYS = FEATURED_MAX_DAYS
+
+/**
  * A driver buying their own place at the top of their town's page.
  *
  * ## The three rules this screen exists to enforce
  *
- * 1. **A deactivated listing has no block at all.** Not disabled — absent. The
- *    driver is off the site; offering to sell them a position on it would be
- *    taking money for something nobody can see.
- * 2. **No live subscription, no sale.** The block is shown and says why, because
- *    the fix is one screen away and hiding it would leave a driver wondering
- *    where the feature went.
- * 3. **A placement may not outlive the subscription it decorates.** `maxDays` is
- *    the distance from where the placement would start to the day the
- *    subscription runs out — so a driver cannot buy thirty days on top of a
- *    week of access and lose three weeks of it when their listing goes dark.
+ * 1. **Nobody off the site is sold a position on it** — that would be taking
+ *    money for something nobody can see. A deactivated listing has no block at
+ *    all; a by-payment-only driver whose period ended (`publiclyListed`) sees
+ *    the block with the reason, because he can fix it himself.
+ * 2. **A placement is its own product (2026-12-19).** It used to need a live
+ *    subscription and could not outlive it. It no longer depends on one in any
+ *    way: a driver who never paid for his number can still pay to be on top
+ *    (his number simply stays masked, calls reach our line — see
+ *    ContactVisibilityService, which this does not touch).
+ * 3. **At most `PROMOTION_HORIZON_DAYS` ahead.** `maxDays` is the distance from
+ *    where the placement would start to 30 days from now — so with ten days
+ *    already bought a driver can add twenty, and the top spot of a town is
+ *    never sold months in advance (see FEATURED_MAX_DAYS for why that matters).
  *
  * All three are decided here, on every read AND on every write. The status call
  * exists so the page can render the right thing; it is not what makes the rules
@@ -76,7 +88,7 @@ export class PromotionsService {
       currency: PROMOTION_CURRENCY,
     }
 
-    const closed = (blockedReason: 'inactive' | 'not-listed'): PromotionStatusApi => ({
+    const closed = (blockedReason: PromotionBlockedReason): PromotionStatusApi => ({
       ...base,
       visible: blockedReason !== 'inactive',
       blockedReason,
@@ -91,28 +103,24 @@ export class PromotionsService {
     // Same predicate the listings use to keep these off city pages, so the two
     // cannot disagree about who a placement can do anything for.
     if (isSpecialistVehicleType(truck.vehicleType)) return closed('not-listed')
+    if (!(await this.isOnSite(truck, now))) return closed('hidden')
     const homeAvailable = truck.citySlug !== null || truck.districtSlug !== null
 
     const live = isFeaturedNow(truck, now)
     const areaLive = isAreaFeaturedNow(truck, now)
     const anyLive = live || areaLive
-    const coverage = await this.subscriptionsRepository.findCoverage([towTruckId])
-    const paidThrough = coverage.get(towTruckId)?.paidThrough ?? null
-    const subscribed = paidThrough !== null && paidThrough.getTime() > now.getTime()
 
     // Both products are measured from the latest live end of EITHER window.
     // They never run on the same days (see `confirmPromotion`): HOME bought
     // now starts after a live AREA window, and AREA bought now pushes the
     // remaining HOME days behind itself — so whichever is bought, everything
     // already running ends later by exactly the days bought, and that end must
-    // still fit inside the subscription.
-    const onSale = subscribed
-      ? this.maxDays(
-          [live ? truck.featuredUntil : null, areaLive ? truck.areaFeaturedUntil : null],
-          paidThrough,
-          now,
-        )
-      : 0
+    // still fit inside the horizon.
+    const onSale = this.maxDays(
+      [live ? truck.featuredUntil : null, areaLive ? truck.areaFeaturedUntil : null],
+      new Date(now.getTime() + PROMOTION_HORIZON_DAYS * DAY_MS),
+      now,
+    )
 
     const status: PromotionStatusApi = {
       ...base,
@@ -148,7 +156,6 @@ export class PromotionsService {
       status.topOfQueue = !ahead
     }
 
-    if (!subscribed) status.blockedReason = 'no-subscription'
     return status
   }
 
@@ -197,19 +204,17 @@ export class PromotionsService {
         'Ձեր տեխնիկայի տեսակը քաղաքների էջերում չի ցուցադրվում, առաջխաղացումը հասանելի չէ',
       )
     }
+    if (status.blockedReason === 'hidden') {
+      throw new ConflictException('Ձեր էջն այս պահին կայքում չի երևում, առաջխաղացումը հասանելի չէ')
+    }
     if (scope === PromotionScope.HOME && !status.homeAvailable) {
       throw new ConflictException(
         '«Իմ քաղաքում վերևում» հասանելի է միայն քաղաքում կամ Երևանի շրջանում գրանցված վարորդին',
       )
     }
-    if (status.blockedReason === 'no-subscription') {
-      throw new ConflictException(
-        'Առաջխաղացում գնելու համար նախ պետք է ակտիվ բաժանորդագրություն ունենաք',
-      )
-    }
     if (maxDays === 0) {
       throw new ConflictException(
-        'Առաջխաղացումն արդեն հասնում է բաժանորդագրության վերջին օրվան',
+        `Առաջխաղացումն արդեն գնված է առաջիկա ${PROMOTION_HORIZON_DAYS} օրվա համար`,
       )
     }
     if (days > maxDays) {
@@ -217,7 +222,7 @@ export class PromotionsService {
       // quietly sold nine would find out from their receipt.
       throw new BadRequestException(
         `Այս պահին կարող եք գնել առավելագույնը ${maxDays} օր — ` +
-          'առաջխաղացումը չի կարող գերազանցել բաժանորդագրության ժամկետը',
+          `առաջխաղացումը կարելի է գնել առավելագույնը ${PROMOTION_HORIZON_DAYS} օր առաջ`,
       )
     }
 
@@ -229,7 +234,7 @@ export class PromotionsService {
     // Supersedes any older unpaid order of this driver (see
     // `createPromotion`): only the newest is payable, and the provider's
     // precheck re-validates it (`isStillGrantable`), so two orders can never
-    // together run past the subscription.
+    // together run past the horizon.
     const payment = await this.subscriptionsRepository.createPromotion(towTruckId, {
       days,
       scope,
@@ -261,8 +266,8 @@ export class PromotionsService {
   /**
    * Idram's precheck asks "is this still a real order?" right before taking the
    * money. For a placement that also means "would we still sell it?" — the
-   * driver may have been deactivated, their subscription may have run out, or
-   * time may have passed since the order was made. Refusing here costs
+   * driver may have been deactivated, or another order of his may have been
+   * paid in the meantime and filled the horizon. Refusing here costs
    * nothing: no money has moved yet.
    *
    * Reads only; the precheck is unauthenticated and must stay write-free.
@@ -376,22 +381,36 @@ export class PromotionsService {
   }
 
   /**
-   * How many days are still on sale, bounded by the subscription.
+   * The public site's own rule (`isPubliclyListed`). Only a by-payment-only
+   * driver (`worksOnCommission: false`) can be off the site while active, so
+   * only for him is the paid period read; everyone else buys without it.
+   */
+  private async isOnSite(
+    truck: { id: number; isActive: boolean; worksOnCommission: boolean },
+    now: Date,
+  ): Promise<boolean> {
+    if (truck.worksOnCommission) return truck.isActive
+    const coverage = await this.subscriptionsRepository.findCoverage([truck.id])
+    return isPubliclyListed(truck, coverage.get(truck.id)?.paidThrough, now)
+  }
+
+  /**
+   * How many days are still on sale, bounded by the horizon (now + 30 days).
    *
    * Measured from where the placement WOULD start — the latest end of the live
    * windows it queues behind, or now — because that is the day the driver is
-   * buying from. A driver with a week of placement left and a month of
-   * subscription can buy the three weeks in between, and not an hour more.
+   * buying from. A driver with a week of placement left can buy the three
+   * weeks up to the horizon, and not an hour more.
    *
    * `queuedBehind` holds only LIVE windows' ends (null for anything not
    * running), so an expired date can never push the start into the past.
    */
-  private maxDays(queuedBehind: readonly (Date | null)[], paidThrough: Date, now: Date): number {
+  private maxDays(queuedBehind: readonly (Date | null)[], horizon: Date, now: Date): number {
     const start = queuedBehind.reduce<Date>(
       (latest, end) => (end && end.getTime() > latest.getTime() ? end : latest),
       now,
     )
-    const whole = Math.floor((paidThrough.getTime() - start.getTime()) / DAY_MS)
+    const whole = Math.floor((horizon.getTime() - start.getTime()) / DAY_MS)
     return Math.max(0, Math.min(whole, FEATURED_MAX_DAYS))
   }
 }

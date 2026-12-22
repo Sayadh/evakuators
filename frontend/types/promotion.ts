@@ -6,7 +6,7 @@ export interface PromotionPriceBracket {
 }
 
 /** Why the block cannot sell anything right now. Mirrors backend `PromotionBlockedReason`. */
-export type PromotionBlockedReason = 'inactive' | 'no-subscription' | 'not-listed'
+export type PromotionBlockedReason = 'inactive' | 'hidden' | 'not-listed'
 
 /**
  * The two placement products. Mirrors the backend's `PromotionScope` enum.
@@ -55,9 +55,8 @@ export interface PromotionStatus {
   refreshesLeft: number
   refreshesPerDay: number
   /**
-   * The largest order on sale right now — bounded by the subscription, because
-   * a placement may not outlive the access it decorates. Zero means nothing is
-   * for sale today.
+   * The largest order on sale right now — what is left of the server's 30-day
+   * horizon after the days already bought. Zero means nothing is for sale today.
    */
   maxDays: number
   /**

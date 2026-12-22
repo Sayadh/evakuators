@@ -468,6 +468,7 @@ model TowTruck {
   /// Cascades on delete like everything else here, so
   /// AdminService.deleteTowTruck() needs no extra cleanup step.
   subscriptionPayments SubscriptionPayment[]
+  expiryNotices        ExpiryNotice[]
   dispatchReferrals    DispatchReferral[]  @relation("ReferralDriver")
   sentReferrals        DispatchReferral[]  @relation("ReferralReferrer")
 
@@ -1225,6 +1226,30 @@ model SubscriptionPayment {
 
   /// The driver's own history list, newest first.
   @@index([towTruckId, createdAt])
+}
+
+enum ExpiringProduct {
+  SUBSCRIPTION
+  PROMOTION_HOME
+  PROMOTION_AREA
+}
+
+/// One «your payment is running out» notice that went out (2026-12-22).
+///
+/// Exists only so none goes out twice: the job claims a row here before it
+/// sends. `endsAt` is part of the key, so a driver who renews gets a fresh set
+/// for the new end date. See expiry-notices/.
+model ExpiryNotice {
+  id         Int             @id @default(autoincrement())
+  towTruckId Int
+  towTruck   TowTruck        @relation(fields: [towTruckId], references: [id], onDelete: Cascade)
+  product    ExpiringProduct
+  endsAt     DateTime
+  /// 7, 3 or 0 — see NOTICE_DAYS
+  daysBefore Int
+  createdAt  DateTime        @default(now())
+
+  @@unique([towTruckId, product, endsAt, daysBefore])
 }
 
 /// One job the dispatcher handed to a driver.

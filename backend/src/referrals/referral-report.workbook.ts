@@ -7,8 +7,11 @@ import {
   driverName,
   driverVerdict,
   executedJob,
+  driverMatches,
   periodLabel,
+  roleLabel,
   sentJob,
+  sourceLabel,
   statusLabel,
   type DriverAccount,
   type JobRow,
@@ -50,6 +53,10 @@ function title(sheet: ExcelJS.Worksheet, text: string, size = 14): void {
 function scopeRows(sheet: ExcelJS.Worksheet, scope: ReferralReportScope): void {
   sheet.addRow(['Ժամանակահատված', periodLabel(scope)])
   sheet.addRow(['Կարգավիճակ', statusLabel(scope)])
+  const source = sourceLabel(scope)
+  if (source) sheet.addRow(['Աղբյուր', source])
+  const role = roleLabel(scope)
+  if (role) sheet.addRow(['Միայն', role])
   sheet.addRow([])
 }
 
@@ -135,9 +142,10 @@ function summarySheet(workbook: ExcelJS.Workbook, accounts: DriverAccount[], sco
  * Referrals come oldest first; money left open is what «պետք է վճարի» means.
  */
 export async function referralReportWorkbook(referrals: ReferralWithDriver[], scope: ReferralReportScope): Promise<Buffer> {
-  const accounts = driverAccounts(referrals, scope.towTruckId)
+  const accounts = driverAccounts(referrals, scope.towTruckId, scope.search ? driverMatches(scope.search) : undefined)
   const workbook = new ExcelJS.Workbook()
-  if (scope.towTruckId === undefined) summarySheet(workbook, accounts, scope)
+  // One driver's file is sent to him as it is: no summary sheet in front of his own
+  if (scope.towTruckId === undefined && accounts.length !== 1) summarySheet(workbook, accounts, scope)
   const taken = new Set<string>(['Ամփոփում'])
   for (const account of accounts) driverSheet(workbook, account, scope, taken)
   if (workbook.worksheets.length === 0) title(newSheet(workbook, 'Դատարկ'), 'Այս ընտրությամբ պատվեր չկա')

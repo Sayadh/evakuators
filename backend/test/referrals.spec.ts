@@ -8,9 +8,10 @@ import { AdminJwtGuard } from '../src/admin-auth/admin-jwt.guard'
 import { CreateReferralDto } from '../src/referrals/dto/create-referral.dto'
 import { commissionFor, DEFAULT_COMMISSION_RULE, referrerShareFor } from '../src/commission/commission-rule'
 import ExcelJS from 'exceljs'
-import { adminVerdict, driverAccounts, driverVerdict, executedJob, sentJob, totalVerdict } from '../src/referrals/referral-report'
+import { adminVerdict, driverAccounts, driverMatches, driverVerdict, executedJob, sentJob, totalVerdict } from '../src/referrals/referral-report'
 import { referralReportWorkbook } from '../src/referrals/referral-report.workbook'
 import { ExportReferralsQuery } from '../src/referrals/dto/export-referrals.query'
+import { ListReferralsQuery, SetReferralRouteDto } from '../src/referrals/dto/referral-updates.dto'
 import { ReferralsController } from '../src/referrals/referrals.controller'
 import { ReferralsRepository } from '../src/referrals/referrals.repository'
 import { ReferralsService, reportPeriod } from '../src/referrals/referrals.service'
@@ -274,6 +275,23 @@ describe('referral report', () => {
     )
   }
 
+  it('with the page search, keeps only the drivers it matches — one match is his file alone, no summary (2026-12-19)', async () => {
+    const accounts = driverAccounts(referrals, undefined, driverMatches('գոռ'))
+    expect(accounts.map((a) => a.driver.driverName)).toEqual(['Գոռ'])
+    const sheets = await sheetRows({ search: 'Գոռ', status: 'unpaid', source: 'DRIVER', role: 'referrer' })
+    expect(Object.keys(sheets)).toEqual(['Գոռ'])
+    const rows = sheets['Գոռ'] as unknown[][]
+    expect(rows).toContainEqual(['Կարգավիճակ', 'Չփակված'])
+    expect(rows).toContainEqual(['Աղբյուր', 'Վարորդ'])
+    expect(rows).toContainEqual(['Միայն', 'Վարորդն ուղարկել է ադմինին'])
+  })
+
+  it('matches a phone fragment too, and keeps the summary when several drivers match', async () => {
+    expect(driverMatches('91000005')(gor as never)).toBe(true)
+    const sheets = await sheetRows({ search: '+3749100000' })
+    expect(Object.keys(sheets)).toEqual(['Ամփոփում', 'Արամ', 'Գոռ'])
+  })
+
   it('puts each job in the account of whoever owes money on it', () => {
     const accounts = driverAccounts(referrals)
     expect(accounts.map((a) => [a.driver.driverName, a.executed.map((r) => r.id), a.sent.map((r) => r.id), a.owesAdmin, a.adminOwes])).toEqual([
@@ -306,7 +324,7 @@ describe('referral report', () => {
   })
 
   it('writes a summary sheet first, then one sheet per driver', async () => {
-    const sheets = await sheetRows({ period: { from: '2026-12-01', to: '2026-12-31' }, status: 'open' })
+    const sheets = await sheetRows({ period: { from: '2026-12-01', to: '2026-12-31' }, status: 'unpaid' })
     expect(Object.keys(sheets)).toEqual(['Ամփոփում', 'Արամ', 'Գոռ'])
     const summary = sheets['Ամփոփում']!
     expect(summary[1]).toEqual(['Ժամանակահատված', '01.12.2026 – 31.12.2026'])
@@ -361,12 +379,12 @@ describe('ExportReferralsQuery', () => {
     validateSync(plainToInstance(ExportReferralsQuery, input)).map((error) => error.property)
 
   it('accepts the dialog choices', () => {
-    expect(errors({ status: 'open', from: '2026-11-01', to: '2026-11-30', towTruckId: '5' })).toEqual([])
+    expect(errors({ status: 'unpaid', from: '2026-11-01', to: '2026-11-30', towTruckId: '5' })).toEqual([])
     expect(errors({})).toEqual([])
   })
 
   it('refuses an unknown status and a day in another shape', () => {
-    expect(errors({ status: 'unpaid' })).toContain('status')
+    expect(errors({ status: 'overdue' })).toContain('status')
     expect(errors({ from: '01.11.2026' })).toContain('from')
   })
 })
@@ -375,15 +393,34 @@ describe('ReferralsService.exportReport', () => {
   it('asks the repository for the window in Armenia days, and the one driver', async () => {
     const list = vi.fn(async () => [])
     const service = new ReferralsService({ list } as never, COMMISSION)
-    await service.exportReport({ status: 'open', from: '2026-11-01', to: '2026-11-30', towTruckId: 5 })
+    await service.exportReport({ status: 'unpaid', from: '2026-11-01', to: '2026-11-30', towTruckId: 5 })
     expect(list).toHaveBeenCalledWith(
       {
-        status: 'open',
+        status: 'unpaid',
         towTruckId: 5,
         createdAt: { gte: new Date('2026-10-31T20:00:00.000Z'), lt: new Date('2026-11-30T20:00:00.000Z') },
       },
       expect.any(Number),
     )
+  })
+})
+
+describe('ReferralsService.exportReport — the page filters (2026-12-19)', () => {
+  it('passes the source, side and search on, exactly as the list does', async () => {
+    const list = vi.fn(async () => [])
+    const service = new ReferralsService({ list } as never, COMMISSION)
+    await service.exportReport({ status: 'unpaid', source: 'ADMIN', role: 'executor', search: '  Հակոբ ' } as never)
+    expect(list).toHaveBeenCalledWith({ status: 'unpaid', towTruckId: undefined, source: 'ADMIN', role: 'executor', search: 'Հակոբ' }, expect.any(Number))
+  })
+
+  it('accepts every status of the list page', async () => {
+    const { validate } = await import('class-validator')
+    const { plainToInstance } = await import('class-transformer')
+    const { ExportReferralsQuery } = await import('../src/referrals/dto/export-referrals.query')
+    for (const status of ['unpaid', 'no-amount', 'paid']) {
+      expect(await validate(plainToInstance(ExportReferralsQuery, { status, source: 'SITE', role: 'referrer', search: 'x' }))).toEqual([])
+    }
+    expect(await validate(plainToInstance(ExportReferralsQuery, { role: 'boss' }))).not.toEqual([])
   })
 })
 
@@ -396,21 +433,6 @@ describe('ReferralsRepository.list — one driver, either side', () => {
 
   it('matches a driver as the one who did the job or the one who sent it', async () => {
     expect(await whereOf({ towTruckId: 5 })).toEqual({ AND: [{ archivedAt: null, cancelledAt: null }, { OR: [{ towTruckId: 5 }, { referrerTowTruckId: 5 }] }] })
-  })
-
-  it('counts a job still waiting for its amount as open', async () => {
-    expect(await whereOf({ status: 'open' })).toEqual({
-      AND: [
-        { archivedAt: null, cancelledAt: null },
-        {
-          OR: [
-            { orderAmount: null },
-            { commission: { not: null }, commissionPaidAt: null },
-            { referrerShare: { not: null }, referrerSharePaidAt: null },
-          ],
-        },
-      ],
-    })
   })
 
   it('narrows to the days asked for', async () => {
@@ -494,6 +516,48 @@ describe('ReferralsService.balances', () => {
 })
 
 
+describe('drivers who owe us (2026-12-19)', () => {
+  it('lists only drivers with an unpaid commission, biggest debt first', async () => {
+    const debtorBalances = vi.fn(async () => [
+      { towTruckId: 1, name: 'Արամ', phone: '+37491000001', received: 2, sent: 0, owesUs: 1600, weOwe: 0 },
+      { towTruckId: 2, name: 'Գոռ', phone: '+37491000002', received: 5, sent: 1, owesUs: 4000, weOwe: 800 },
+    ])
+    const result = await new ReferralsService({ debtorBalances } as never, COMMISSION).debtors()
+    expect(result.map((r) => [r.name, r.owesUs, r.net])).toEqual([
+      ['Գոռ', 4000, 3200],
+      ['Արամ', 1600, 1600],
+    ])
+  })
+
+  it('picks the debtors from unpaid, not-cancelled commissions and builds the same row as the referrers list', async () => {
+    const groupBy = vi.fn(async (args: { by: string[]; _sum?: unknown }) => {
+      if (args.by[0] === 'towTruckId' && args._sum) {
+        // first call: who owes; later: the owed sum per driver
+        return [{ towTruckId: 4, _sum: { commission: 2400 } }, { towTruckId: 9, _sum: { commission: 0 } }]
+      }
+      if (args.by[0] === 'towTruckId') return [{ towTruckId: 4, _count: { _all: 3 } }]
+      return []
+    })
+    const findMany = vi.fn(async () => [{ id: 4, driverName: 'Վահե', companyName: null, phone: '+37491000004' }])
+    const repository = new ReferralsRepository({ dispatchReferral: { groupBy }, towTruck: { findMany } } as never)
+    const rows = await repository.debtorBalances()
+    expect(groupBy.mock.calls[0]![0]).toMatchObject({
+      by: ['towTruckId'],
+      where: { AND: [{ commission: { not: null }, commissionPaidAt: null }, { cancelledAt: null }] },
+    })
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: { in: [4] } } }))
+    expect(rows).toEqual([{ towTruckId: 4, name: 'Վահե', phone: '+37491000004', received: 3, sent: 0, owesUs: 2400, weOwe: 0 }])
+  })
+
+  it('asks nothing more when nobody owes', async () => {
+    const groupBy = vi.fn(async () => [])
+    const findMany = vi.fn()
+    const rows = await new ReferralsRepository({ dispatchReferral: { groupBy }, towTruck: { findMany } } as never).debtorBalances()
+    expect(rows).toEqual([])
+    expect(findMany).not.toHaveBeenCalled()
+  })
+})
+
 describe('re-assigning and cancelling a job (2026-12-16)', () => {
   const service = (repository: Record<string, unknown>) => new ReferralsService(repository as never, COMMISSION)
 
@@ -565,5 +629,114 @@ describe('re-assigning and cancelling a job (2026-12-16)', () => {
     for (const [args] of groupBy.mock.calls as unknown as [{ where: Record<string, unknown> }][]) {
       expect(args.where.cancelledAt).toBeNull()
     }
+  })
+})
+
+
+describe('settling a driver from his card (2026-12-19)', () => {
+  const now = new Date('2026-12-19T08:00:00Z')
+  const repo = (open: { id: number; commission: number | null; referrerShare: number | null }[]) => {
+    const findMany = vi.fn(async () => open)
+    const updateMany = vi.fn(async () => ({ count: open.length }))
+    return { repository: new ReferralsRepository({ dispatchReferral: { findMany, updateMany } } as never), findMany, updateMany }
+  }
+
+  it('marks every open commission of the driver paid, only those ids and only if still unpaid', async () => {
+    const { repository, findMany, updateMany } = repo([{ id: 1, commission: 1000, referrerShare: null }, { id: 2, commission: 2200, referrerShare: 900 }])
+    expect(await repository.settleDriver(4, 'commission', 3200, now)).toEqual({ count: 2, amount: 3200 })
+    const where = { AND: [{ towTruckId: 4 }, { commission: { not: null }, commissionPaidAt: null }, { archivedAt: null }, { cancelledAt: null }] }
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where }))
+    expect(updateMany).toHaveBeenCalledWith({ where: { AND: [{ id: { in: [1, 2] } }, where] }, data: { commissionPaidAt: now } })
+  })
+
+  it('settles our shares on the jobs he sent us', async () => {
+    const { repository, updateMany } = repo([{ id: 7, commission: 1600, referrerShare: 1280 }])
+    expect(await repository.settleDriver(5, 'share', 1280, now)).toEqual({ count: 1, amount: 1280 })
+    expect(updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ AND: expect.arrayContaining([{ id: { in: [7] } }]) }), data: { referrerSharePaidAt: now } }),
+    )
+  })
+
+  it('refuses and writes nothing when the sum is not the one confirmed, or nothing is open', async () => {
+    const changed = repo([{ id: 1, commission: 1000, referrerShare: null }])
+    expect(await changed.repository.settleDriver(4, 'commission', 3200, now)).toBeNull()
+    expect(changed.updateMany).not.toHaveBeenCalled()
+    const none = repo([])
+    expect(await none.repository.settleDriver(4, 'commission', 1000, now)).toBeNull()
+  })
+
+  it('turns a refusal into a conflict the admin can read', async () => {
+    const service = new ReferralsService({ settleDriver: vi.fn(async () => null) } as never, COMMISSION)
+    await expect(service.settleDriver({ towTruckId: 4, side: 'commission', expectedAmount: 1000 }, 1)).rejects.toThrow('Գումարը փոխվել է')
+  })
+})
+
+describe('the 1 / 7 / 30 day window (2026-12-19)', () => {
+  it('is Armenia calendar days, today included', async () => {
+    const { lastArmeniaDays } = await import('../src/referrals/referrals.service')
+    const now = new Date('2026-12-19T22:30:00Z') // already 20 Dec in Yerevan
+    expect(lastArmeniaDays(1, now)).toEqual({ gte: new Date('2026-12-19T20:00:00Z'), lt: new Date('2026-12-20T20:00:00Z') })
+    expect(lastArmeniaDays(7, now).gte).toEqual(new Date('2026-12-13T20:00:00Z'))
+  })
+
+  it('narrows the list, the totals and the period numbers alike', async () => {
+    const list = vi.fn(async () => [])
+    const summary = vi.fn(async () => ({ noAmount: 0, unpaidCount: 0, unpaidTotal: 0, sharesOwed: 0 }))
+    const periodStats = vi.fn(async () => ({}))
+    await new ReferralsService({ list, summary, periodStats } as never, COMMISSION).list({ days: 7 } as never)
+    for (const call of [list, summary, periodStats]) {
+      expect((call.mock.calls as unknown as [{ createdAt?: unknown }][])[0]![0].createdAt).toEqual({ gte: expect.any(Date), lt: expect.any(Date) })
+    }
+  })
+
+  it('counts the work done, paid or not', async () => {
+    const groupBy = vi.fn(async () => [{ source: 'ADMIN', _count: { _all: 3 } }, { source: 'DRIVER', _count: { _all: 1 } }])
+    const aggregate = vi
+      .fn()
+      .mockResolvedValueOnce({ _sum: { orderAmount: 50000, commission: 4000, referrerShare: 800 } })
+      .mockResolvedValueOnce({ _sum: { commission: 1000 } })
+    const stats = await new ReferralsRepository({ dispatchReferral: { groupBy, aggregate } } as never).periodStats({})
+    expect(stats).toEqual({
+      orders: 4,
+      bySource: { ADMIN: 3, SITE: 0, DRIVER: 1 },
+      orderTotal: 50000,
+      commission: 4000,
+      commissionPaid: 1000,
+      shares: 800,
+      ourNet: 3200,
+    })
+  })
+
+  it('accepts only 1, 7 or 30', () => {
+    const errors = (days: string) => validateSync(plainToInstance(ListReferralsQuery, { days })).map((e) => e.property)
+    expect(errors('7')).toEqual([])
+    expect(errors('5')).toContain('days')
+  })
+})
+
+
+describe('correcting where from → where to (2026-12-19)', () => {
+  it('writes the words on any job not cancelled, paid ones included', async () => {
+    const updateMany = vi.fn(async () => ({ count: 1 }))
+    const findUnique = vi.fn(async () => referralRow({ routeFrom: 'Աբովյան', routeTo: 'Միկրո' }))
+    const repository = new ReferralsRepository({ dispatchReferral: { updateMany, findUnique } } as never)
+    await repository.setRoute(9, 'Աբովյան', 'Միկրո')
+    expect(updateMany).toHaveBeenCalledWith({ where: { id: 9, cancelledAt: null }, data: { routeFrom: 'Աբովյան', routeTo: 'Միկրո' } })
+  })
+
+  it('an empty «to» clears it; a cancelled job is a conflict, a missing one a 404', async () => {
+    const setRoute = vi.fn(async () => referralRow({ routeFrom: 'Աբովյան' }))
+    await new ReferralsService({ setRoute } as never, COMMISSION).setRoute(9, { routeFrom: 'Աբովյան', routeTo: '' })
+    expect(setRoute).toHaveBeenCalledWith(9, 'Աբովյան', null)
+    const refused = (found: unknown) => new ReferralsService({ setRoute: vi.fn(async () => null), find: vi.fn(async () => found) } as never, COMMISSION)
+    await expect(refused(referralRow()).setRoute(9, { routeFrom: 'x' })).rejects.toThrow('Չեղարկված')
+    await expect(refused(null).setRoute(9, { routeFrom: 'x' })).rejects.toThrow('չի գտնվել')
+  })
+
+  it('needs a «from», trims both', () => {
+    const dto = plainToInstance(SetReferralRouteDto, { routeFrom: '  Աբովյան ', routeTo: ' Միկրո ' })
+    expect(validateSync(dto)).toEqual([])
+    expect([dto.routeFrom, dto.routeTo]).toEqual(['Աբովյան', 'Միկրո'])
+    expect(validateSync(plainToInstance(SetReferralRouteDto, { routeFrom: '   ' })).map((e) => e.property)).toContain('routeFrom')
   })
 })

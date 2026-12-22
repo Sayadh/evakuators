@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { SITE_NAME } from '~/constants/site'
-import { VEHICLE_TYPE_OPTIONS } from '~/constants/vehicles'
+import { CAPACITY_RANGE_OPTIONS, VEHICLE_TYPE_OPTIONS } from '~/constants/vehicles'
 import { adminDriversRepository, isApiEnabled } from '~/repositories'
 import { useAdminAuthStore } from '~/stores/adminAuth'
 import type { AdminDriver, AdminDriversResponse } from '~/types/adminDriver'
@@ -28,6 +28,7 @@ const route = useRoute()
 // `?search=` is how the operator's Telegram card-call notice opens this list on one driver.
 const filters = reactive<AdminDriverFilterState>({
   ...EMPTY_ADMIN_DRIVER_FILTERS,
+  vehicleTypes: [...EMPTY_ADMIN_DRIVER_FILTERS.vehicleTypes],
   search: typeof route.query.search === 'string' ? route.query.search : '',
 })
 const result = ref<AdminDriversResponse | null>(null)
@@ -35,6 +36,11 @@ const loading = ref(false)
 const loadError = ref('')
 
 const regionOptions = buildRegionOptions()
+/** '' first, so a chosen band can be taken back from the select itself */
+const capacityOptions = [
+  { value: '', label: 'Ցանկացած տոննաժ' },
+  ...CAPACITY_RANGE_OPTIONS.map(({ value, label }) => ({ value, label })),
+]
 const placeOptions = computed(() => buildCityOptions(filters.region))
 const contactOptions = computed(() => {
   const counts = result.value?.counts
@@ -78,7 +84,16 @@ watch(
   },
 )
 watch(
-  () => [filters.region, filters.place, filters.vehicleType, filters.contact, filters.works24, filters.partner, filters.wheelSkates],
+  () => [
+    filters.region,
+    filters.place,
+    filters.vehicleTypes,
+    filters.capacity,
+    filters.contact,
+    filters.works24,
+    filters.partner,
+    filters.wheelSkates,
+  ],
   () => void load(),
 )
 watch(
@@ -111,7 +126,14 @@ function closeReferral(recorded: boolean): void {
 }
 
 function resetFilters(): void {
-  Object.assign(filters, EMPTY_ADMIN_DRIVER_FILTERS)
+  Object.assign(filters, EMPTY_ADMIN_DRIVER_FILTERS, { vehicleTypes: [...EMPTY_ADMIN_DRIVER_FILTERS.vehicleTypes] })
+}
+
+/** A new array each time, so the watcher above sees the change; none ticked = every type */
+function toggleVehicleType(type: string, on: boolean): void {
+  filters.vehicleTypes = on
+    ? VEHICLE_TYPE_OPTIONS.map((option) => option.value).filter((value) => value === type || filters.vehicleTypes.includes(value))
+    : filters.vehicleTypes.filter((value) => value !== type)
 }
 
 onMounted(() => void load())
@@ -156,7 +178,19 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
           :placeholder="filters.region ? 'Ամբողջ տարածքը' : 'Նախ ընտրեք մարզը'"
           :disabled="!filters.region"
         />
-        <AppSelect v-model="filters.vehicleType" :options="VEHICLE_TYPE_OPTIONS" placeholder="Բոլոր տեսակները" />
+        <AppSelect v-model="filters.capacity" :options="capacityOptions" placeholder="Ցանկացած տոննաժ" />
+      </section>
+
+      <section class="drivers-page__types" aria-label="Տեսակը">
+        <span class="drivers-page__types-label">Տեսակը՝</span>
+        <AppCheckbox
+          v-for="option in VEHICLE_TYPE_OPTIONS"
+          :key="option.value"
+          :model-value="filters.vehicleTypes.includes(option.value)"
+          :label="option.label"
+          @update:model-value="toggleVehicleType(option.value, $event)"
+        />
+        <small v-if="filters.vehicleTypes.length === 0" class="drivers-page__types-hint">բոլոր տեսակները</small>
       </section>
 
       <section class="drivers-page__toggles">
@@ -233,6 +267,23 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
     grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
     gap: var(--space-2);
     margin-bottom: var(--space-3);
+  }
+
+  &__types {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    margin-bottom: var(--space-3);
+  }
+
+  &__types-label {
+    color: var(--color-text-secondary);
+    font-size: 0.9rem;
+  }
+
+  &__types-hint {
+    color: var(--color-text-secondary);
   }
 
   &__toggles {

@@ -352,7 +352,21 @@ export class SubscriptionsRepository {
     return coverage
   }
 
-  /** Ids whose PAID subscription runs past `now` */
+  /**
+   * Drivers whose whole paid coverage ends inside the window. `having` on the
+   * MAX, not `where` on the row: a driver who already renewed has an old period
+   * ending in the window and a later one past it, and must not be warned.
+   */
+  async findCoverageEndingBetween(after: Date, before: Date): Promise<{ towTruckId: number; endsAt: Date }[]> {
+    const rows = await this.prisma.subscriptionPayment.groupBy({
+      by: ['towTruckId'],
+      where: { kind: PaymentKind.SUBSCRIPTION, status: SubscriptionPaymentStatus.PAID },
+      _max: { periodEnd: true },
+      having: { periodEnd: { _max: { gt: after, lt: before } } },
+    })
+    return rows.flatMap((row) => (row._max.periodEnd ? [{ towTruckId: row.towTruckId, endsAt: row._max.periodEnd }] : []))
+  }
+
   /** The two columns that decide, with the paid period, whether the site lists this driver */
   findListingTerms(towTruckId: number): Promise<{ isActive: boolean; worksOnCommission: boolean } | null> {
     return this.prisma.towTruck.findUnique({ where: { id: towTruckId }, select: { isActive: true, worksOnCommission: true } })

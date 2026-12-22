@@ -1,4 +1,5 @@
-import { LocationType } from '~/types/enums'
+import { CAPACITY_RANGE_OPTIONS } from '~/constants/vehicles'
+import { LocationType, VehicleType } from '~/types/enums'
 import type { ReferralPlace } from '~/types/referral'
 import {
   cityOrDistrictLabel,
@@ -15,18 +16,29 @@ export interface AdminDriverFilterState {
   region: string
   /** A city, Yerevan district or road corridor inside `region`; '' for the whole region */
   place: string
-  vehicleType: string
+  /** Any of these types; empty = every type */
+  vehicleTypes: string[]
+  /** A CAPACITY_RANGE_OPTIONS slug; '' for any */
+  capacity: string
   contact: '' | 'visible' | 'hidden'
   works24: boolean
   partner: boolean
   wheelSkates: boolean
 }
 
+/**
+ * The call list opens on the two ordinary tow trucks (2026-12-19): almost every
+ * job the operator hands out is a car on a platform, and a manipulator or a
+ * machinery carrier is the exception he picks on purpose.
+ */
+export const DEFAULT_ADMIN_DRIVER_VEHICLE_TYPES: string[] = [VehicleType.Flatbed, VehicleType.SlidingPlatform]
+
 export const EMPTY_ADMIN_DRIVER_FILTERS: AdminDriverFilterState = {
   search: '',
   region: '',
   place: '',
-  vehicleType: '',
+  vehicleTypes: DEFAULT_ADMIN_DRIVER_VEHICLE_TYPES,
+  capacity: '',
   contact: '',
   works24: false,
   partner: false,
@@ -53,7 +65,11 @@ export function toAdminDriversQuery(state: AdminDriverFilterState): Record<strin
     if (zones.length) query.regionZones = zones.join(',')
   }
 
-  if (state.vehicleType) query.vehicleType = state.vehicleType
+  if (state.vehicleTypes.length) query.vehicleTypes = state.vehicleTypes.join(',')
+  // The band travels as its bounds: the backend has no list of bands
+  const band = CAPACITY_RANGE_OPTIONS.find((option) => option.value === state.capacity)
+  if (band?.minTons !== undefined) query.minTons = String(band.minTons)
+  if (band?.maxTons !== undefined) query.maxTons = String(band.maxTons)
   if (state.contact) query.contact = state.contact
   if (state.works24) query.works24 = 'true'
   if (state.partner) query.partner = 'true'

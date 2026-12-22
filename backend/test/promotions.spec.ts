@@ -14,10 +14,11 @@ import type { IdramService } from '../src/idram/idram.service'
  * the server trusts:
  *
  *   a deactivated listing has no block at all;
- *   no live subscription, nothing for sale;
- *   a placement may not outlive the subscription it decorates.
+ *   a placement is sold on its own — no subscription is ever read (2026-12-19);
+ *   nothing runs past 30 days from now.
  *
  * The third is the one with arithmetic in it, so it gets the most cases.
+ * `paidThrough` stays as an option only to prove it changes nothing.
  */
 const NOW = new Date('2026-10-13T12:00:00.000Z')
 const DAY = 24 * 60 * 60 * 1000
@@ -34,6 +35,7 @@ function build(options: {
   refreshed?: boolean
   scope?: 'HOME' | 'AREA'
   vehicleType?: string
+  worksOnCommission?: boolean
   noBasePlace?: boolean
   someoneAhead?: boolean
 } = {}) {
@@ -47,6 +49,7 @@ function build(options: {
     promotionBumpDay: options.bumpDay ?? null,
     promotionBumpCount: options.bumpCount ?? 0,
     vehicleType: options.vehicleType ?? 'flatbed',
+    worksOnCommission: options.worksOnCommission ?? true,
     citySlug: options.noBasePlace ? null : 'abovyan',
     districtSlug: null,
     locationName: 'Աբովյան',
@@ -74,9 +77,12 @@ function build(options: {
       extendPromotion,
     } as unknown as TowTrucksRepository,
     {
-      findCoverage: vi.fn(async () =>
-        new Map([[7, { paidThrough: options.paidThrough ?? null }]]),
-      ),
+      // Asked only to learn whether a by-payment-only driver is on the site at
+      // all; for everyone else a placement never reads the subscription
+      findCoverage: vi.fn(async () => {
+        if (options.worksOnCommission !== false) throw new Error('a promotion must not read the subscription')
+        return new Map([[7, { paidThrough: options.paidThrough ?? null }]])
+      }),
       createPromotion,
       confirmPromotion,
       findOwnPromotions: vi.fn(async () => [
@@ -122,63 +128,72 @@ describe('the promotion block’s three rules', () => {
     expect(status.maxDays).toBe(0)
   })
 
-  it('shows the block, and sells nothing, without a live subscription', async () => {
-    // Shown and explained: the fix is one screen away, and hiding the block
-    // would leave the driver wondering where the feature went.
+  it('sells to a driver with no subscription at all — the two products are independent', async () => {
     const { service } = build({ paidThrough: null })
 
     const status = await service.getStatus(7, NOW)
 
     expect(status.visible).toBe(true)
-    expect(status.blockedReason).toBe('no-subscription')
-    expect(status.maxDays).toBe(0)
+    expect(status.blockedReason).toBeUndefined()
+    expect(status.maxDays).toBe(30)
+    expect(status.area.maxDays).toBe(30)
   })
 
-  it('treats an expired subscription as no subscription', async () => {
-    const { service } = build({ paidThrough: inDays(-1) })
-    expect((await service.getStatus(7, NOW)).blockedReason).toBe('no-subscription')
+  it('sells nothing to a by-payment-only driver the site is hiding, and says why', async () => {
+    const { service, createPromotion } = build({ worksOnCommission: false, paidThrough: inDays(-1) })
+
+    const status = await service.getStatus(7, NOW)
+    expect(status).toMatchObject({ visible: true, blockedReason: 'hidden', maxDays: 0 })
+    expect(status.area.maxDays).toBe(0)
+    await expect(service.createPayment(7, 1, 'AREA', NOW)).rejects.toThrow(/չի երևում/)
+    expect(createPromotion).not.toHaveBeenCalled()
   })
 
-  it('stops the placement at the subscription’s last day', async () => {
+  it('sells to a by-payment-only driver while the site shows him', async () => {
+    const { service } = build({ worksOnCommission: false, paidThrough: inDays(5) })
+    expect(await service.getStatus(7, NOW)).toMatchObject({ maxDays: 30 })
+  })
+
+  it('a short subscription no longer caps the placement', async () => {
     const { service } = build({ paidThrough: inDays(9) })
-    expect((await service.getStatus(7, NOW)).maxDays).toBe(9)
+    expect((await service.getStatus(7, NOW)).maxDays).toBe(30)
   })
 
-  it('never offers more than the thirty days that exist', async () => {
+  it('never offers more than thirty days ahead', async () => {
     const { service } = build({ paidThrough: inDays(400) })
     expect((await service.getStatus(7, NOW)).maxDays).toBe(30)
   })
 
   it('measures from the end of a placement already running', async () => {
-    // A driver with a week left and a month of subscription is buying the three
-    // weeks in between — extending, not starting over.
-    const { service } = build({ paidThrough: inDays(30), featuredUntil: inDays(7) })
+    // A driver with a week left is buying the three weeks up to the horizon —
+    // extending, not starting over.
+    const { service } = build({ featuredUntil: inDays(7) })
     expect((await service.getStatus(7, NOW)).maxDays).toBe(23)
   })
 
-  it('offers nothing once the placement already reaches the subscription’s end', async () => {
-    const { service } = build({ paidThrough: inDays(10), featuredUntil: inDays(10) })
+  it('offers nothing once what is bought already reaches thirty days ahead', async () => {
+    const { service } = build({ featuredUntil: inDays(30) })
     expect((await service.getStatus(7, NOW)).maxDays).toBe(0)
   })
 })
 
 describe('buying a placement', () => {
-  it('refuses more days than the subscription has left, by name', async () => {
+  it('refuses more days than are left before the horizon, by name', async () => {
     // Named rather than clamped: a driver who asked for thirty days and was
     // quietly sold nine would find out from their receipt.
-    const { service, createPromotion } = build({ paidThrough: inDays(9) })
+    const { service, createPromotion } = build({ featuredUntil: inDays(21) })
 
     await expect(service.createPayment(7, 30, 'HOME', NOW)).rejects.toThrow(/9 օր/)
     expect(createPromotion).not.toHaveBeenCalled()
   })
 
-  it('refuses a deactivated listing and an unsubscribed one', async () => {
-    const off = build({ isActive: false, paidThrough: inDays(30) })
+  it('refuses a deactivated listing, but sells to a driver without a subscription', async () => {
+    const off = build({ isActive: false })
     await expect(off.service.createPayment(7, 1, 'HOME', NOW)).rejects.toThrow()
 
     const unpaid = build({ paidThrough: null })
-    await expect(unpaid.service.createPayment(7, 1, 'HOME', NOW)).rejects.toThrow()
-    expect(unpaid.createPromotion).not.toHaveBeenCalled()
+    await expect(unpaid.service.createPayment(7, 1, 'HOME', NOW)).resolves.toMatchObject({ days: 1 })
+    expect(unpaid.createPromotion).toHaveBeenCalled()
   })
 
   it('prices the order from the ladder, never from the request', async () => {
@@ -293,8 +308,8 @@ describe('the «Ամբողջ սպասարկման տարածքում» product',
     })
   })
 
-  it('is bounded by the subscription like the home product', async () => {
-    const { service, createPromotion } = build({ paidThrough: inDays(9) })
+  it('is bounded by the horizon like the home product', async () => {
+    const { service, createPromotion } = build({ areaFeaturedUntil: inDays(21) })
     await expect(service.createPayment(7, 10, 'AREA', NOW)).rejects.toThrow(/9 օր/)
     expect(createPromotion).not.toHaveBeenCalled()
   })
@@ -314,7 +329,7 @@ describe('the «Ամբողջ սպասարկման տարածքում» product',
   it('queues behind a running home placement too — the two never share days', async () => {
     // AREA bought while HOME runs pushes the remaining home days behind itself
     // (`confirmPromotion`), so everything already running ends later by the
-    // days bought, and that end must still fit inside the subscription.
+    // days bought, and that end must still fit inside the horizon.
     const { service } = build({ paidThrough: inDays(30), featuredUntil: inDays(20) })
     const status = await service.getStatus(7, NOW)
     expect(status.maxDays).toBe(10)
@@ -391,8 +406,9 @@ describe('the provider’s precheck (`isStillGrantable`)', () => {
   })
 
   it('does not refuse the maximum because minutes passed on the Idram page', async () => {
-    // 7 days and 2 minutes left at the order; 6 days 23 hours by the precheck.
-    const { service } = build({ paidThrough: new Date(NOW.getTime() + 7 * DAY + 2 * 60_000) })
+    // The order took the last 7 days before the horizon; by the precheck the
+    // horizon is measured at the ORDER's time, so five minutes cost nothing.
+    const { service } = build({ areaFeaturedUntil: new Date(NOW.getTime() + 23 * DAY - 2 * 60_000) })
     const later = new Date(NOW.getTime() + 5 * 60_000)
     await expect(service.isStillGrantable(order(), later)).resolves.toBe(true)
   })
@@ -402,13 +418,18 @@ describe('the provider’s precheck (`isStillGrantable`)', () => {
     await expect(service.isStillGrantable(order(), NOW)).resolves.toBe(false)
   })
 
-  it('refuses once the subscription has run out', async () => {
-    const { service } = build({ paidThrough: inDays(-1) })
+  it('refuses when a by-payment-only driver left the site since the order', async () => {
+    const { service } = build({ worksOnCommission: false, paidThrough: inDays(-1) })
     await expect(service.isStillGrantable(order(), NOW)).resolves.toBe(false)
   })
 
+  it('no longer refuses because a subscription ran out', async () => {
+    const { service } = build({ paidThrough: inDays(-1) })
+    await expect(service.isStillGrantable(order(), NOW)).resolves.toBe(true)
+  })
+
   it('refuses when something granted since leaves no room', async () => {
-    const { service } = build({ paidThrough: inDays(10), areaFeaturedUntil: inDays(8) })
+    const { service } = build({ areaFeaturedUntil: inDays(28) })
     await expect(service.isStillGrantable(order(), NOW)).resolves.toBe(false)
   })
 

@@ -9,10 +9,9 @@ import { PromotionsService } from './promotions.service'
 /**
  * Driver-bought placements.
  *
- * `SubscriptionsModule` for two different reasons, both real: the payment row
- * lives in that repository's table (one ledger, two products — see
- * PaymentKind), and a placement may not outlive the subscription it decorates,
- * which means reading coverage.
+ * `SubscriptionsModule` because the payment row lives in that repository's
+ * table (one ledger, two products — see PaymentKind). The products themselves
+ * are independent: a placement needs no subscription.
  *
  * `forwardRef` on IdramModule for the same reason SubscriptionsModule needs
  * one: this module asks Idram for a payment form, and Idram calls back here

@@ -5,15 +5,14 @@ import type { PromotionPriceBracket } from './promotion-pricing'
 /**
  * Why the promotion block is not usable right now.
  *
- * `undefined` on a driver who can buy. The two reasons are different enough to
- * need different screens: one is a dead end until an admin acts, the other is a
- * sentence and a link to the thing that fixes it.
+ * `undefined` on a driver who can buy. A subscription is no longer one of the
+ * reasons (2026-12-19): a placement is sold on its own.
  */
 export type PromotionBlockedReason =
   /** The listing is deactivated. The block is not shown at all — see the service. */
   | 'inactive'
-  /** No live subscription. Shown, explained, and nothing is for sale. */
-  | 'no-subscription'
+  /** Works by payment only and has no paid period: the public site hides him — see public-listing.ts */
+  | 'hidden'
   /**
    * A specialist vehicle (manipulator, heavy-duty). Those never appear on a
    * city or district page — they live on their own landing pages, which a
@@ -65,9 +64,9 @@ export interface PromotionStatusApi {
   /**
    * The largest order this driver may place right now.
    *
-   * Bounded by the subscription: a placement may not outlive the access it
-   * decorates. Zero means "nothing to sell today" — either there is no live
-   * subscription, or the placement already runs to the end of it.
+   * Bounded by the horizon (30 days from now, PROMOTION_HORIZON_DAYS), never
+   * by a subscription. Zero means "nothing to sell today": what is already
+   * bought runs to the horizon.
    */
   maxDays: number
   /** The ladder, so the page can price a day count without a second copy of it */

@@ -68,6 +68,28 @@ describe('TowTrucksRepository.findDriversForAdmin', () => {
     expect((whereOf(findMany) as { AND: unknown[] }).AND).toContainEqual({ wheelSkates: true })
   })
 
+  it('narrows to a capacity band: above the lower bound, up to the upper one (2026-12-19)', async () => {
+    const { repository, findMany } = prismaSpy()
+    await repository.findDriversForAdmin({ minTons: 3.5, maxTons: 5 }, NOW, 10)
+    const and = (whereOf(findMany) as { AND: unknown[] }).AND
+    expect(and).toContainEqual({ capacityTons: { gt: 3.5 } })
+    expect(and).toContainEqual({ capacityTons: { lte: 5 } })
+  })
+
+  it('takes several vehicle types at once (2026-12-19)', async () => {
+    const { repository, findMany } = prismaSpy()
+    await repository.findDriversForAdmin({ vehicleTypes: ['flatbed', 'sliding-platform'] }, NOW, 10)
+    expect((whereOf(findMany) as { AND: unknown[] }).AND).toContainEqual({ vehicleType: { in: ['flatbed', 'sliding-platform'] } })
+  })
+
+  it('an open band has one bound only', async () => {
+    const { repository, findMany } = prismaSpy()
+    await repository.findDriversForAdmin({ minTons: 10 }, NOW, 10)
+    const and = JSON.stringify((whereOf(findMany) as { AND: unknown[] }).AND)
+    expect(and).toContain('"gt":10')
+    expect(and).not.toContain('lte')
+  })
+
   it('counts the chips without the contact filter', async () => {
     const { repository, count } = prismaSpy()
     count.mockResolvedValueOnce(20).mockResolvedValueOnce(5)

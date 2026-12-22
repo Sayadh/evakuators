@@ -127,11 +127,13 @@ export class AdminDriversService {
       zoneSlug: query.zone,
       regionZoneSlugs: query.regionZones,
       yerevan: query.yerevan,
-      vehicleType: query.vehicleType,
+      vehicleTypes: query.vehicleTypes?.length ? query.vehicleTypes : undefined,
       contact: query.contact,
       works24Hours: query.works24,
       isPartner: query.partner,
       wheelSkates: query.wheelSkates,
+      minTons: query.minTons,
+      maxTons: query.maxTons,
     }
 
     const [rows, counts] = await Promise.all([

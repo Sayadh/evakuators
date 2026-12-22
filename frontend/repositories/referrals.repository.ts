@@ -7,6 +7,7 @@ import type {
   Referral,
   ReferralBalance,
   ReferralReportQuery,
+  ReferralSettleSide,
   ReferralSource,
   ReferralsQuery,
   ReferralsResponse,
@@ -30,6 +31,11 @@ export const referralsRepository = {
   /** Drivers who hand us jobs: jobs each way and the open balance */
   balances(): Promise<ReferralBalance[]> {
     return apiFetch<ReferralBalance[]>('/admin/referrals/balances', { headers: authHeader() })
+  },
+
+  /** Drivers we handed jobs to who still owe us commission, biggest debt first */
+  debtors(): Promise<ReferralBalance[]> {
+    return apiFetch<ReferralBalance[]>('/admin/referrals/debtors', { headers: authHeader() })
   },
 
   /** The report dialog's choices, as an .xlsx: a summary sheet, then a sheet per driver */
@@ -56,6 +62,15 @@ export const referralsRepository = {
     return apiFetch<{ archived: number }>('/admin/referrals/archive-no-amount', { method: 'POST', headers: authHeader() })
   },
 
+  /** Where from → where to; an empty `routeTo` clears it */
+  setRoute(id: number, routeFrom: string, routeTo: string): Promise<Referral> {
+    return apiFetch<Referral>(`/admin/referrals/${id}/route`, {
+      method: 'PATCH',
+      body: { routeFrom, routeTo },
+      headers: authHeader(),
+    })
+  },
+
   setAmount(id: number, orderAmount: number): Promise<Referral> {
     return apiFetch<Referral>(`/admin/referrals/${id}/amount`, {
       method: 'PATCH',
@@ -71,6 +86,15 @@ export const referralsRepository = {
 
   commissionRule(): Promise<CommissionRule> {
     return apiFetch<CommissionRule>('/admin/referrals/commission-rule', { headers: authHeader() })
+  },
+
+  /** Every open commission he owes us, or share we owe him, marked paid — refused (409) if the sum changed */
+  settle(towTruckId: number, side: ReferralSettleSide, expectedAmount: number): Promise<{ count: number; amount: number }> {
+    return apiFetch<{ count: number; amount: number }>('/admin/referrals/settle', {
+      method: 'POST',
+      body: { towTruckId, side, expectedAmount },
+      headers: authHeader(),
+    })
   },
 
   /** We settled the referring driver's share */

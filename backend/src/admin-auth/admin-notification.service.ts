@@ -29,6 +29,9 @@ export interface NewFreeRouteNotice {
   estimatedArrivalAt: Date
 }
 
+/** Entries per message: Telegram refuses a text over 4096 characters */
+const EXPIRING_PER_MESSAGE = 15
+
 /**
  * Broadcasts admin-facing Telegram notifications (currently just "new
  * registration request") to every admin who has linked their Telegram.
@@ -101,6 +104,28 @@ export class AdminNotificationService {
           }),
       ),
     )
+  }
+
+  /** Whose paid term is running out, and who has to be phoned — see ExpiryNoticesService */
+  async notifyExpiring(entries: string[]): Promise<void> {
+    if (!this.telegram.isConfigured) return
+
+    const admins = await this.adminUserRepository.findAllWithTelegramLinked()
+    for (let start = 0; start < entries.length; start += EXPIRING_PER_MESSAGE) {
+      const text = ['⏳ Վճարման ժամկետը վերջանում է', ...entries.slice(start, start + EXPIRING_PER_MESSAGE)].join('\n\n')
+      await Promise.all(
+        admins.map((admin) =>
+          this.telegram
+            .sendMessage(admin.telegramChatId as bigint, text, {
+              text: 'Բացել վճարումները',
+              url: `${this.telegram.adminPanelUrl}/payments`,
+            })
+            .catch((error) => {
+              this.logger.warn(`Failed to notify admin #${admin.id} of expiring payments: ${String(error)}`)
+            }),
+        ),
+      )
+    }
   }
 
   /**

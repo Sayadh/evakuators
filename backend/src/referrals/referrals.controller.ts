@@ -8,6 +8,8 @@ import {
   SetReferralAmountDto,
   SetReferralPaidDto,
   SetReferralPartiesDto,
+  SetReferralRouteDto,
+  SettleDriverDto,
 } from './dto/referral-updates.dto'
 import type { CommissionQuoteApi, ReferralApi, ReferralBalanceApi, ReferralsApi } from './referrals.types'
 import { ReferralsService } from './referrals.service'
@@ -42,6 +44,12 @@ export class ReferralsController {
     return this.referrals.quote(query.amount)
   }
 
+  /** Drivers who still owe us commission, the biggest debt first */
+  @Get('debtors')
+  debtors(): Promise<ReferralBalanceApi[]> {
+    return this.referrals.debtors()
+  }
+
   /** Drivers who hand us jobs: jobs each way and the net of what is still open */
   @Get('balances')
   balances(): Promise<ReferralBalanceApi[]> {
@@ -53,6 +61,12 @@ export class ReferralsController {
   @Header('Content-Disposition', 'attachment; filename="uxxordumner.xlsx"')
   async exportReport(@Query() query: ExportReferralsQuery): Promise<StreamableFile> {
     return new StreamableFile(await this.referrals.exportReport(query))
+  }
+
+  /** Everything one driver owes us, or we owe him, marked paid at once — from his card */
+  @Post('settle')
+  settle(@Body() dto: SettleDriverDto, @Req() request: AuthenticatedAdminRequest): Promise<{ count: number; amount: number }> {
+    return this.referrals.settleDriver(dto, request.adminUserId)
   }
 
   /** Sets aside every job still waiting for an amount; jobs with an amount stay */
@@ -75,6 +89,12 @@ export class ReferralsController {
   @Post(':id/cancel')
   cancel(@Param('id', ParseIntPipe) id: number, @Req() request: AuthenticatedAdminRequest): Promise<{ cancelled: true }> {
     return this.referrals.cancel(id, request.adminUserId)
+  }
+
+  /** Where from → where to — words only, so allowed on a paid job too */
+  @Patch(':id/route')
+  setRoute(@Param('id', ParseIntPipe) id: number, @Body() dto: SetReferralRouteDto): Promise<ReferralApi> {
+    return this.referrals.setRoute(id, dto)
   }
 
   @Patch(':id/amount')

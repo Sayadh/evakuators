@@ -1,13 +1,14 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common'
 import type { CreateReferralDto } from './dto/create-referral.dto'
-import type { ListReferralsQuery, SetReferralPartiesDto } from './dto/referral-updates.dto'
+import type { ListReferralsQuery, SetReferralPartiesDto, SetReferralRouteDto, SettleDriverDto } from './dto/referral-updates.dto'
 import { ReferralsRepository, type ReferralFilters, type ReferralWithDriver } from './referrals.repository'
 import type { CommissionQuoteApi, ReferralApi, ReferralBalanceApi, ReferralsApi } from './referrals.types'
 import { commissionFor, isPercentCommission, referrerShareFor, type CommissionRule } from '../commission/commission-rule'
 import { CommissionService } from '../commission/commission.service'
 import { referralReportWorkbook } from './referral-report.workbook'
 import type { ExportReferralsQuery } from './dto/export-referrals.query'
-import { dateKeyRangeToInstants, dateKeyToDate, dateToDateKey } from '../analytics/analytics.utils'
+import { dateKeyRangeToInstants, dateKeyToDate, dateToDateKey, shiftDateKey } from '../analytics/analytics.utils'
+import { armeniaDateKey } from '../common/armenia-day'
 
 export const REFERRALS_LIST_LIMIT = 300
 export const REFERRALS_EXPORT_LIMIT = 10_000
@@ -49,6 +50,12 @@ export function toReferralApi(referral: ReferralWithDriver, rule: CommissionRule
     ...(referral.referrerSharePaidAt ? { referrerSharePaidAt: referral.referrerSharePaidAt.toISOString() } : {}),
     createdAt: referral.createdAt.toISOString(),
   }
+}
+
+/** The last `days` Armenia calendar days, today included, as instants */
+export function lastArmeniaDays(days: number, now: Date): { gte: Date; lt: Date } {
+  const today = armeniaDateKey(now)
+  return dateKeyRangeToInstants(shiftDateKey(today, -(days - 1)), today)
 }
 
 /** Both days or neither; real calendar days, in order. The DTO only checks the shape. */
@@ -107,26 +114,38 @@ export class ReferralsService {
 
   async list(query: ListReferralsQuery): Promise<ReferralsApi> {
     const filters = this.filters(query)
-    const [rows, summary, rule] = await Promise.all([
+    const [rows, summary, period, rule] = await Promise.all([
       this.referralsRepository.list({ ...filters, status: query.status }, REFERRALS_LIST_LIMIT),
       this.referralsRepository.summary(filters),
+      this.referralsRepository.periodStats(filters),
       this.commission.rule(),
     ])
-    return { items: rows.map((row) => toReferralApi(row, rule)), summary }
+    return { items: rows.map((row) => toReferralApi(row, rule)), summary, period }
   }
 
   /** The report the dialog asked for, as an .xlsx: a summary sheet, then a sheet per driver */
   async exportReport(query: ExportReferralsQuery): Promise<Buffer> {
     const period = reportPeriod(query.from, query.to)
+    const search = query.search?.trim() || undefined
     const rows = await this.referralsRepository.list(
       {
         status: query.status,
         towTruckId: query.towTruckId,
+        ...(query.source ? { source: query.source } : {}),
+        ...(query.role ? { role: query.role } : {}),
+        ...(search ? { search } : {}),
         ...(period ? { createdAt: dateKeyRangeToInstants(period.from, period.to) } : {}),
       },
       REFERRALS_EXPORT_LIMIT,
     )
-    return referralReportWorkbook(rows.reverse(), { period, status: query.status, towTruckId: query.towTruckId })
+    return referralReportWorkbook(rows.reverse(), {
+      period,
+      status: query.status,
+      towTruckId: query.towTruckId,
+      source: query.source,
+      role: query.role,
+      search,
+    })
   }
 
   /**
@@ -191,17 +210,34 @@ export class ReferralsService {
     throw new ConflictException('Միջնորդավճարն արդեն վճարված է, գումարը փոխել հնարավոր չէ')
   }
 
-  /** Drivers who hand us jobs, the biggest open balance first */
+  /** Where from → where to, corrected (2026-12-19); allowed on a paid job, never on a cancelled one */
+  async setRoute(id: number, dto: SetReferralRouteDto): Promise<ReferralApi> {
+    const updated = await this.referralsRepository.setRoute(id, dto.routeFrom, dto.routeTo || null)
+    if (updated) return toReferralApi(updated, await this.commission.rule())
+    throw (await this.referralsRepository.find(id))
+      ? new ConflictException('Չեղարկված պատվերը փոխել հնարավոր չէ')
+      : new NotFoundException('Պատվերը չի գտնվել')
+  }
+
   /** «Archive the ones with no amount» — returns how many were set aside */
   async archiveWithoutAmount(): Promise<{ archived: number }> {
     return { archived: await this.referralsRepository.archiveWithoutAmount(new Date()) }
   }
 
+  /** Drivers who hand us jobs, the biggest open balance first */
   async balances(): Promise<ReferralBalanceApi[]> {
     const rows = await this.referralsRepository.driverBalances()
     return rows
       .map((row) => ({ ...row, net: row.owesUs - row.weOwe }))
       .sort((a, b) => Math.abs(b.net) - Math.abs(a.net) || a.name.localeCompare(b.name, 'hy'))
+  }
+
+  /** Drivers who owe us commission, the biggest debt first — see ReferralsRepository.debtorBalances */
+  async debtors(): Promise<ReferralBalanceApi[]> {
+    const rows = await this.referralsRepository.debtorBalances()
+    return rows
+      .map((row) => ({ ...row, net: row.owesUs - row.weOwe }))
+      .sort((a, b) => b.owesUs - a.owesUs || a.name.localeCompare(b.name, 'hy'))
   }
 
   async setReferrerSharePaid(id: number, paid: boolean): Promise<ReferralApi> {
@@ -212,13 +248,30 @@ export class ReferralsService {
       : new NotFoundException('Պատվերը չի գտնվել')
   }
 
-  private filters(query: ListReferralsQuery): Omit<ReferralFilters, 'status'> {
+  private filters(query: ListReferralsQuery, now = new Date()): Omit<ReferralFilters, 'status'> {
     return {
       source: query.source,
       role: query.role,
       towTruckId: query.towTruckId,
       search: query.search?.trim() || undefined,
+      ...(query.days ? { createdAt: lastArmeniaDays(query.days, now) } : {}),
     }
+  }
+
+  /**
+   * «He paid everything» / «we paid him everything» from a driver's card
+   * (2026-12-19): every open commission he owes, or every open share we owe him,
+   * marked paid at once. Refused if the sum is no longer the one confirmed.
+   */
+  async settleDriver(dto: SettleDriverDto, adminUserId: number): Promise<{ count: number; amount: number }> {
+    const result = await this.referralsRepository.settleDriver(dto.towTruckId, dto.side, dto.expectedAmount, new Date())
+    if (!result) {
+      throw new ConflictException('Գումարը փոխվել է կամ արդեն վճարված է։ Թարմացրեք էջը և ստուգեք նորից։')
+    }
+    this.logger.log(
+      `Referrals settled by admin #${adminUserId}: TowTruck #${dto.towTruckId}, ${dto.side}, ${result.count} jobs, ${result.amount} AMD`,
+    )
+    return result
   }
 
   /** The commission on an amount and, for a job a driver handed to us, that driver's share of it */

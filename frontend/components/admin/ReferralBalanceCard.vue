@@ -1,11 +1,15 @@
 <script setup lang="ts">
-import type { ReferralBalance } from '~/types/referral'
+import type { ReferralBalance, ReferralSettleSide } from '~/types/referral'
 import { formatLocalPhone } from '~/utils/formatPhone'
 import { formatPrice } from '~/utils/formatPrice'
 
 /** One driver who hands us jobs: the jobs each way and who owes whom */
-const props = defineProps<{ balance: ReferralBalance; selected?: boolean }>()
-defineEmits<{ open: [] }>()
+const props = defineProps<{ balance: ReferralBalance; selected?: boolean; busy?: boolean }>()
+/** `settle`: «he paid everything» (commission) or «we paid him everything» (share) — the page confirms */
+defineEmits<{ open: []; settle: [side: ReferralSettleSide] }>()
+
+/** A driver who never sent us a job (most of the «owe us» list): his empty side is noise */
+const hasReferrerSide = computed(() => props.balance.sent > 0 || props.balance.weOwe > 0)
 
 const verdict = computed(() => {
   const { net } = props.balance
@@ -16,39 +20,73 @@ const verdict = computed(() => {
 </script>
 
 <template>
-  <button type="button" class="balance" :class="{ 'balance--selected': selected }" :aria-pressed="selected" @click="$emit('open')">
+  <!-- A div around two kinds of button: the card itself filters the list, the
+       actions below settle his account — a button inside a button is invalid HTML -->
+  <div class="balance" :class="{ 'balance--selected': selected }">
+  <button type="button" class="balance__open" :aria-pressed="selected" @click="$emit('open')">
     <span class="balance__who">
       <strong>{{ balance.name }}</strong>
       <span>{{ formatLocalPhone(balance.phone) }}</span>
     </span>
     <span class="balance__counts">
       <span><b>{{ balance.received }}</b> մենք ենք փոխանցել</span>
-      <span><b>{{ balance.sent }}</b> նա է ուղարկել</span>
+      <span v-if="hasReferrerSide"><b>{{ balance.sent }}</b> նա է ուղարկել</span>
     </span>
     <span class="balance__money">
       <span>Նրա պարտքը մեզ <b>{{ formatPrice(balance.owesUs) }}</b></span>
-      <span>Մեր պարտքը նրան <b>{{ formatPrice(balance.weOwe) }}</b></span>
+      <span v-if="hasReferrerSide">Մեր պարտքը նրան <b>{{ formatPrice(balance.weOwe) }}</b></span>
     </span>
     <span class="balance__verdict" :class="`balance__verdict--${verdict.tone}`">{{ verdict.text }}</span>
   </button>
+  <div v-if="balance.owesUs > 0 || balance.weOwe > 0" class="balance__actions">
+    <AppButton v-if="balance.owesUs > 0" size="sm" variant="success" :disabled="busy" @click="$emit('settle', 'commission')">
+      Նա վճարեց ամբողջը
+    </AppButton>
+    <AppButton v-if="balance.weOwe > 0" size="sm" variant="outline" :disabled="busy" @click="$emit('settle', 'share')">
+      Մենք տվեցինք ամբողջը
+    </AppButton>
+  </div>
+  </div>
 </template>
 
 <style scoped lang="scss">
 .balance {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface);
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
 
   &:hover,
-  &:focus-visible {
+  &:focus-within {
     border-color: var(--color-primary);
+  }
+
+  /* Column flex, so in a strip of unequal cards the verdict lines up at the bottom */
+  &__open {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+
+    > * {
+      flex: 1 1 auto;
+    }
   }
 
   &--selected {
@@ -76,6 +114,7 @@ const verdict = computed(() => {
   }
 
   &__verdict {
+    margin-top: auto;
     padding: var(--space-1) var(--space-2);
     border-radius: var(--radius-sm);
     font-weight: 700;

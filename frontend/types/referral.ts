@@ -127,6 +127,8 @@ export interface ReferralBalance {
   towTruckId: number
   name: string
   phone: string
+  /** A separate WhatsApp number, when the driver gave one */
+  whatsapp?: string
   /** Jobs we gave him */
   received: number
   /** Jobs he handed to us */

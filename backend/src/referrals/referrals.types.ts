@@ -51,6 +51,7 @@ export interface ReferralBalanceApi {
   towTruckId: number
   name: string
   phone: string
+  whatsapp?: string
   received: number
   sent: number
   owesUs: number

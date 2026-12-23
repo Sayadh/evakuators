@@ -9,6 +9,8 @@ export interface ReferralBalanceRow {
   towTruckId: number
   name: string
   phone: string
+  /** A separate WhatsApp number, when the driver gave one */
+  whatsapp?: string
   /** Jobs we gave him */
   received: number
   /** Jobs he handed to us */
@@ -363,7 +365,7 @@ export class ReferralsRepository {
         where: { AND: [{ referrerTowTruckId: { in: ids } }, SHARE_OWED, NOT_CANCELLED] },
         _sum: { referrerShare: true },
       }),
-      this.prisma.towTruck.findMany({ where: { id: { in: ids } }, select: { id: true, driverName: true, companyName: true, phone: true } }),
+      this.prisma.towTruck.findMany({ where: { id: { in: ids } }, select: { id: true, driverName: true, companyName: true, phone: true, whatsapp: true } }),
     ])
     const sent = new Map(sentRows.map((row) => [row.referrerTowTruckId, row._count._all]))
     const receivedBy = new Map(received.map((row) => [row.towTruckId, row._count._all]))
@@ -373,6 +375,7 @@ export class ReferralsRepository {
       towTruckId: driver.id,
       name: driver.companyName ?? driver.driverName,
       phone: driver.phone,
+      whatsapp: driver.whatsapp ?? undefined,
       received: receivedBy.get(driver.id) ?? 0,
       sent: sent.get(driver.id) ?? 0,
       owesUs: owedBy.get(driver.id) ?? 0,

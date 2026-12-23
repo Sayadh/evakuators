@@ -46,16 +46,36 @@ export const LANGUAGE_CHOICE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365
 export type PromptedLocale = keyof typeof LANGUAGE_PROMPT.stayLabels
 
 /**
+ * Click ids an ad network appends to the landing URL. Google's auto-tagging
+ * sends `gclid` (`gbraid`/`wbraid` where a device shares no click id), Meta
+ * sends `fbclid`.
+ */
+const AD_CLICK_PARAMS = ['gclid', 'gbraid', 'wbraid', 'fbclid'] as const
+
+/**
+ * A visitor who arrived from a paid ad. The ad itself already named the
+ * language — a Russian ad is bought to be read in Russian — so this is not a
+ * visitor who landed on the wrong version by accident.
+ */
+export function arrivedFromAd(query: Record<string, unknown>): boolean {
+  return AD_CLICK_PARAMS.some((param) => query[param] !== undefined)
+}
+
+/**
  * Whether to ask. Pure, so it is tested without mounting anything:
- * only on a Russian/English page, never in the admin panel, and not while the
- * 24-hour answer cookie is set.
+ * only on a Russian/English page, never in the admin panel, not while the
+ * 24-hour answer cookie is set, and never over a paid click — there the
+ * modal covers the phone number with an offer to leave the page the click
+ * was bought for.
  */
 export function shouldShowLanguagePrompt(input: {
   locale: string
   path: string
   answered: boolean
-}): input is { locale: PromptedLocale; path: string; answered: boolean } {
+  fromAd: boolean
+}): input is { locale: PromptedLocale; path: string; answered: boolean; fromAd: boolean } {
   if (input.answered) return false
+  if (input.fromAd) return false
   if (input.path === '/admin' || input.path.startsWith('/admin/')) return false
   return input.locale in LANGUAGE_PROMPT.stayLabels
 }

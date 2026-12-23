@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  arrivedFromAd,
   LANGUAGE_PROMPT,
   LANGUAGE_PROMPT_COOKIE,
   LANGUAGE_PROMPT_COOKIE_MAX_AGE,
@@ -17,7 +18,7 @@ import {
  * per page load. Someone who opens the Armenian site and then picks «RU» in the
  * switcher has already chosen, and is never asked. Any answer — switch, stay,
  * or closing it — is remembered in a cookie for 24 hours, so it is asked at
- * most once a day.
+ * most once a day. A paid click is never asked at all: see `arrivedFromAd`.
  *
  * Client-only by construction (nothing renders until `onMounted`), so the
  * server-rendered Russian and English pages crawlers index are unchanged.
@@ -43,7 +44,12 @@ function remember(choice: 'hy' | 'stay'): void {
 }
 
 onMounted(() => {
-  const input = { locale: locale.value, path: route.path, answered: answer.value !== null }
+  const input = {
+    locale: locale.value,
+    path: route.path,
+    answered: answer.value !== null,
+    fromAd: arrivedFromAd(route.query),
+  }
   if (!shouldShowLanguagePrompt(input)) return
   shownFor.value = input.locale
   open.value = true

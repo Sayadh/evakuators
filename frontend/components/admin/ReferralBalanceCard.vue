@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ReferralBalance, ReferralSettleSide } from '~/types/referral'
-import { formatLocalPhone } from '~/utils/formatPhone'
+import { formatLocalPhone, getWhatsAppUrl } from '~/utils/formatPhone'
 import { formatPrice } from '~/utils/formatPrice'
 
 /** One driver who hands us jobs: the jobs each way and who owes whom */
@@ -10,6 +10,13 @@ defineEmits<{ open: []; settle: [side: ReferralSettleSide] }>()
 
 /** A driver who never sent us a job (most of the «owe us» list): his empty side is noise */
 const hasReferrerSide = computed(() => props.balance.sent > 0 || props.balance.weOwe > 0)
+
+/**
+ * Falls back to the main phone, because a driver who left the WhatsApp field
+ * empty at registration is almost always reachable on it anyway — unlike the
+ * public card, which may only publish what he filled in himself.
+ */
+const whatsappUrl = computed(() => getWhatsAppUrl(props.balance.whatsapp || props.balance.phone))
 
 const verdict = computed(() => {
   const { net } = props.balance
@@ -21,8 +28,19 @@ const verdict = computed(() => {
 
 <template>
   <!-- A div around two kinds of button: the card itself filters the list, the
-       actions below settle his account — a button inside a button is invalid HTML -->
+       actions below settle his account — a button inside a button is invalid HTML.
+       The WhatsApp link sits over the card rather than inside it for the same
+       reason: an anchor nested in a button is invalid too. -->
   <div class="balance" :class="{ 'balance--selected': selected }">
+  <a
+    :href="whatsappUrl"
+    target="_blank"
+    rel="noopener"
+    class="balance__whatsapp"
+    :aria-label="`WhatsApp ${balance.name}`"
+  >
+    <AppIcon name="whatsapp" :size="16" />
+  </a>
   <button type="button" class="balance__open" :aria-pressed="selected" @click="$emit('open')">
     <span class="balance__who">
       <strong>{{ balance.name }}</strong>
@@ -51,6 +69,7 @@ const verdict = computed(() => {
 
 <style scoped lang="scss">
 .balance {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -79,6 +98,27 @@ const verdict = computed(() => {
     cursor: pointer;
   }
 
+  /* Over the card, clear of the name, so a long company name wraps before it */
+  &__whatsapp {
+    position: absolute;
+    top: var(--space-2);
+    right: var(--space-2);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    color: var(--color-success);
+    text-decoration: none;
+
+    &:hover {
+      border-color: var(--color-success);
+    }
+  }
+
   &__actions {
     display: flex;
     flex-wrap: wrap;
@@ -99,6 +139,10 @@ const verdict = computed(() => {
   &__money {
     display: grid;
     gap: 2px;
+  }
+
+  &__who {
+    padding-right: 36px;
   }
 
   &__who span,

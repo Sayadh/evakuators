@@ -84,10 +84,20 @@ export const statusLabel = (scope: ReferralReportScope): string => (scope.status
 
 const unpaid = (amount: number | null, paidAt: Date | null): number => (amount !== null && !paidAt ? amount : 0)
 
+/**
+ * A job survives the «Չփակված» filter while EITHER side is still open, because
+ * one list row carries both. A report sheet carries one side, so without this
+ * the closed side is printed too — a commission already paid, on the executor's
+ * sheet of an unpaid-only report. «Փակված» and «Գումար չկա» need no such rule:
+ * both sides of those jobs agree by construction.
+ */
+const sideIsOpen = (amount: number | null, paidAt: Date | null): boolean => amount !== null && paidAt === null
+
 export function driverAccounts(
   referrals: ReferralWithDriver[],
   towTruckId?: number,
   include: (driver: Driver) => boolean = () => true,
+  status?: ReferralStatus,
 ): DriverAccount[] {
   const accounts = new Map<number, DriverAccount>()
   const accountFor = (id: number, driver: Driver): DriverAccount | null => {
@@ -99,21 +109,25 @@ export function driverAccounts(
     accounts.set(id, created)
     return created
   }
+  const keeps = (amount: number | null, paidAt: Date | null): boolean => status !== 'unpaid' || sideIsOpen(amount, paidAt)
   for (const referral of referrals) {
     const executor = accountFor(referral.towTruckId, referral.towTruck)
-    if (executor) {
+    if (executor && keeps(referral.commission, referral.commissionPaidAt)) {
       executor.executed.push(referral)
       executor.owesAdmin += unpaid(referral.commission, referral.commissionPaidAt)
     }
     if (referral.referrer && referral.referrerTowTruckId) {
       const referrer = accountFor(referral.referrerTowTruckId, referral.referrer)
-      if (referrer) {
+      if (referrer && keeps(referral.referrerShare, referral.referrerSharePaidAt)) {
         referrer.sent.push(referral)
         referrer.adminOwes += unpaid(referral.referrerShare, referral.referrerSharePaidAt)
       }
     }
   }
-  return [...accounts.values()].sort((a, b) => driverName(a.driver).localeCompare(driverName(b.driver), 'hy'))
+  // An account whose every job was filtered out above would be an empty sheet
+  return [...accounts.values()]
+    .filter((account) => account.executed.length > 0 || account.sent.length > 0)
+    .sort((a, b) => driverName(a.driver).localeCompare(driverName(b.driver), 'hy'))
 }
 
 /** Written to the driver, for his own sheet */

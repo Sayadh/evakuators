@@ -19,6 +19,8 @@ import {
 } from './referral-report'
 
 const MONEY = '#,##0'
+/** The headline each sheet opens with — larger than its own title on purpose */
+const TOTAL_SIZE = 18
 const HEADER_FILL: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF14304F' } }
 const STATE_COLORS: Record<JobRow['state'], string> = { paid: 'FF1E7B3C', open: 'FFC0392B', 'no-amount': 'FF8A8F98' }
 
@@ -93,6 +95,9 @@ function driverSheet(workbook: ExcelJS.Workbook, account: DriverAccount, scope: 
   sheet.columns = JOB_COLUMNS.map(({ width }) => ({ width }))
   title(sheet, driverName(account.driver), 16)
   sheet.addRow([account.driver.phone])
+  sheet.addRow([])
+  title(sheet, `Արդյունք՝ ${driverVerdict(account.owesAdmin, account.adminOwes)}`, TOTAL_SIZE)
+  sheet.addRow([])
   scopeRows(sheet, scope)
 
   if (account.executed.length) {
@@ -113,7 +118,12 @@ function driverSheet(workbook: ExcelJS.Workbook, account: DriverAccount, scope: 
 function summarySheet(workbook: ExcelJS.Workbook, accounts: DriverAccount[], scope: ReferralReportScope): void {
   const sheet = newSheet(workbook, 'Ամփոփում')
   sheet.columns = [{ width: 26 }, { width: 16 }, { width: 13 }, { width: 18 }, { width: 13 }, { width: 18 }, { width: 32 }]
+  const owesAdmin = accounts.reduce((sum, account) => sum + account.owesAdmin, 0)
+  const adminOwes = accounts.reduce((sum, account) => sum + account.adminOwes, 0)
   title(sheet, 'Փոխանցված պատվերներ', 16)
+  sheet.addRow([])
+  title(sheet, `Ընդամենը՝ ${totalVerdict(owesAdmin, adminOwes)}`, TOTAL_SIZE)
+  sheet.addRow([])
   scopeRows(sheet, scope)
   headerRow(sheet, ['Վարորդ', 'Հեռախոս', 'Ադմինն ուղարկել է', 'Վարորդը պետք է վճարի, ֏', 'Վարորդն ուղարկել է', 'Ադմինը պետք է վճարի, ֏', 'Արդյունք'])
   for (const account of accounts) {
@@ -129,8 +139,6 @@ function summarySheet(workbook: ExcelJS.Workbook, accounts: DriverAccount[], sco
     row.getCell(4).numFmt = MONEY
     row.getCell(6).numFmt = MONEY
   }
-  const owesAdmin = accounts.reduce((sum, account) => sum + account.owesAdmin, 0)
-  const adminOwes = accounts.reduce((sum, account) => sum + account.adminOwes, 0)
   const total = sheet.addRow(['Ընդամենը', '', '', owesAdmin, '', adminOwes, totalVerdict(owesAdmin, adminOwes)])
   total.font = { bold: true }
   total.getCell(4).numFmt = MONEY
@@ -142,7 +150,7 @@ function summarySheet(workbook: ExcelJS.Workbook, accounts: DriverAccount[], sco
  * Referrals come oldest first; money left open is what «պետք է վճարի» means.
  */
 export async function referralReportWorkbook(referrals: ReferralWithDriver[], scope: ReferralReportScope): Promise<Buffer> {
-  const accounts = driverAccounts(referrals, scope.towTruckId, scope.search ? driverMatches(scope.search) : undefined)
+  const accounts = driverAccounts(referrals, scope.towTruckId, scope.search ? driverMatches(scope.search) : undefined, scope.status)
   const workbook = new ExcelJS.Workbook()
   // One driver's file is sent to him as it is: no summary sheet in front of his own
   if (scope.towTruckId === undefined && accounts.length !== 1) summarySheet(workbook, accounts, scope)

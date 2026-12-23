@@ -300,6 +300,60 @@ describe('referral report', () => {
     ])
   })
 
+  // Aram has paid his 1 400 for a job Gor sent us, but Gor's 1 120 share is still
+  // open — so the job is «Չփակված» for the list and reaches both accounts.
+  const halfPaid = referralRow({
+    id: 4,
+    source: 'DRIVER',
+    orderAmount: 17500,
+    commission: 1400,
+    commissionPaidAt: new Date('2026-12-05T08:00:00Z'),
+    referrerTowTruckId: 5,
+    referrerShare: 1120,
+    referrer: gor,
+  }) as never
+
+  it('prints only the open side of a job in a «Չփակված» report', () => {
+    const accounts = driverAccounts([halfPaid], undefined, undefined, 'unpaid')
+    expect(accounts.map((a) => [a.driver.driverName, a.executed.length, a.sent.length])).toEqual([['Գոռ', 0, 1]])
+  })
+
+  it('still prints both sides of that job when no status was asked for', () => {
+    const accounts = driverAccounts([halfPaid])
+    expect(accounts.map((a) => [a.driver.driverName, a.executed.length, a.sent.length])).toEqual([
+      ['Արամ', 1, 0],
+      ['Գոռ', 0, 1],
+    ])
+  })
+
+  it('leaves the money owed untouched, because a settled side never counted towards it', () => {
+    const [gorOnly] = driverAccounts([halfPaid], undefined, undefined, 'unpaid')
+    expect(gorOnly.adminOwes).toBe(1120)
+    expect(driverAccounts([halfPaid]).reduce((sum, a) => sum + a.owesAdmin + a.adminOwes, 0)).toBe(1120)
+  })
+
+  const headlineOf = async (sheetName: string, prefix: string) => {
+    const workbook = new ExcelJS.Workbook()
+    await workbook.xlsx.load(await referralReportWorkbook(referrals, {}))
+    let found: ExcelJS.Row | undefined
+    workbook.getWorksheet(sheetName)?.eachRow((row) => {
+      if (String(row.getCell(1).value).startsWith(prefix)) found ??= row
+    })
+    return found
+  }
+
+  it('opens the summary with the total, bigger than the sheet title', async () => {
+    const headline = await headlineOf('Ամփոփում', 'Ընդամենը՝')
+    expect(headline?.getCell(1).value).toBe('Ընդամենը՝ Վարորդները պետք է վճարեն 320 ֏')
+    expect(headline?.font).toMatchObject({ bold: true, size: 18 })
+  })
+
+  it('opens a driver sheet with his own total', async () => {
+    const headline = await headlineOf('Արամ', 'Արդյունք՝')
+    expect(headline?.getCell(1).value).toBe('Արդյունք՝ Դու պետք է վճարես ադմինին 1600 ֏')
+    expect(headline?.font).toMatchObject({ bold: true, size: 18 })
+  })
+
   it('reads a job from the driver side: when it was sent, the route, what is due and whether it is settled', () => {
     expect(executedJob(shared as never)).toEqual({
       sentAt: '03.12.2026, 14:00',
@@ -324,10 +378,10 @@ describe('referral report', () => {
   })
 
   it('writes a summary sheet first, then one sheet per driver', async () => {
-    const sheets = await sheetRows({ period: { from: '2026-12-01', to: '2026-12-31' }, status: 'unpaid' })
+    const sheets = await sheetRows({ period: { from: '2026-12-01', to: '2026-12-31' } })
     expect(Object.keys(sheets)).toEqual(['Ամփոփում', 'Արամ', 'Գոռ'])
     const summary = sheets['Ամփոփում']!
-    expect(summary[1]).toEqual(['Ժամանակահատված', '01.12.2026 – 31.12.2026'])
+    expect(summary.find((row) => row[0] === 'Ժամանակահատված')).toEqual(['Ժամանակահատված', '01.12.2026 – 31.12.2026'])
     expect(summary.find((row) => row[0] === 'Արամ')).toEqual(['Արամ', '+37491000001', 2, 1600, 0, 0, 'Վարորդը պետք է վճարի 1600 ֏'])
     expect(summary.find((row) => row[0] === 'Գոռ')).toEqual(['Գոռ', '+37491000005', 1, 0, 1, 1280, 'Ադմինը պետք է վճարի 1280 ֏'])
     expect(summary.at(-1)).toEqual(['Ընդամենը', '', '', 1600, '', 1280, 'Վարորդները պետք է վճարեն 320 ֏'])

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import {
+  arrivedFromAd,
   LANGUAGE_PROMPT,
   LANGUAGE_PROMPT_COOKIE_MAX_AGE,
   shouldShowLanguagePrompt,
@@ -18,7 +19,7 @@ const component = readFileSync(`${ROOT}components/common/LanguagePrompt.vue`, 'u
 const layout = readFileSync(`${ROOT}layouts/default.vue`, 'utf8')
 
 describe('shouldShowLanguagePrompt', () => {
-  const base = { path: '/regions/kotayk', answered: false }
+  const base = { path: '/regions/kotayk', answered: false, fromAd: false }
 
   it('asks on a Russian or English page', () => {
     expect(shouldShowLanguagePrompt({ ...base, locale: 'ru' })).toBe(true)
@@ -34,8 +35,29 @@ describe('shouldShowLanguagePrompt', () => {
   })
 
   it('never asks in the admin panel', () => {
-    expect(shouldShowLanguagePrompt({ locale: 'en', path: '/admin', answered: false })).toBe(false)
-    expect(shouldShowLanguagePrompt({ locale: 'en', path: '/admin/payments', answered: false })).toBe(false)
+    expect(shouldShowLanguagePrompt({ ...base, locale: 'en', path: '/admin' })).toBe(false)
+    expect(shouldShowLanguagePrompt({ ...base, locale: 'en', path: '/admin/payments' })).toBe(false)
+  })
+
+  it('never asks over a paid click', () => {
+    expect(shouldShowLanguagePrompt({ ...base, locale: 'ru', fromAd: true })).toBe(false)
+  })
+})
+
+describe('arrivedFromAd', () => {
+  it('recognises a Google Ads click, including the id variants', () => {
+    expect(arrivedFromAd({ gclid: 'abc' })).toBe(true)
+    expect(arrivedFromAd({ gbraid: 'abc' })).toBe(true)
+    expect(arrivedFromAd({ wbraid: 'abc' })).toBe(true)
+  })
+
+  it('recognises a Meta click', () => {
+    expect(arrivedFromAd({ fbclid: 'abc' })).toBe(true)
+  })
+
+  it('leaves an organic visit alone', () => {
+    expect(arrivedFromAd({})).toBe(false)
+    expect(arrivedFromAd({ seed: '42' })).toBe(false)
   })
 })
 
@@ -77,5 +99,9 @@ describe('LanguagePrompt wiring', () => {
 
   it('is mounted once, in the default layout', () => {
     expect(layout).toContain('<LanguagePrompt />')
+  })
+
+  it('reads the ad click id from the landing URL, not from a referrer', () => {
+    expect(component).toContain('arrivedFromAd(route.query)')
   })
 })

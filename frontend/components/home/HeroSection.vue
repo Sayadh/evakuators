@@ -32,11 +32,12 @@ const POINTS = [
         </p>
       </div>
 
-      <!-- Three buttons of one size in one row (2026-12-15, one design for the
-           whole site): «nearest» (gold, the main way in), shared routes (white,
-           only while a route is live — the first buttons on the page must not
-           lead to an empty list) and our number (outlined). Medium, not large:
-           the search box under them is what the drivers pay to be found through. -->
+      <!-- One row: «nearest», shared routes (only while a route is live — the
+           first buttons on the page must not lead to an empty list) and our
+           number. The number is the gold one and the tallest: this is where
+           paid traffic lands, and someone stranded dials rather than browses.
+           The other two are outlined in white, so only one thing on the
+           gradient is filled. See DispatchCallCta. -->
       <div class="hero__actions">
         <NearestTowTrucksCta variant="button" class="hero__nearest" />
         <NuxtLinkLocale v-if="hasFreeRoutes" to="/free-routes" class="hero__routes">
@@ -175,16 +176,35 @@ const POINTS = [
   }
 
   // The dispatch block carries vertical margins for its old solo position
+  /* Taller and a size up from the other two: the only filled button here */
   &__actions &__dispatch {
     margin-block: 0;
 
     :deep(.dispatch-cta__call) {
-      border-width: 1.5px;
+      min-height: 56px;
+      font-size: 1.12rem;
+    }
+
+    @media (max-width: 719px) {
+      :deep(.dispatch-cta__call) {
+        font-size: clamp(16px, 4.8vw, 18px);
+      }
     }
   }
 
-  &__nearest {
-    box-shadow: 0 6px 18px rgba(246, 168, 33, 0.25);
+  /* AppButton's own outline is navy on navy here, so the hero gives it the
+     white one. The gold belongs to the number above. */
+  &__nearest :deep(.app-button),
+  &__nearest.app-button {
+    border: 1.5px solid rgba(255, 255, 255, 0.65);
+    background: transparent;
+    color: #fff;
+
+    &:hover:not(:disabled) {
+      border-color: #fff;
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+    }
   }
 
   // One line on every phone (2026-12-15): the three buttons keep one height
@@ -212,9 +232,10 @@ const POINTS = [
     min-height: 46px;
     width: 100%;
     padding: 10px var(--space-5);
+    border: 1.5px solid rgba(255, 255, 255, 0.65);
     border-radius: var(--radius-md);
-    background: #fff;
-    color: var(--color-primary-dark);
+    background: transparent;
+    color: #fff;
     font-weight: 700;
     font-size: 0.98rem;
     line-height: 1.2;
@@ -224,16 +245,17 @@ const POINTS = [
     -webkit-tap-highlight-color: transparent;
 
     svg {
-      color: var(--color-accent-dark, var(--color-accent));
+      color: #fff;
       flex-shrink: 0;
     }
 
     &:hover,
     &:focus-visible {
-      color: var(--color-primary-dark);
+      border-color: #fff;
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
       text-decoration: none;
       transform: translateY(-1px);
-      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22);
     }
 
     @media (min-width: 720px) {

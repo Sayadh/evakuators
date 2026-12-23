@@ -277,24 +277,10 @@ useJsonLd([
       gap: var(--space-3);
     }
 
-    // Filled gold here, not outlined: above the picker it is the page's call
-    // to action, and the brand accent is what says "this dials"
+    // Colour and size come from the variant itself; only the width is this
+    // toolbar's business
     :deep(.dispatch-cta__call--outline) {
       width: 100%;
-      min-height: 48px;
-      border-color: var(--color-accent);
-      background: var(--color-accent);
-      color: var(--color-primary-dark, #0f2338);
-      font-size: 1.05rem;
-      box-shadow: 0 6px 16px rgba(246, 168, 33, 0.3);
-
-      &:hover,
-      &:focus-visible {
-        border-color: var(--color-accent);
-        background: var(--color-accent);
-        color: var(--color-primary-dark, #0f2338);
-        filter: brightness(1.05);
-      }
 
       @media (min-width: 720px) {
         width: auto;

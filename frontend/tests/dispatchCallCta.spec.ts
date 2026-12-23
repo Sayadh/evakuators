@@ -95,12 +95,9 @@ describe('DispatchCallCta placements', () => {
     expect(cta).toBeLessThan(register)
   })
 
-  it('sits above the homepage search, and stays quieter than it', () => {
-    // Position and weight are split on purpose. Somebody whose car has just
-    // stopped is offered a person before a list — but the listings are what
-    // drivers pay to be in, so the search box keeps the louder treatment and
-    // this stays outlined. Both halves are the decision; a filled button here
-    // would be the half that was not asked for.
+  it('sits above the homepage search', () => {
+    // Somebody whose car has just stopped is offered a person before a list.
+    // The weight half of this decision is the next test.
     const search = hero.indexOf('<LocationSearch')
     const cta = hero.indexOf('<DispatchCallCta variant="hero"')
     expect(cta).toBeGreaterThan(-1)
@@ -124,23 +121,44 @@ describe('DispatchCallCta placements', () => {
     expect(component).toContain("t('dispatch.callUsWithNumber'")
   })
 
-  it('keeps the hero button outlined now that it comes first', () => {
-    // The other half of the same decision. Moving it above the search made it
-    // the first thing offered; filling it would also make it the loudest, and
-    // the listings below are what drivers pay to be found through.
+  it('fills the hero number with the accent, and outlines the two links beside it', () => {
+    // This replaced the opposite rule, deliberately (owner's call). The hero is
+    // where paid traffic lands, the gold is what reads as «this dials», and the
+    // call is not taken from the drivers: the operator passes it on as a
+    // `DispatchReferral` at the same commission as a referred job. The count is
+    // pinned so refilling «nearest» or «routes» has to be a decision here.
     const start = component.indexOf('&--hero {')
     const heroRule = component.slice(start, component.indexOf('\n  }\n', start))
-    expect(heroRule).toContain('border: 2px solid')
-    expect(heroRule).not.toContain('background: var(--color-accent)')
+    expect(heroRule).toContain('background: var(--color-accent)')
+    expect(heroRule).not.toContain('border: 2px solid')
+    expect((hero.match(/background: transparent/g) ?? []).length).toBe(2)
+  })
+
+  it('offers the number in gold from one rule, wherever it is a block action', () => {
+    // `outline` is the shape the variant used to have; it is the listing aside
+    // and the vehicle-type toolbar, and both want the same gold. The colour
+    // lives in the variant so a page cannot drift — the vehicle-type page used
+    // to re-declare it and is the reason this test exists.
+    const rule = component.slice(component.indexOf('.dispatch-cta__call--outline {'))
+    expect(rule).toContain('background: var(--color-accent)')
+    const vehicle = readFileSync(`${ROOT}components/vehicle-type/VehicleTypeListing.vue`, 'utf8')
+    expect(vehicle).not.toContain('background: var(--color-accent)')
+  })
+
+  it('leaves «nearest» outlined, so the two never compete', () => {
+    const nearest = readFileSync(`${ROOT}components/nearest/NearestTowTrucksCta.vue`, 'utf8')
+    expect(nearest).not.toContain('variant="accent"')
+    // Both ways into /evakuator — the banner's and the bare button — not the
+    // routes link or the number, which are outline for reasons of their own
+    expect((nearest.match(/to="\/evakuator" variant="outline"/g) ?? []).length).toBe(2)
   })
 
   it('fills the `/links` button, which is the one place that does not undercut a listing', () => {
-    // The hero's rule and this one are the same decision read on two pages: a
-    // filled button is the loudest thing in its viewport, so it is allowed
-    // only where the viewport holds nothing drivers pay to be found through.
-    // `/links` has no listing — every card under this one LEADS to drivers —
-    // and `bare` means no header number and no floating button either, so
-    // without this there is no way to reach a person from that page at all.
+    // Green, not the gold the other filled placements use: `/links` is a link
+    // hub, so the number is not competing with anything on it and reads as one
+    // more way out rather than as the page's action. `bare` means no header
+    // number and no floating button either, so without this there is no way to
+    // reach a person from that page at all.
     const linksRule = component.slice(component.indexOf('.dispatch-cta__call--links {'))
     expect(linksRule).toContain('background: var(--color-success)')
   })

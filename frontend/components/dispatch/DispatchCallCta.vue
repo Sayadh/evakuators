@@ -28,10 +28,18 @@ const { t } = useI18n()
  * The site's promise, printed in the hero, is «Ուղիղ կապ վարորդի հետ», and
  * that promise is what drivers pay for. A louder «call us» than the driver
  * cards themselves would be selling the subscription and undercutting it in
- * the same viewport. So: an outline button on the hero rather than a second
- * filled one, a band that sits BESIDE the listing instead of above its
- * heading, and a sticky bar that stays out of the way until the visitor has
- * scrolled past the first few drivers.
+ * the same viewport. So: a band that sits BESIDE the listing instead of above
+ * its heading, and a sticky bar that stays out of the way until the visitor
+ * has scrolled past the first few drivers.
+ *
+ * Where the number is offered as an action — the hero, a listing's aside, a
+ * vehicle-type page — it is the GOLD one and «nearest» is outlined beside it
+ * (owner's call, generalised from the vehicle-type pages). Paid traffic lands
+ * on those screens, and someone stranded dials rather than browses. The call
+ * is not taken from the drivers either: the operator passes it to one as a
+ * `DispatchReferral`, at the same commission as a job referred from a listing.
+ * The header, the floating bar and the links page stay quiet — there the
+ * number is a convenience, not the screen's purpose.
  *
  * What keeps that honest is `DispatchReferral`: every call the operator
  * passes on is recorded against a driver, so "we answer the phone for you" is
@@ -256,16 +264,17 @@ function onClick(): void {
     margin-block: var(--space-5);
     color: rgba(255, 255, 255, 0.92);
 
-    /* Outline, not filled. The search box below it is what the drivers pay to
-       be found through, and a solid button sitting above it would take that
-       page's weight as well as its position. */
+    /* The brand accent is what says «this dials»; «nearest» is outlined in
+       white beside it. Sizes live in HeroSection, which owns that row. */
     .dispatch-cta__call {
-      border: 2px solid rgba(255, 255, 255, 0.85);
-      color: #fff;
+      background: var(--color-accent);
+      color: var(--color-primary-dark);
+      box-shadow: 0 8px 22px rgba(246, 168, 33, 0.3);
 
       &:hover {
-        background: rgba(255, 255, 255, 0.14);
-        color: #fff;
+        background: var(--color-accent);
+        color: var(--color-primary-dark);
+        filter: brightness(1.05);
       }
     }
   }
@@ -469,14 +478,21 @@ function onClick(): void {
 }
 
 /* ---- outline (2026-12-15): the banner's number as a quiet outlined button ---- */
+/**
+ * Filled gold, on the light surfaces that offer the number as an action: a
+ * listing's aside and the vehicle-type pages. Named «outline» for the shape it
+ * used to have; the name is kept because every call site means the same thing
+ * by it — the number as this block's action.
+ */
 .dispatch-cta__call--outline {
-  min-height: 44px;
+  min-height: 48px;
   padding: 10px var(--space-5);
-  border: 1.5px solid var(--color-primary);
+  border: 1.5px solid var(--color-accent);
   border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--color-primary);
-  font-size: 1rem;
+  background: var(--color-accent);
+  color: var(--color-primary-dark);
+  font-size: 1.05rem;
+  box-shadow: 0 6px 16px rgba(246, 168, 33, 0.3);
 
   svg {
     flex-shrink: 0;
@@ -484,8 +500,9 @@ function onClick(): void {
 
   &:hover,
   &:focus-visible {
-    background: var(--color-primary);
-    color: #fff;
+    background: var(--color-accent);
+    color: var(--color-primary-dark);
+    filter: brightness(1.05);
     text-decoration: none;
   }
 }

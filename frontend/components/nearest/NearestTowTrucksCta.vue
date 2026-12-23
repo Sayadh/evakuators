@@ -19,9 +19,10 @@ const { t } = useI18n()
 interface Props {
   /**
    * - `banner` (default) — a compact card inside a listing page (2026-12-15):
-   *   a heading, «nearest» as the main button, shared routes beside it while
-   *   one is live (`withRoutes`), then «կամ» and our number as an outlined
-   *   button under them. One card, everything a stuck visitor can do from here.
+   *   a heading, «nearest» and, while a route is live, shared routes beside it
+   *   (`withRoutes`), then «կամ» and our number under them. The number is the
+   *   gold one — see DispatchCallCta — and these two are outlined.
+   *   One card, everything a stuck visitor can do from here.
    * - `inline` — the button alone, full width, for a spot that already has a
    *   heading and its own surface (the driver profile's sidebar).
    * - `button` — the button alone at its natural width, for a row of buttons
@@ -46,7 +47,7 @@ const hasFreeRoutes = props.withRoutes ? useHasActiveFreeRoutes() : ref(false)
     </div>
     <div class="nearest-cta__actions">
       <div class="nearest-cta__buttons">
-        <AppButton to="/evakuator" variant="accent" class="nearest-cta__main">
+        <AppButton to="/evakuator" variant="outline" class="nearest-cta__main">
           <AppIcon name="map-pin" :size="18" />
           {{ t('nearest.cta') }}
         </AppButton>
@@ -61,7 +62,7 @@ const hasFreeRoutes = props.withRoutes ? useHasActiveFreeRoutes() : ref(false)
     </div>
   </section>
 
-  <AppButton v-else to="/evakuator" variant="accent" :block="variant === 'inline'" class="nearest-button">
+  <AppButton v-else to="/evakuator" variant="outline" :block="variant === 'inline'" class="nearest-button">
     <AppIcon name="map-pin" :size="18" />
     {{ t('nearest.cta') }}
   </AppButton>
